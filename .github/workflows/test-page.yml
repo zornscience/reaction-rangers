@@ -1,9 +1,12 @@
 name: Publish test page
 
 # Puts the game's test build on GitHub Pages, at https://zornscience.github.io/reaction-rangers/.
-# It runs only when someone starts it: Actions > Publish test page > Run workflow.
+# It runs after every merge to main, and publishes only if the full check passes.
+# To publish by hand: Actions > Publish test page > Run workflow.
 # Needs Settings > Pages > Build and deployment > Source set to "GitHub Actions".
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

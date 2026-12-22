@@ -1,9 +1,8 @@
 name: Check
 
+# On main, "Publish test page" (test-page.yml) runs this check before it publishes.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 
 permissions:
