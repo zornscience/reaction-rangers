@@ -14,7 +14,7 @@
 .why .heat-eq { font-size: 1.15em; }
 .words sub, .words sup { line-height: 0; }
 .heat-eq i { font-style: normal; font-size: .78em; opacity: .8; }
-.heat-eq b { font-weight: 400; color: #ffb16b; }
+.heat-eq em { font-style: normal; color: #ffb16b; }
 #labels > .sort-board .hill { align-self: center; }
 .sorted .heat-eq, .why .heat-eq, .manifest .heat-eq { white-space: normal; }
 .manifest.energy li { background: #6b2c33; box-shadow: inset 0 3px 0 #d0705a; }

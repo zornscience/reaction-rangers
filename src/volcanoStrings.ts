@@ -220,6 +220,7 @@ const climb: Pair = ['Is this hill easier or harder for the particles to get ove
 export const WHY: Record<string, Why> = {
   out: { hint: warmer, because: ['heat goes out to the surroundings', 'el calor sale hacia el entorno'] },
   in: { hint: warmer, because: ['heat comes in from the surroundings', 'el calor entra desde el entorno'] },
+  light: { hint: ['Can a leaf do this in the dark? Think about where the energy comes from.', '¿Puede una hoja hacerlo a oscuras? Piensa de dónde viene la energía.'], because: ['energy comes in as sunlight', 'entra energía como luz del Sol'] },
   lower: { hint: ends, because: ['less stored energy at the end, so heat went out', 'al final hay menos energía almacenada, así que salió calor'] },
   higher: { hint: ends, because: ['more stored energy at the end, so heat came in', 'al final hay más energía almacenada, así que entró calor'] },
   catHill: { hint: ['A catalyst gives the reaction an easier path. What does the hill look like now?', 'Un catalizador le da a la reacción un camino más fácil. ¿Cómo queda la loma?'], because: ['the catalyst gives a path with a shorter hill', 'el catalizador da un camino con una loma más baja'] },
@@ -252,7 +253,7 @@ const deltaH = (kJ: number): string => nowrap(`ΔH = ${signed(kJ)} kJ`);
 function equationHtml(eq: Reaction, arrow: '→' | '⇌', lang: Lang): string {
   const heat = eq.kJ ? `${eq.kJ} kJ` : at(lang) ? 'calor' : 'heat';
   const side = (terms: readonly Term[], hot: boolean): string =>
-    [...terms.map((t) => `${speciesHtml(t)}<i>(${t.state})</i>`), ...(hot ? [`<b>${heat}</b>`] : [])].map(nowrap).join(' + ');
+    [...terms.map((t) => `${speciesHtml(t)}<i>(${t.state})</i>`), ...(hot ? [`<em>${heat}</em>`] : [])].map(nowrap).join(' + ');
   return `<span class="formula heat-eq">${side(eq.left, eq.heat === 'left')} ${arrow} ${side(eq.right, eq.heat === 'right')}</span>`;
 }
 
@@ -360,128 +361,146 @@ export function because(c: EnergyCard, lang: Lang): string {
  */
 export function explainCard(c: EnergyCard, lang: Lang, again: boolean): string[] {
   const es = lang === 'es';
-  const [first, second] = explain(c, lang);
-  if (!again) return [first];
-  const answer = `${gateLabel(c.gate, lang)}`;
-  return [first, `${second} ${es ? 'Respuesta' : 'Answer'}: ${nowrap(answer)}.`];
+  const { card, ask, reason } = explain(c, lang);
+  // One line for each card, because the screen drops a line that repeats.
+  return [again ? `${card} ${reason} ${es ? 'Respuesta' : 'Answer'}: ${nowrap(gateLabel(c.gate, lang))}.` : `${card} ${ask}`];
 }
 
-function explain(c: EnergyCard, lang: Lang): [string, string] {
+interface Explanation {
+  /** The card again, so it is clear which one this is about. */
+  card: string;
+  ask: string;
+  reason: string;
+}
+
+function explain(c: EnergyCard, lang: Lang): Explanation {
   const es = lang === 'es';
   switch (c.kind) {
     case 'word': {
       const text = TEXT[c.key]![at(lang)];
       const why = WHY[c.why]!;
       const reason = why.because[at(lang)];
-      return [`<b>${text}.</b> ${why.hint[at(lang)]}`, `${reason[0]!.toUpperCase()}${reason.slice(1)}.`];
+      return { card: `<b>${text}.</b>`, ask: why.hint[at(lang)], reason: `${reason[0]!.toUpperCase()}${reason.slice(1)}.` };
     }
-    case 'sign': return [
-      es ? `${deltaH(c.kJ)}. ΔH es la energía de los productos menos la de los reactivos. ¿Qué dice el signo sobre los productos?` : `${deltaH(c.kJ)}. ΔH is the energy of the products minus the energy of the reactants. What does the sign say about the products?`,
-      c.kJ < 0 ? (es ? 'Un ΔH negativo significa que los productos quedan más abajo y se libera calor.' : 'A negative ΔH means the products end lower and heat is released.')
+    case 'sign': return {
+      card: `${cardHtml(c, lang)}.`,
+      ask: es ? 'ΔH es la energía de los productos menos la de los reactivos. ¿Qué dice el signo sobre los productos?' : 'ΔH is the energy of the products minus the energy of the reactants. What does the sign say about the products?',
+      reason: c.kJ < 0 ? (es ? 'Un ΔH negativo significa que los productos quedan más abajo y se libera calor.' : 'A negative ΔH means the products end lower and heat is released.')
         : (es ? 'Un ΔH positivo significa que los productos quedan más arriba y se absorbe calor.' : 'A positive ΔH means the products end higher and heat is absorbed.'),
-    ];
+    };
     case 'heat': {
       const out = c.eq.heat === 'right';
-      const it = equationHtml(c.eq, '→', lang);
-      const look = es ? `${it}. Busca el calor. ¿Está con los reactivos o con los productos?` : `${it}. Find the heat. Is it with the reactants or with the products?`;
+      const card = `${cardHtml(c, lang)}.`;
+      const look = es ? `Busca el calor. ¿Está con los reactivos o con los productos?` : `Find the heat. Is it with the reactants or with the products?`;
       const forward = es
         ? `El calor está del lado de los ${out ? 'productos' : 'reactivos'}, así que la reacción ${out ? 'libera' : 'absorbe'} ${c.eq.kJ} kJ.`
         : `The heat is on the ${out ? 'product' : 'reactant'} side, so the reaction ${out ? 'releases' : 'absorbs'} ${c.eq.kJ} kJ.`;
-      if (!c.backward) return [look, forward];
-      return [
-        `${look} ${es ? 'Luego voltéalo, porque la reacción va al revés.' : 'Then flip it, because the reaction runs backward.'}`,
-        `${forward} ${es ? `Al revés, ${out ? 'absorbe' : 'libera'} la misma cantidad.` : `Backward, it ${out ? 'absorbs' : 'releases'} the same amount.`}`,
-      ];
+      if (!c.backward) return { card, ask: look, reason: forward };
+      return {
+        card,
+        ask: `${look} ${es ? 'Luego voltéalo, porque la reacción va al revés.' : 'Then flip it, because the reaction runs backward.'}`,
+        reason: `${forward} ${es ? `Al revés, ${out ? 'absorbe' : 'libera'} la misma cantidad.` : `Backward, it ${out ? 'absorbs' : 'releases'} the same amount.`}`,
+      };
     }
     case 'bonds': {
       const exo = c.gate === 'exo';
-      return [
-        es ? `Romper enlaces absorbe energía (${c.broken} kJ). Formar enlaces la libera (${c.formed} kJ). ¿Cuál es mayor?` : `Breaking bonds absorbs energy (${c.broken} kJ). Forming bonds releases it (${c.formed} kJ). Which is bigger?`,
-        es ? `${c.formed} es ${exo ? 'más' : 'menos'} que ${c.broken}, así que en total ${exo ? 'sale' : 'entra'} energía.` : `${c.formed} is ${exo ? 'more' : 'less'} than ${c.broken}, so overall energy ${exo ? 'goes out' : 'comes in'}.`,
-      ];
+      return {
+        card: `${cardHtml(c, lang)}.`,
+        ask: es ? `Romper enlaces absorbe energía (${c.broken} kJ). Formar enlaces la libera (${c.formed} kJ). ¿Cuál es mayor?` : `Breaking bonds absorbs energy (${c.broken} kJ). Forming bonds releases it (${c.formed} kJ). Which is bigger?`,
+        reason: es ? `${c.formed} es ${exo ? 'más' : 'menos'} que ${c.broken}, así que en total ${exo ? 'sale' : 'entra'} energía.` : `${c.formed} is ${exo ? 'more' : 'less'} than ${c.broken}, so overall energy ${exo ? 'goes out' : 'comes in'}.`,
+      };
     }
     case 'hill': {
       const { reactants, products } = c.hill;
-      const it = hillHtml(c, lang);
+      const card = hillHtml(c, lang);
       if (!c.arrow) {
         const exo = c.gate === 'exo';
-        return [
-          `${it} ${es ? 'Compara las dos líneas planas y olvida la cima. ¿La reacción termina más arriba o más abajo de donde empezó?' : 'Compare the two flat lines and forget the peak. Does the reaction end higher or lower than it started?'}`,
-          es ? `Los reactivos están en ${reactants} kJ y los productos en ${products} kJ. Los productos quedan más ${exo ? 'abajo, así que se liberó' : 'arriba, así que se absorbió'} calor.`
+        return {
+          card,
+          ask: es ? 'Compara las dos líneas planas y olvida la cima. ¿La reacción termina más arriba o más abajo de donde empezó?' : 'Compare the two flat lines and forget the peak. Does the reaction end higher or lower than it started?',
+          reason: es ? `Los reactivos están en ${reactants} kJ y los productos en ${products} kJ. Los productos quedan más ${exo ? 'abajo, así que se liberó' : 'arriba, así que se absorbió'} calor.`
             : `The reactants are at ${reactants} kJ and the products at ${products} kJ. The products end ${exo ? 'lower, so heat was released' : 'higher, so heat was absorbed'}.`,
-        ];
+        };
       }
       const { from, to } = c.arrow;
       const note = from === 'products' ? (es ? ` Esa es la ${EA} de la reacción inversa, no de esta.` : ` That is the ${EA} of the reverse reaction, not of this one.`)
         : from === 'zero' ? (es ? ` La ${EA} empieza en los reactivos, no en cero.` : ` ${EA} starts at the reactants, not at zero.`) : '';
-      return [
-        `${it} ${es ? `Las dos medidas empiezan en los reactivos. La ${EA} llega a la cima y ΔH llega a los productos. ¿Dónde empieza y dónde termina esta flecha?` : `Both measurements start at the reactants. ${EA} goes to the peak, and ΔH goes to the products. Where does this arrow start, and where does it end?`}`,
-        `${es ? 'Esta flecha va' : 'This arrow goes'} ${route({ ...c, arrow: { from, to } }, lang)}.${note}`,
-      ];
+      return {
+        card,
+        ask: es ? `Las dos medidas empiezan en los reactivos. La ${EA} llega a la cima y ΔH llega a los productos. ¿Dónde empieza y dónde termina esta flecha?` : `Both measurements start at the reactants. ${EA} goes to the peak, and ΔH goes to the products. Where does this arrow start, and where does it end?`,
+        reason: `${es ? 'Esta flecha va' : 'This arrow goes'} ${route({ ...c, arrow: { from, to } }, lang)}.${note}`,
+      };
     }
     case 'hit': {
       const enough = c.energy >= c.ea;
-      return [
-        es ? `Una colisión necesita dos cosas: al menos la ${EA} y la orientación correcta. Revisa las dos: ${cardHtml(c, lang)}.` : `A collision needs two things: at least ${EA}, and the correct orientation. Check both: ${cardHtml(c, lang)}.`,
-        [
+      return {
+        card: `${cardHtml(c, lang)}.`,
+        ask: es ? `Una colisión necesita dos cosas: al menos la ${EA} y la orientación correcta. Revisa las dos.` : `A collision needs two things: at least ${EA}, and the correct orientation. Check both.`,
+        reason: [
           es ? `${c.energy} kJ ${enough ? `alcanza para pasar ${c.ea} kJ` : `es menos que ${c.ea} kJ`}.` : `${c.energy} kJ is ${enough ? `enough to get over ${c.ea} kJ` : `less than ${c.ea} kJ`}.`,
           ...(c.aimed ? [] : [es ? 'Pero las partículas chocan con la orientación incorrecta.' : 'But the particles hit with the wrong orientation.']),
         ].join(' '),
-      ];
+      };
     }
     case 'shift': return explainShift(c, lang);
     case 'quotient': {
       const [few, many] = [c.q < c.k, c.q > c.k];
-      return [
-        es ? `${cardHtml(c, lang)}. Q es productos sobre reactivos en este momento. Comparada con el equilibrio, ¿la mezcla tiene muy poco producto o demasiado?` : `${cardHtml(c, lang)}. Q is products over reactants right now. Compared with equilibrium, does the mixture have too little product or too much?`,
-        few ? (es ? 'Q es menor que K: hay muy poco producto, así que se forma más.' : 'Q is smaller than K: there is too little product, so more forms.')
+      return {
+        card: `${cardHtml(c, lang)}.`,
+        ask: es ? `Q es productos sobre reactivos en este momento. Comparada con el equilibrio, ¿la mezcla tiene muy poco producto o demasiado?` : `Q is products over reactants right now. Compared with equilibrium, does the mixture have too little product or too much?`,
+        reason: few ? (es ? 'Q es menor que K: hay muy poco producto, así que se forma más.' : 'Q is smaller than K: there is too little product, so more forms.')
           : many ? (es ? 'Q es mayor que K: hay demasiado producto, así que se forman más reactivos.' : 'Q is bigger than K: there is too much product, so more reactants form.')
             : (es ? 'Q es igual a K: la mezcla ya está en equilibrio.' : 'Q equals K: the mixture is already at equilibrium.'),
-      ];
+      };
     }
   }
 }
 
-function explainShift(c: ShiftCard, lang: Lang): [string, string] {
+function explainShift(c: ShiftCard, lang: Lang): Explanation {
   const es = lang === 'es';
   const { stress } = c;
-  const it = `${equationHtml(c.eq, '⇌', lang)}.`;
+  const card = `${cardHtml(c, lang)}.`;
   switch (stress.kind) {
     case 'add':
     case 'remove': {
       const x = nameHtml(stress.what);
       const add = stress.kind === 'add';
       const left = stress.side === 'left';
-      return [
-        `${it} ${es ? `Busca el ${x}. El sistema trata de ${add ? 'consumir un poco del que agregaste' : 'reponer el que quitaste'}. ¿Qué sentido hace eso?` : `Find ${x}. The system tries to ${add ? 'use up some of what you added' : 'replace what you took away'}. Which direction does that?`}`,
-        es ? `El ${x} está a la ${left ? 'izquierda' : 'derecha'}, y el sistema se desplaza ${add ? 'en sentido contrario' : 'hacia él'}.` : `${x} is on the ${left ? 'left' : 'right'}, and the system shifts ${add ? 'away from it' : 'toward it'}.`,
-      ];
+      return {
+        card,
+        ask: es ? `Busca el ${x}. El sistema trata de ${add ? 'consumir un poco del que agregaste' : 'reponer el que quitaste'}. ¿En qué sentido ocurre eso?` : `Find ${x}. The system tries to ${add ? 'use up some of what you added' : 'replace what you took away'}. Which direction does that?`,
+        reason: es ? `El ${x} está a la ${left ? 'izquierda' : 'derecha'}, y el sistema se desplaza ${add ? 'en sentido contrario' : 'hacia él'}.` : `${x} is on the ${left ? 'left' : 'right'}, and the system shifts ${add ? 'away from it' : 'toward it'}.`,
+      };
     }
     case 'warm':
     case 'cool': {
       const warm = stress.kind === 'warm';
       const left = c.eq.heat === 'left';
-      return [
-        `${it} ${es ? `Trata el calor como una sustancia. ${warm ? 'Calentar es agregar calor' : 'Enfriar es quitar calor'}. ¿De qué lado está el calor?` : `Treat heat like a substance. ${warm ? 'Heating adds heat' : 'Cooling takes heat away'}. Which side is the heat on?`}`,
-        es ? `El calor está a la ${left ? 'izquierda' : 'derecha'}, y el sistema se desplaza ${warm ? 'en sentido contrario' : 'hacia él'}.` : `Heat is on the ${left ? 'left' : 'right'}, and the system shifts ${warm ? 'away from it' : 'toward it'}.`,
-      ];
+      return {
+        card,
+        ask: es ? `Trata el calor como una sustancia. ${warm ? 'Calentar es agregar calor' : 'Enfriar es quitar calor'}. ¿De qué lado está el calor?` : `Treat heat like a substance. ${warm ? 'Heating adds heat' : 'Cooling takes heat away'}. Which side is the heat on?`,
+        reason: es ? `El calor está a la ${left ? 'izquierda' : 'derecha'}, y el sistema se desplaza ${warm ? 'en sentido contrario' : 'hacia él'}.` : `Heat is on the ${left ? 'left' : 'right'}, and the system shifts ${warm ? 'away from it' : 'toward it'}.`,
+      };
     }
     case 'squeeze':
     case 'expand': {
       const less = stress.kind === 'squeeze';
       const [l, r] = moles(c);
-      return [
-        `${it} ${es ? `${less ? 'Menos volumen es más presión, y el sistema va hacia menos' : 'Más volumen es menos presión, y el sistema va hacia más'} moles de gas. Cuenta solo los gases (g) de cada lado.` : `${less ? 'Less volume means more pressure, and the system goes toward fewer' : 'More volume means less pressure, and the system goes toward more'} moles of gas. Count only the gases (g) on each side.`}`,
-        es ? `Moles de gas: ${l} a la izquierda y ${r} a la derecha.${l === r ? ' Ningún lado ayuda.' : ''}` : `Moles of gas: ${l} on the left and ${r} on the right.${l === r ? ' Neither side helps.' : ''}`,
-      ];
+      return {
+        card,
+        ask: es ? `${less ? 'Menos volumen es más presión, y el sistema va hacia menos' : 'Más volumen es menos presión, y el sistema va hacia más'} moles de gas. Cuenta solo los gases (g) de cada lado.` : `${less ? 'Less volume means more pressure, and the system goes toward fewer' : 'More volume means less pressure, and the system goes toward more'} moles of gas. Count only the gases (g) on each side.`,
+        reason: es ? `Moles de gas: ${l} a la izquierda y ${r} a la derecha. ${l === r ? 'Ningún lado ayuda.' : `Va hacia el lado con ${less ? 'menos' : 'más'}.`}` : `Moles of gas: ${l} on the left and ${r} on the right. ${l === r ? 'Neither side helps.' : `It goes toward the side with ${less ? 'fewer' : 'more'}.`}`,
+      };
     }
-    case 'catalyst': return [
-      `${it} ${es ? '¿Un catalizador acelera un solo sentido o los dos?' : 'Does a catalyst speed up one direction, or both?'}`,
-      es ? 'Acelera los dos sentidos por igual, así que ninguno gana.' : 'It speeds up both directions equally, so neither one wins.',
-    ];
-    case 'argon': return [
-      `${it} ${es ? 'El argón no reacciona y el volumen no cambia. ¿Cambia la concentración de los gases que reaccionan?' : 'Argon does not react, and the volume does not change. Do the concentrations of the reacting gases change?'}`,
-      es ? 'Esas concentraciones siguen iguales, así que no hay perturbación.' : 'Those concentrations stay the same, so there is no stress.',
-    ];
+    case 'catalyst': return {
+      card,
+      ask: es ? '¿Un catalizador acelera un solo sentido o los dos?' : 'Does a catalyst speed up one direction, or both?',
+      reason: es ? 'Acelera los dos sentidos por igual, así que ninguno gana.' : 'It speeds up both directions equally, so neither one wins.',
+    };
+    case 'argon': return {
+      card,
+      ask: es ? 'El argón no reacciona y el volumen no cambia. ¿Cambia la concentración de los gases que reaccionan?' : 'Argon does not react, and the volume does not change. Do the concentrations of the reacting gases change?',
+      reason: es ? 'Esas concentraciones siguen iguales, así que no hay perturbación.' : 'Those concentrations stay the same, so there is no stress.',
+    };
   }
 }

@@ -263,7 +263,8 @@ export const ENERGY_STAGES: readonly EnergyStage[] = [
     pools: [
       pool(HEAT, 3, words(`
         exo/out: campfire candle handWarmer stove fireworks
-        endo/in: coldPack leaf bakingVinegar`)),
+        endo/in: coldPack bakingVinegar
+        endo/light: leaf`)),
       pool(HEAT, 3, signs([-890, -92, -484, 181, 57, 131]), words(`
         exo/lower: productsLower
         exo/out: heatReleased

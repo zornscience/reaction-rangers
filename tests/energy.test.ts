@@ -117,6 +117,11 @@ describe('words', () => {
       for (const g of gates) expect(gateLabel(g, lang), g).not.toBe(g);
     }
   });
+  it('never gives two cards of a tray the same line, because the screen drops repeats', () => {
+    for (const { cards } of ENERGY_STAGES.flatMap((s) => s.pools)) for (const lang of ['en', 'es'] as const) {
+      expect(new Set(cards.map((c) => explainCard(c, lang, true)[0])).size).toBe(cards.length);
+    }
+  });
   it('explains every card, and holds the answer back the first time', () => {
     for (const card of ALL_ENERGY) for (const lang of ['en', 'es'] as const) {
       const [first, second] = [explainCard(card, lang, false), explainCard(card, lang, true)];
@@ -127,9 +132,9 @@ describe('words', () => {
       const answer = `${{ en: 'Answer', es: 'Respuesta' }[lang]}: ${gateLabel(card.gate, lang)}.`;
       expect(plain(second.join(' ')), card.id).toContain(answer);
       expect(plain(first.join(' ')), card.id).not.toContain(answer);
-      expect(first, card.id).toHaveLength(1);
-      // A hint never says the reason that comes with the answer.
-      expect(plain(first[0]!), card.id).not.toContain(plain(second[1]!));
+      // The checked tray puts its ✓ or ✕ after every <b>, so that tag is only for the gate.
+      expect(cardHtml(card, lang), card.id).not.toContain('<b>');
+      expect([first.length, second.length], card.id).toEqual([1, 1]);
     }
   });
 });

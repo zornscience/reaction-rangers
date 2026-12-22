@@ -83,10 +83,10 @@ test.describe('Energy Volcano on a laptop, keyboard, English', () => {
     }
     for (const left of [2, 1]) {
       await page.keyboard.press('Enter');
-      await expect(page.locator('.why')).toContainText('?');
+      await expect(page.locator('.why')).toContainText(left === 1 ? 'Answer: ' : '?');
       await expect(page.locator('#card')).toContainText('of 3 cards are at the right gate');
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
-      await expect(page.locator('.why').getByText('Answer: ')).toHaveCount(left === 1 ? 1 : 0);
+      if (left === 2) await expect(page.locator('.why')).not.toContainText('Answer: ');
       await expect(page.locator('#card .sorted')).toHaveCount(left === 1 ? 1 : 0);
       await ready(page);
       await page.keyboard.press('Enter');
