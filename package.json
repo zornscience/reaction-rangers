@@ -13,10 +13,11 @@
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
     "build:check": "vite build --mode check --outDir dist-check",
+    "build:testpage": "tsc --noEmit && vite build --mode testpage --outDir dist-testpage",
     "preview": "node scripts/serve.mjs",
     "preview:lan": "node scripts/serve.mjs --lan",
     "play": "npm run build && node scripts/serve.mjs",
-    "e2e": "npm run build:check && playwright test"
+    "e2e": "npm run build:check && npm run build:testpage && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
