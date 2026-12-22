@@ -8,6 +8,8 @@ import type { HarborSim, Token } from '../src/harborSim.ts';
 import { ratio, type Compound, type Ion } from '../src/ionic.ts';
 import type { MinerSim } from '../src/minerSim.ts';
 import type { RidgeSim } from '../src/ridgeSim.ts';
+import type { Tray } from '../src/sorter.ts';
+import type { SorterSim } from '../src/sorterSim.ts';
 import { PLAYER, type Sim, type SimInput } from '../src/sim.ts';
 
 export function botInput(sim: Sim, target: Target): SimInput {
@@ -92,5 +94,18 @@ export function minerInput(sim: MinerSim, goal: readonly number[]): SimInput {
   if (!best) return go(0);
   const gap = best.t.x - me;
   if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.digging === 0);
+  return go(gap > 0 ? 1 : -1);
+}
+
+/** A scripted player for any world with Reaction Sorter. It sends each card to its own gate. */
+export function sorterInput(sim: SorterSim, tray: Tray): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, send = false): SimInput => ({ dir, jumpHeld: send, jumpPressed: send });
+  const danger = sim.sparks.find((s) => Math.abs(s.x - me) < 24 && s.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  if (sim.current === null) return go(0);
+  const goal = tray.gates.indexOf(tray.cards[sim.current]!.gate);
+  const gap = sim.gates[goal]!.x - me;
+  if (Math.abs(gap) < 16 && sim.near === goal) return go(0, !sim.sending);
   return go(gap > 0 ? 1 : -1);
 }

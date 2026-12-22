@@ -426,16 +426,16 @@ footer a { color: #fff; }
 #labels > .tunnel-sign > small { font-size: .78em; }
 /* A long unit goes under its number, on signs and in the boxes at the top. */
 .frac > .qty.stacked { display: grid; justify-items: center; }
-.slot .qty { white-space: normal; }
-.slot .qty > span { display: inline-block; white-space: nowrap; }
+.miner .slot .qty { white-space: normal; }
+.miner .slot .qty > span { display: inline-block; white-space: nowrap; }
 #target #note { margin-top: 3px; font: 400 1.2rem/1.15 var(--pix); color: var(--soft); }
 .miner #target h2 { white-space: normal; }
 .miner #note > span { display: inline-block; margin-right: .6em; }
-.slot { grid-template-columns: 1fr auto; min-width: 104px; min-height: 58px; --face: #46508f; --hi: #7c88cf; --lo: #272e60; }
-.slot .load { grid-row: span 2; max-width: 11rem; font-size: 1.2rem; line-height: 1.05; }
-.slot kbd { grid-column: 2; }
-.slot .minus, .slot kbd { padding-inline: 2px 4px; }
-.slot b { font-size: 1.7rem; }
+.miner .slot { grid-template-columns: 1fr auto; min-width: 104px; min-height: 58px; --face: #46508f; --hi: #7c88cf; --lo: #272e60; }
+.miner .slot .load { grid-row: span 2; max-width: 11rem; font-size: 1.2rem; line-height: 1.05; }
+.miner .slot kbd { grid-column: 2; }
+.miner .slot .minus, .miner .slot kbd { padding-inline: 2px 4px; }
+.miner .slot b { font-size: 1.7rem; }
 .miner .counter .minus, .miner .counter kbd { color: #fff; }
 .labels.values .btn { min-height: 60px; font-size: 1.4rem; white-space: normal; }
 .ecard.ore { --face: #46508f; --hi: #7c88cf; --lo: #272e60; }
@@ -444,16 +444,16 @@ footer a { color: #fff; }
 @media (max-width: 900px) and (orientation: portrait) {
   .miner #counters { display: grid; grid-template-columns: repeat(var(--slots), minmax(0, 1fr)); }
   .miner #check { grid-column: 1 / -1; min-height: 44px; padding-block: 4px 5px; }
-  .slot { min-width: 0; padding-inline: 2px; }
+  .miner .slot { min-width: 0; padding-inline: 2px; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  .slot { min-width: 84px; min-height: 48px; }
-  .slot .load { font-size: 1rem; }
-  .slot b { font-size: 1.3rem; }
+  .miner .slot { min-width: 84px; min-height: 48px; }
+  .miner .slot .load { font-size: 1rem; }
+  .miner .slot b { font-size: 1.3rem; }
   #target #note { font-size: 1.05rem; }
 }
 @media (max-width: 345px) and (orientation: portrait) {
   .lead.cart { padding-inline: 5px; font-size: 1.12rem; }
   #card .values .btn { font-size: 1.15rem; }
-  .slot .load { font-size: 1.05rem; }
+  .miner .slot .load { font-size: 1.05rem; }
 }

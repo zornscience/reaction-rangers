@@ -18,6 +18,7 @@ import { MinesGame } from './mines.ts';
 import { RidgeGame } from './ridge.ts';
 import { HEARTS, Run, type Attempt } from './run.ts';
 import { PLAYER, Sim, type SimEvent } from './sim.ts';
+import { SparkGame } from './spark.ts';
 import { STRINGS, capital, explain, fill, formName, recipe } from './strings.ts';
 import type { Shell, World } from './world.ts';
 
@@ -805,7 +806,7 @@ const shell: Shell = {
   resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, gainHtml, stageClear,
 };
 // A new world is added here and in registry.ts.
-const guests: Record<Exclude<WorldId, 'atom'>, World> = { harbor: new HarborGame(shell, $('#labels')), ridge: new RidgeGame(shell, $('#labels')), mines: new MinesGame(shell, $('#labels')) };
+const guests: Record<Exclude<WorldId, 'atom'>, World> = { harbor: new HarborGame(shell, $('#labels')), ridge: new RidgeGame(shell, $('#labels')), mines: new MinesGame(shell, $('#labels')), spark: new SparkGame(shell, $('#labels')) };
 
 void loadArt().then(() => {
   for (const k of PARTICLES) document.documentElement.style.setProperty(`--${k}`, `url(${particleImage(k)})`);

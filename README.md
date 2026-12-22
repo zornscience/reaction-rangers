@@ -6,7 +6,7 @@ It looks like a 16-bit console game: layered pixel art, a small palette and a pi
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype with four worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge) and **Mole Mines** (Mole Miner). XP, coats and goggles are shared.
+This is a prototype with five worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Mole Mines** (Mole Miner) and **Spark Station** (Reaction Sorter). XP, coats and goggles are shared.
 
 ## Play it on your computer
 
@@ -17,7 +17,7 @@ npm install
 npm run play
 ```
 
-Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge` or `?world=mines` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge`, `?world=mines` or `?world=spark` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
 ## Test page
 
@@ -143,6 +143,44 @@ The Gremlin has mixed up every cart in the crystal caves. Each tunnel has a sign
 3. Spread `MINER.en` and `MINER.es` into the world's words, and add the ones in `MinerWords` and `WorldWords`.
 4. In tests, `minerInput(sim, job.goal)` plays it.
 
+## Spark Station: Reaction Sorter
+
+The Gremlin has switched every label in the power station. Each card shows a change, a formula or a reaction. Walk to a gate, send the card there, and press Check when the tray is sorted.
+
+- A tray has two to four cards and is checked as a whole. It always needs at least two of its gates.
+- Checking an unfinished tray and bringing a card back are free.
+- A wrong check costs a heart. The first miss says how many cards are right and explains one mistake without giving the answer. A second miss marks every card and works out each wrong one.
+- In stage 2 the four gates are the right numbers plus the numbers that common mistakes lead to, such as the total for all the atoms instead of one.
+- In stage 3 a tray is one reaction with a card for each element. Spectators, such as the oxygen in iron ore, are "no change" cards.
+- From stage 2 on the Gremlin drops sparks. Each hit brings the last card back.
+- Redox stays simple: no half-reaction balancing, and no peroxides or metal hydrides.
+
+| Stage | Cards | Lesson |
+| --- | --- | --- |
+| 1 Lose or gain | Na → Na<sup>+</sup> + e<sup>−</sup>, later without the electrons | 5.1 Intro to Redox Reactions |
+| 2 Oxidation numbers | elements, ions, compounds, polyatomic ions | 5.1 |
+| 3 Oxidized or reduced | each element of one reaction | 5.2 Identifying Redox Reactions |
+| 4 Redox or not | whole reactions, half of them not redox on average | 5.2 |
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrow keys, or A and D | Arrow buttons |
+| Send the card to the nearest gate | Space, W or Up | Yellow button |
+| Check the tray | Enter | Check |
+| Bring a card to the board | 1 to 4 | Tap it at the top |
+
+## Reuse Reaction Sorter
+
+The files named `sorter` know nothing about redox. `src/spark.ts` is the example of a world that uses them.
+
+1. Cards extend `SortCard` (`src/sorter.ts`): an `id`, the `gate` it belongs at, and whatever your topic needs. A `Tray` is up to four gate ids, up to four cards, and the ids to collect. Stages extend `SorterStageBase`, which adds the seconds between sparks. `drawCards` picks a tray that needs at least two gates.
+2. Words start with `...SORTER.en` and `...SORTER.es` (`src/sorterStrings.ts`). `SorterWords` lists what is left to write.
+3. The screen extends `SorterGame` (`src/sorterGame.ts`) and gives `pick` (the five trays), `cardHtml`, `cardTag`, `gateLabel`, `explain`, `because` and `place`. The buttons, the check, the hint cards and the scoring are done.
+4. `place` is a `Place` (`src/sorterArt.ts`): your background, the color of the cables and the color of the gates.
+5. Then follow steps 6 and 7 below. `sorterInput` in `tests/bot.ts` already plays any sorting world.
+
+A gate name has to fit its sign: about 10 letters with three gates on a phone, and a number or a short word with four. Copy the last test in `tests/e2e/spark.spec.ts` to check yours.
+
 ## Add a world
 
 Reaction Ridge is the example to follow. A world is five files and three short entries.
@@ -168,6 +206,9 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/ridgeSim.ts`, `src/ridge.ts`, `src/ridgeArt.ts`, `src/ridgeStrings.ts`: the same four parts for Reaction Ridge.
 - `src/convert.ts`: conversions by canceling units, for any topic. `src/minerSim.ts`, `src/miner.ts`, `src/minerArt.ts`, `src/minerStrings.ts`: Mole Miner, for any topic.
 - `src/moles.ts`: atomic masses, substances, mole questions and stages. `src/mines.ts`, `src/minesArt.ts`, `src/minesStrings.ts`: the Mole Mines screen, caves and words.
+- `src/sorter.ts`, `src/sorterSim.ts`, `src/sorterGame.ts`, `src/sorterArt.ts`, `src/sorterStrings.ts`, `src/sorter.css`: Reaction Sorter, for any topic.
+- `src/redox.ts`: charges, oxidation numbers, what is oxidized or reduced, and the cards. No display code.
+- `src/spark.ts`, `src/sparkArt.ts`, `src/sparkStrings.ts`: Spark Station's screen, pictures and words.
 - `src/world.ts`: what every world after Atom City shares. `src/registry.ts`: the list of worlds, their stages and what can be collected.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
@@ -180,8 +221,8 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate, finishes every bridge and loads every mine cart at each arena size |
-| `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 3 minutes). Needs `npx playwright install chromium` once |
+| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate, finishes every bridge, loads every mine cart and sorts every tray at each arena size |
+| `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 5 minutes). Needs `npx playwright install chromium` once |
 
 The clock, input and font code, the preview server and Mr. Zorn's body sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
 
