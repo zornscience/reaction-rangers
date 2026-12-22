@@ -2,82 +2,114 @@
 // the hints and barks at good news, but never touches a particle or a spark.
 
 type Ctx = CanvasRenderingContext2D;
-export type LouiePose = 'stand0' | 'stand1' | 'run0' | 'run1' | 'bark' | 'hint';
+export type LouiePose = 'stand0' | 'stand1' | 'run0' | 'run1' | 'run2' | 'run3' | 'bark' | 'hint';
 
 const COLORS: Record<string, string> = {
-  h: '#d98b52', o: '#b0602f', d: '#7c4124', D: '#542b1a', k: '#141226', n: '#141226', w: '#fffaf0', W: '#d6cbd0', r: '#e8323f', t: '#ff7f96', p: '#fff8e0', l: '#8f97cc',
+  h: '#d99b68', o: '#ad633b', d: '#79432c', D: '#4b2a26', B: '#2b2027',
+  k: '#141226', n: '#25232e', N: '#686574', e: '#493026', E: '#fff3dc',
+  w: '#f9eee0', W: '#d8c5bb', v: '#a69291', r: '#3d68a0', R: '#83b0cc',
+  t: '#e18a8c', p: '#fff8e0', l: '#8f97cc',
 };
-/** One pale blue eye and one brown. Which one shows depends on the side Louie turns to us. */
-const EYES = { 1: '#8fd0ff', [-1]: '#5a2c14' } as const;
-const W = 44;
-const H = 30;
-const FEET = { x: 18, y: 28 }; // the middle of the paws in the picture
+export const LOUIE_SIZE = { w: 48, h: 30 } as const;
+export const LOUIE_FOLLOW_GAP = 42;
+const { w: W, h: H } = LOUIE_SIZE;
+const FEET = { x: 23, y: 28 };
 
-// A long-haired dachshund: red-brown with a dark saddle and ears, and white patches.
+// Long, low-slung chestnut-and-white dachshund. His broad white chest, long
+// dark feathered ears and narrow forehead blaze make the reference dog
+// recognizable even when he is only a few dozen pixels wide.
 const BODY = [
-  '...hhhhwwwwwwddddddhhhh.....',
-  '..hooowwwwwwwwdddddooohh....',
-  '..ooowwwoowwwwwodddooohww...',
-  '..ooowwwoowwwwwoooooohwww...',
-  '..oooowwwwwwwwoooooohwwww...',
-  '..doooowwwwwwoooooohwwwww...',
-  '...ddoooWWWWdoooooodWwww....',
-  '....d.dd.W.Wd.dd.ddWWW......',
+  '....hhhhhwwwwwwohhhhhhh.......',
+  '..hhoooowwwwwwoooooohhhhw.....',
+  '.hoooooowwwwwwwoooooooowwww...',
+  '.hooodowwwwwwwwwoooooowwwwww..',
+  '.oooodowwwwwwwwwoooooowwwwww..',
+  '.doooooowwwwwwwwoooooowwwwww..',
+  '..doooodWWwwwwwooooodWWwwww...',
+  '...dddddWWWWWWdooooodWWwww....',
+  '.....d..vWWvWv.dddd.vWWv......',
 ];
 const HEAD = [
-  '....hwwhh......',
-  '...hoowwoh.....',
-  '..DdoooooEo....',
-  '.DDddoooEkoo...',
-  '.DDDdoooooowwnn',
-  'DDDDdoooooooonn',
-  'DdDDdhooooooww.',
-  'DdDDhwwwwwww...',
-  'DDdDwwww.......',
-  '.DD.wwrr.......',
-  '..D..wrr.......',
+  '......hhhwhhhh........',
+  '....hhoooowohhh.......',
+  '...hhoooddwooooh......',
+  '..Dhoooodddwooooh.....',
+  '.DddooooddooEeooh.....',
+  '.DDddooooddoeBoooh....',
+  'DDDDdoooddoooooohh....',
+  'DBBDdoodddoooooohhhh..',
+  'DBBDddooddoooooowoNnn.',
+  'DBBDddooddoooooooodnnn',
+  'DBDDddhooowwwodooodnn.',
+  '.DDDDdhwwwwwwddddd....',
+  '.DDDDdhwwwwW..........',
+  '..DDDdhwwwW...........',
+  '...DDhwwww............',
 ];
-const HEAD_OPEN = [...HEAD.slice(0, 6), 'DdDDdhoooo.....', 'DdDDhwwtttt....', 'DDdDwwwwwtt....', '.DD.wwrr.......', '..D..wrr.......'];
+const HEAD_OPEN = [
+  ...HEAD.slice(0, 10),
+  'DBDDddhoowwwkkkktt....',
+  '.DDDDdhwwwwkkttt......',
+  '.DDDDdhwwwwwWttk......',
+  '..DDDdhwwwWkk.........',
+  '...DDhwwww............',
+];
 const NOTE = ['ppppppppp', 'plllllllp', 'ppppppppp', 'pllllpppp', 'ppppppppp', 'plllllppp', 'ppppppppp'];
 
-/** Legs as [x, width, height, far] from the bottom of the body. The paws are white. */
-const LEGS: Record<'stand' | 'run0' | 'run1', readonly (readonly [number, number, number, boolean])[]> = {
-  stand: [[9, 3, 5, true], [25, 3, 5, true], [4, 4, 5, false], [20, 4, 5, false]],
-  run0: [[1, 4, 3, true], [28, 4, 3, true], [3, 4, 4, false], [25, 4, 4, false]],
-  run1: [[11, 3, 4, true], [17, 3, 4, true], [7, 4, 5, false], [21, 4, 5, false]],
+/** Legs: [hip column, foot offset, height, far side]. Opposite legs trot together. */
+type Leg = readonly [number, number, number, boolean];
+const LEGS: Record<'stand' | 'run0' | 'run1' | 'run2' | 'run3', readonly Leg[]> = {
+  stand: [[8, 1, 5, true], [26, 0, 5, true], [4, -1, 5, false], [23, 1, 5, false]],
+  run0: [[8, 5, 4, true], [26, -5, 4, true], [4, -3, 5, false], [23, 4, 5, false]],
+  run1: [[8, 0, 5, true], [26, -1, 5, true], [4, 1, 3, false], [23, -2, 3, false]],
+  run2: [[8, -4, 5, true], [26, 3, 5, true], [4, 5, 4, false], [23, -5, 4, false]],
+  run3: [[8, 0, 3, true], [26, 0, 3, true], [4, 0, 5, false], [23, 1, 5, false]],
 };
-/** The feathered tail, as a stamp and where it goes against the body. */
+
 const TAILS = {
-  run: { rows: ['ddho..', 'hhooo.', '.ddooo'], x: -3, y: -1 },
-  stand0: { rows: ['hh....', 'dho...', 'dhoo..', '.dhoo.', '..doo.'], x: -2, y: -4 },
-  stand1: { rows: ['..hh..', '.dho..', '.dho..', '.dhoo.', '..dho.'], x: -1, y: -5 },
+  up: { rows: ['..ww.....', '.hWw.....', '.hoo.....', '.dooh....', '..dooh...', '..doodh..', '...doodh.', '....doddh', '.....ddd.'], x: 1, y: -7 },
+  wag: { rows: ['ww.......', 'Who......', '.hoo.....', '..doo....', '...dooh..', '....doodh', '.....dddd'], x: 1, y: -4 },
+  run: { rows: ['ww.........', 'Whoh.......', '.doohh.....', '..dooooh...', '....dooodhh', '.....dddddd'], x: 1, y: -3 },
 };
 
-const cache = new Map<string, HTMLCanvasElement>();
+const cache = new Map<LouiePose, HTMLCanvasElement>();
 
-export function louieSprite(pose: LouiePose, side: -1 | 1): HTMLCanvasElement {
-  let c = cache.get(pose + side);
+// Both of Louie's eyes are dark brown; mirroring the same sprite is enough.
+// No smoothing, fractional coordinates, or semi-transparent pixels.
+export function louieSprite(pose: LouiePose): HTMLCanvasElement {
+  let c = cache.get(pose);
   if (c) return c;
-  const running = pose === 'run0' || pose === 'run1';
+  const running = pose === 'run0' || pose === 'run1' || pose === 'run2' || pose === 'run3';
   const grid = new Map<number, string>();
   const at = (x: number, y: number, ch: string): void => {
-    if (ch !== '.' && x > 0 && y > 0 && x < W - 1 && y < H - 1) grid.set(y * W + x, ch === 'E' ? EYES[side] : COLORS[ch]!);
+    if (ch !== '.' && x > 0 && y > 0 && x < W - 1 && y < H - 1) grid.set(y * W + x, COLORS[ch]!);
   };
   const stamp = (rows: readonly string[], x: number, y: number): void => rows.forEach((row, j) => [...row].forEach((ch, i) => at(x + i, y + j, ch)));
-  const top = pose === 'run0' ? 15 : 16;
-  const tail = TAILS[running ? 'run' : pose === 'stand0' ? 'stand0' : 'stand1'];
-  stamp(tail.rows, 3 + tail.x, top + tail.y);
+  const top = pose === 'run0' || pose === 'run2' ? 15 : 16;
+  const tail = running ? TAILS.run : pose === 'stand0' ? TAILS.up : TAILS.wag;
+  stamp(tail.rows, tail.x, top + tail.y);
   const legs = LEGS[running ? pose : 'stand'];
   for (const wanted of [true, false]) {
-    for (const [x, w, h, far] of legs) {
+    for (const [x, offset, h, far] of legs) {
       if (far !== wanted) continue;
-      for (let j = 0; j <= h; j++) for (let i = 0; i < w + (j === h ? 1 : 0); i++) at(x + 1 + i, top + 6 + j, j >= h - 1 ? (far ? 'W' : 'w') : far ? 'd' : 'o');
+      for (let j = 0; j <= h; j++) {
+        const foot = j === h;
+        const start = 7 + x + Math.round(offset * j / h);
+        for (let i = 0; i < (foot ? 5 : 3); i++) {
+          const color = j >= h - 1 ? (far ? 'W' : 'w') : far ? 'd' : i === 0 ? 'd' : 'o';
+          at(start + i, top + 6 + j, color);
+        }
+      }
     }
-    if (wanted) stamp(BODY, 2, top);
+    if (wanted) stamp(BODY, 7, top);
   }
+
   const mouthOpen = pose === 'bark';
-  stamp(mouthOpen ? HEAD_OPEN : HEAD, 22, mouthOpen ? 6 : pose === 'run1' ? 9 : 8);
-  if (pose === 'hint') stamp(NOTE, 33, 14);
+  const headY = mouthOpen ? 5 : top - 9;
+  stamp(mouthOpen ? HEAD_OPEN : HEAD, 24, headY);
+  // Blue collar and its small tag, visible against the white chest.
+  stamp(['.rrR.', 'rrr..', '.R...'], 27, headY + 13);
+  if (pose === 'hint') stamp(NOTE, 37, 17);
 
   c = document.createElement('canvas');
   c.width = W;
@@ -92,7 +124,7 @@ export function louieSprite(pose: LouiePose, side: -1 | 1): HTMLCanvasElement {
     g.fillStyle = color;
     g.fillRect(key % W, Math.floor(key / W), 1, 1);
   }
-  cache.set(pose + side, c);
+  cache.set(pose, c);
   return c;
 }
 
@@ -101,7 +133,7 @@ export function drawLouie(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: 
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(facing, 1);
-  ctx.drawImage(louieSprite(pose, facing), -FEET.x, -FEET.y);
+  ctx.drawImage(louieSprite(pose), -FEET.x, -FEET.y);
   ctx.restore();
 }
 
@@ -118,7 +150,8 @@ export class Louie {
 
   /** `x` is the middle of Mr. Zorn, `facing` the way he looks, `w` the width of the arena. */
   step(x: number, facing: -1 | 1, w: number, dt: number): void {
-    const spot = Math.max(22, Math.min(w - 22, x - facing * 34));
+    const margin = Math.max(FEET.x, W - FEET.x);
+    const spot = Math.max(margin, Math.min(w - margin, x - facing * LOUIE_FOLLOW_GAP));
     const gap = spot - this.x;
     // Louie waits for a real gap before setting off, so small steps do not cause a jitter.
     if (Math.abs(gap) > 16) this.running = true;
@@ -138,7 +171,7 @@ export class Louie {
   }
 
   pose(time: number): LouiePose {
-    if (this.running) return Math.floor(this.stride * 9) % 2 ? 'run1' : 'run0';
+    if (this.running) return (['run0', 'run1', 'run2', 'run3'] as const)[Math.floor(this.stride * 12) % 4]!;
     return Math.floor(time * 3) % 2 ? 'stand1' : 'stand0';
   }
 }

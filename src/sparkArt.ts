@@ -4,7 +4,7 @@
 import { drawZorn, gremlin, type Ctx, type Look } from './art.ts';
 import { INK, blank, ditherSky, pixelDisc } from './backdrop.ts';
 import { drawTextCentred } from './font.ts';
-import { drawLouie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, drawLouie } from './louie.ts';
 import { FLOOR, seeded } from './sim.ts';
 import { painter, type Paint, type Place } from './sorterArt.ts';
 
@@ -182,5 +182,5 @@ export function drawSparkScene(ctx: Ctx, w: number, h: number, look: Pick<Look, 
   box(INK, e - 3, y - 10, 7, 3);
   ctx.drawImage(gremlin(0, true), Math.round(half * 0.3 - 24), 0);
   drawZorn(ctx, half * 0.13, floor + 2, 1, 'thumb', look.coat, look.goggles);
-  drawLouie(ctx, half * 0.13 + 36, floor + 3, 1, 'bark');
+  drawLouie(ctx, half * 0.13 + LOUIE_FOLLOW_GAP, floor + 3, 1, 'bark');
 }

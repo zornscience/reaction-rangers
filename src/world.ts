@@ -5,7 +5,7 @@ import type { Ctx, Look, Pop } from './art.ts';
 import type { Sfx } from './audio.ts';
 import type { Lang } from './chem.ts';
 import { DT } from './loop.ts';
-import { Louie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, Louie } from './louie.ts';
 import type { Gear, Progress } from './progress.ts';
 import type { AnyStageId, WorldId } from './registry.ts';
 import type { Attempt } from './run.ts';
@@ -278,7 +278,7 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     shell.hideCard();
     shell.hud.className = `guest ${this.id}`;
     this.open(this.stages[i]!, shell.openPlay(), shell.progress.data.slow ? 0.6 : 1);
-    this.louie = new Louie(this.sim!.x - 38);
+    this.louie = new Louie(this.sim!.x - LOUIE_FOLLOW_GAP);
     this.beginTarget();
   }
 

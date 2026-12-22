@@ -6,7 +6,7 @@ import { drawPops, drawZorn, gremlin, sprite, type Ctx, type Look, type Pose } f
 import { INK, blank, ditherSky, pixelDisc, pixelRing } from './backdrop.ts';
 import { drawTextCentred } from './font.ts';
 import type { ForestSim } from './forestSim.ts';
-import { drawLouie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, drawLouie } from './louie.ts';
 import { SHAPES, built, shapeOf, target, type Built, type ForestTarget, type Molecule, type Shape, type Slot } from './molecules.ts';
 import { FLOOR, PLAYER, seeded } from './sim.ts';
 
@@ -418,5 +418,5 @@ export function drawForestScene(ctx: Ctx, w: number, h: number, look: Pick<Look,
   }
   ctx.drawImage(gremlin(0, true), Math.round(half * 0.3 - 24), 6);
   drawZorn(ctx, half * 0.14, floor + 2, 1, 'thumb', look.coat, look.goggles);
-  drawLouie(ctx, half * 0.14 + 36, floor + 3, 1, 'bark');
+  drawLouie(ctx, half * 0.14 + LOUIE_FOLLOW_GAP, floor + 3, 1, 'bark');
 }

@@ -5,7 +5,7 @@
 import { drawPops, drawZorn, gremlin, sprite, type Ctx, type Look, type Pose } from './art.ts';
 import { INK, blank, ditherSky, pixelDisc } from './backdrop.ts';
 import { drawTextCentred } from './font.ts';
-import { drawLouie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, drawLouie } from './louie.ts';
 import type { RidgeSim } from './ridgeSim.ts';
 import { FLOOR, PLAYER, seeded } from './sim.ts';
 
@@ -310,5 +310,5 @@ export function drawRidgeScene(ctx: Ctx, w: number, h: number, look: Pick<Look, 
   cart(ctx, half * 0.38, rail - 1, 0);
   ctx.drawImage(gremlin(0, true), Math.round(half * 0.66 - 24), 0);
   drawZorn(ctx, half * 0.13, floor + 2, 1, 'thumb', look.coat, look.goggles);
-  drawLouie(ctx, half * 0.13 + 36, floor + 3, 1, 'bark');
+  drawLouie(ctx, half * 0.13 + LOUIE_FOLLOW_GAP, floor + 3, 1, 'bark');
 }

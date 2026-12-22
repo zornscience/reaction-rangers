@@ -7,7 +7,7 @@ import { INK, blank, ditherSky, pixelDisc } from './backdrop.ts';
 import { drawTextCentred } from './font.ts';
 import { TOKEN_H, tokenWidth, type HarborSim } from './harborSim.ts';
 import { IONS, type Cargo } from './ionic.ts';
-import { drawLouie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, drawLouie } from './louie.ts';
 import { FLOOR, PLAYER, seeded } from './sim.ts';
 
 const SLIDE = { ships: 5, yard: 10 };
@@ -345,5 +345,5 @@ export function drawHarborScene(ctx: Ctx, w: number, h: number, look: Pick<Look,
   ctx.drawImage(gremlin(0, true), Math.round(half * 0.78 - 24), 1);
   const x = Math.round(half * 0.14);
   drawZorn(ctx, x, floor + 2, 1, 'thumb', look.coat, look.goggles);
-  drawLouie(ctx, half * 0.14 + 34, floor + 3, 1, 'bark');
+  drawLouie(ctx, half * 0.14 + LOUIE_FOLLOW_GAP, floor + 3, 1, 'bark');
 }

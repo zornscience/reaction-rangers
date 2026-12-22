@@ -6,7 +6,7 @@
 import { drawBattle } from './battleArt.ts';
 import { Battle, BattleSim, bossPlan, finalPlan, isRestored, stagesOf, warmupPlan, worldOf, type BattleEvent, type BattleKind } from './battle.ts';
 import { DT } from './loop.ts';
-import { Louie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, Louie } from './louie.ts';
 import type { Gear } from './progress.ts';
 import { question, type Quick } from './quick.ts';
 import { QUEST } from './questStrings.ts';
@@ -95,7 +95,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     this.layer.replaceChildren();
     const size = shell.openPlay();
     this.sim = new BattleSim(kind === 'warmup' ? 0 : SPARK_EVERY, size.w, size.h, Math.random, data.slow ? 0.6 : 1);
-    this.louie = new Louie(this.sim.x - 38);
+    this.louie = new Louie(this.sim.x - LOUIE_FOLLOW_GAP);
     shell.canvas.setAttribute('aria-label', this.q.arena);
     $('[data-pad=jump]').setAttribute('aria-label', this.q.fire);
     this.ask();

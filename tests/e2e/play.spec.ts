@@ -71,7 +71,25 @@ test.describe('laptop, keyboard, English', () => {
     for (const left of [2, 1]) {
       await page.keyboard.press('Enter');
       await expect(page.locator('.why')).toContainText('this atom is neutral');
-      await expect(page.getByAltText('Louie brought a hint')).toBeVisible();
+      const hintDog = page.getByAltText('Louie brought a hint');
+      await expect(hintDog).toBeVisible();
+      // The feedback card uses the same native pixel sprite at exactly 2x.
+      const pixels = await hintDog.evaluate(async (node: HTMLImageElement) => {
+        await node.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = node.naturalWidth;
+        canvas.height = node.naturalHeight;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(node, 0, 0);
+        const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        return {
+          width: node.naturalWidth, height: node.naturalHeight,
+          displayWidth: node.width, displayHeight: node.height,
+          cornerAlpha: rgba[3],
+          hasSemiTransparentPixels: rgba.some((value, i) => i % 4 === 3 && value !== 0 && value !== 255),
+        };
+      });
+      expect(pixels).toEqual({ width: 48, height: 30, displayWidth: 96, displayHeight: 60, cornerAlpha: 0, hasSemiTransparentPixels: false });
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
       await page.waitForTimeout(420);
       await page.keyboard.press('Enter');
