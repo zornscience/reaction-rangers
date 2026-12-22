@@ -6,6 +6,8 @@ import { chargeText, elementFor, solve, type Counts, type Lang, type Mistake, ty
 
 const en = {
   mode: 'Atom Builder Arcade',
+  world: 'Atom City',
+  worlds: 'Choose a world',
   story: 'The Entropy Gremlin has scrambled the periodic table. Help Mr. Zorn and Louie rebuild it, one atom at a time.',
   language: 'Language',
   soundOn: 'Sound: on',
@@ -132,6 +134,8 @@ type Strings = typeof en;
 
 const es: Strings = {
   mode: 'Constructor de átomos',
+  world: 'Ciudad Atómica',
+  worlds: 'Elige un mundo',
   story: 'El Gremlin de la Entropía revolvió la tabla periódica. Ayuda a Mr. Zorn y a Louie a reconstruirla, átomo por átomo.',
   language: 'Idioma',
   soundOn: 'Sonido: sí',

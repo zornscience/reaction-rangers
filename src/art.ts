@@ -4,7 +4,7 @@
 // Nothing is smoothed: the canvas is the size of the arena, and the page enlarges it.
 
 import sheetUrl from './assets/zorn-sheet-60.png';
-import { drawBackdrop, drawFloor, drawPedestal, pixelDisc, pixelRing } from './backdrop.ts';
+import { INK, blank, drawBackdrop, drawFloor, drawPedestal, pixelDisc, pixelRing } from './backdrop.ts';
 import { levels, type Counts, type Particle } from './chem.ts';
 import { drawTextCentred, textWidth } from './font.ts';
 import { drawLouie, louieSprite, type Louie, type LouiePose } from './louie.ts';
@@ -18,14 +18,6 @@ export const PARTICLE_COLORS: Record<Particle, { base: string; hi: string; lo: s
   n: { base: '#a9b4c6', hi: '#f3f7ff', lo: '#66728a' },
   e: { base: '#33b6ff', hi: '#d3f3ff', lo: '#1467b8' },
 };
-const INK = '#141226';
-
-function blank(w: number, h: number): Ctx {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c.getContext('2d')!;
-}
 
 // Mr. Zorn ------------------------------------------------------------------
 
@@ -177,7 +169,7 @@ export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: P
 // Small pixel sprites -------------------------------------------------------
 
 const cache = new Map<string, HTMLCanvasElement>();
-function sprite(key: string, w: number, h: number, paint: (set: (x: number, y: number, c: string) => void, g: Ctx) => void): HTMLCanvasElement {
+export function sprite(key: string, w: number, h: number, paint: (set: (x: number, y: number, c: string) => void, g: Ctx) => void): HTMLCanvasElement {
   let c = cache.get(key);
   if (!c) {
     const g = blank(w, h);
@@ -239,7 +231,7 @@ function drawParticle(ctx: Ctx, type: Particle, n: number, x: number, y: number)
 }
 
 /** The Entropy Gremlin: a lopsided tangle of fur that will not hold its shape. `throwing` opens its hands. */
-function gremlin(frame: number, throwing: boolean): HTMLCanvasElement {
+export function gremlin(frame: number, throwing: boolean): HTMLCanvasElement {
   return sprite(`gremlin${frame}${throwing}`, 48, 40, (set) => {
     const rng = seeded(11 + frame);
     const grid = new Map<number, string>();
@@ -295,7 +287,7 @@ function gremlin(frame: number, throwing: boolean): HTMLCanvasElement {
   });
 }
 
-function spark(frame: number): HTMLCanvasElement {
+export function spark(frame: number): HTMLCanvasElement {
   return sprite(`spark${frame}`, 21, 21, (_set, g) => {
     const rng = seeded(40 + frame);
     const star = (r: number, inner: number, c: string): void => {
@@ -456,7 +448,11 @@ export function drawArena(ctx: Ctx, sim: Sim, look: Look): void {
   ctx.globalAlpha = sim.safe > 0 && sim.hurt === 0 && !sim.locked ? 0.6 : 1;
   drawZorn(ctx, sim.x + PLAYER.w / 2, sim.y + PLAYER.h, sim.facing, pose, look.coat, look.goggles);
   ctx.globalAlpha = 1;
+  drawPops(ctx, look, w);
+}
 
+/** Short words that rise from where something happened. */
+export function drawPops(ctx: Ctx, look: Pick<Look, 'pops' | 'calm'>, w: number): void {
   for (const p of look.pops) {
     const half = textWidth(p.text) / 2 + 4;
     const x = Math.max(half, Math.min(w - half, p.x));

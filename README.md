@@ -6,7 +6,7 @@ It looks like a 16-bit console game: layered pixel art, a small palette and a pi
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype of the first mode, **Atom Builder Arcade**.
+This is a prototype with two worlds, chosen on the menu: **Atom City** (Atom Builder Arcade) and **Ion Harbor** (Formula Blaster). XP, coats and goggles are shared.
 
 ## Play it on your computer
 
@@ -17,9 +17,9 @@ npm install
 npm run play
 ```
 
-Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor` to open Ion Harbor directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
-## Rules
+## Atom City: Atom Builder Arcade
 
 The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neutrons and electrons to build each target, then press Check.
 
@@ -45,11 +45,39 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 | Remove a proton, neutron or electron | 1, 2, 3 | Tap its counter |
 | Pause, sound | P, M | Pause button, menu |
 
+## Ion Harbor: Formula Blaster
+
+The Gremlin has locked every crate in the harbor. Each crate shows the name of an ionic compound. Hook its cation and its anion from the two rows of drifting ions, in the lowest ratio that makes the charges cancel, then press Launch.
+
+- Look-alikes float past with the right ions: a wrong charge, a reversed sign, nitrite for nitrate, iron(II) for iron(III). The right ions come no more often than the look-alikes.
+- The game never shows the charge total before a launch. The crane stays level while the student loads, and tips to the heavier side after a wrong launch.
+- A wrong launch costs a heart and explains the most likely mistake. The ions stay loaded. Taking an ion out is free.
+- In stages 1 and 2 the crane's sign writes the formula as ions are loaded. In stages 3 and 4 the student picks the written formula from four labels, and a wrong label also costs a heart.
+- The ion chart stops the clock and costs nothing. For main-group ions it gives valence electrons and the rule, not the charge.
+- The Gremlin drops sparks from stage 2 on. Each hit knocks one ion out.
+
+| Stage | Targets | Lesson |
+| --- | --- | --- |
+| 1 Equal charges | NaCl, MgO, AlN | 3.1, 3.4 |
+| 2 Find the ratio | MgCl<sub>2</sub>, Al<sub>2</sub>O<sub>3</sub>, with some that must be reduced | 3.4 Binary Compounds |
+| 3 Polyatomic ions | Ca(OH)<sub>2</sub>, (NH<sub>4</sub>)<sub>2</sub>SO<sub>4</sub> | 3.5 Ternary Compounds |
+| 4 Transition metals | iron(III) oxide, lead(IV) oxide, silver and zinc | 3.6 Transition Metals |
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrow keys, or A and D | Arrow buttons |
+| Shoot the hook | Space, W or Up | Yellow button |
+| Launch the ions | Enter | Launch |
+| Take out a cation or an anion | 1, 2 | Tap its bay |
+| Ion chart | C | Ions |
+
 ## Where things are
 
 - `src/config.ts`: the game's name, in one place.
 - `src/chem.ts`: elements, stages, targets and the check. No display code.
 - `src/sim.ts`: the arena in fixed 1/60 s steps. `src/run.ts`: one attempt at a stage.
+- `src/ionic.ts`: ions, compounds, formulas, look-alikes and the launch check. No display code.
+- `src/harborSim.ts`: the dock in fixed steps. `src/harbor.ts`: its screen and cards. `src/harborArt.ts`: its pictures. `src/harborStrings.ts`: its words, in both languages.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
 - `src/art.ts`, `src/louie.ts`, `src/backdrop.ts`, `src/icons.ts`: characters and particles, Louie, the layered lab, and the small icons.
@@ -61,8 +89,8 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target at both arena sizes |
-| `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 2 minutes). Needs `npx playwright install chromium` once |
+| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target and opens every crate at each arena size |
+| `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 3 minutes). Needs `npx playwright install chromium` once |
 
 The clock, input and font code, the preview server and Mr. Zorn's body sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
 

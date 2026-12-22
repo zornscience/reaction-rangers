@@ -7,11 +7,11 @@ import { drawTextCentred } from './font.ts';
 import { FLOOR, seeded } from './sim.ts';
 
 type Ctx = CanvasRenderingContext2D;
-const INK = '#141226';
+export const INK = '#141226';
 /** How far each layer can slide to either side, in pixels. */
 const SLIDE = { hills: 4, lab: 10 };
 
-function blank(w: number, h: number): Ctx {
+export function blank(w: number, h: number): Ctx {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -45,18 +45,23 @@ export function pixelRing(ctx: Ctx, cx: number, cy: number, r: number, color: st
 const SKY = ['#0f0b2c', '#17123f', '#1f1c57', '#282a70', '#2f3c86', '#365093'];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-function sky(w: number, h: number): Ctx {
-  const g = blank(w, h);
-  const floor = h - FLOOR;
+/** A sky that runs through `colors` from the top down to `bottom`. */
+export function ditherSky(g: Ctx, w: number, h: number, bottom: number, colors: readonly string[]): void {
   for (let y = 0; y < h; y++) {
-    const at = Math.min(1, y / floor) * (SKY.length - 1);
-    const band = Math.min(SKY.length - 2, Math.floor(at));
-    g.fillStyle = SKY[band]!;
+    const at = Math.min(1, y / bottom) * (colors.length - 1);
+    const band = Math.min(colors.length - 2, Math.floor(at));
+    g.fillStyle = colors[band]!;
     g.fillRect(0, y, w, 1);
-    g.fillStyle = SKY[band + 1]!;
+    g.fillStyle = colors[band + 1]!;
     // Checkered steps between two colours, the way a small palette makes a gradient.
     for (let x = 0; x < w; x++) if ((at - band) * 16 > BAYER[(y % 4) * 4 + (x % 4)]! + 0.5) g.fillRect(x, y, 1, 1);
   }
+}
+
+function sky(w: number, h: number): Ctx {
+  const g = blank(w, h);
+  const floor = h - FLOOR;
+  ditherSky(g, w, h, floor, SKY);
   const rng = seeded(21);
   for (let i = 0; i < (w * floor) / 1300; i++) {
     const [x, y] = [Math.floor(rng() * w), Math.floor(rng() * floor * 0.7)];

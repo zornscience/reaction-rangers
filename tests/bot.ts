@@ -3,6 +3,8 @@
 // lose), and puts back what it caught by accident.
 
 import { solve, type Particle, type Target } from '../src/chem.ts';
+import type { HarborSim, Token } from '../src/harborSim.ts';
+import { ratio, type Compound, type Ion } from '../src/ionic.ts';
 import { PLAYER, type Sim, type SimInput } from '../src/sim.ts';
 
 export function botInput(sim: Sim, target: Target): SimInput {
@@ -30,4 +32,24 @@ export function botInput(sim: Sim, target: Target): SimInput {
   if (bad && !(goTo !== null && Math.abs(goTo - me) < 8)) dir = bad.x > me ? -1 : 1;
   if (!sim.started) dir = 1;
   return { dir, jumpHeld: jump || sim.vy < 0, jumpPressed: jump };
+}
+
+/** A scripted player for the dock. It never hooks a wrong ion, so a wrong launch in a test is the game's fault. */
+export function harborInput(sim: HarborSim, target: Compound): SimInput {
+  const need = ratio(target);
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, shoot = false): SimInput => ({ dir, jumpHeld: shoot, jumpPressed: shoot });
+  if (!sim.started) return go(me < sim.w / 2 ? 1 : -1);
+  const danger = sim.sparks.find((s) => Math.abs(s.x - me) < 24 && s.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  const short = (i: Ion): boolean => (sim.cargo[i.charge > 0 ? 'cation' : 'anion']?.n ?? 0) < need[i.charge > 0 ? 'cation' : 'anion'];
+  const wanted = sim.tokens.filter((t) => (t.ion.id === target.cation.id || t.ion.id === target.anion.id) && short(t.ion) && t.x > 12 && t.x < sim.w - 12);
+  const from = sim.floorY - PLAYER.h - 8;
+  const at = (t: Token): number => t.x + ((t.lane === 0 ? sim.drift : -sim.drift) * (from - sim.laneY(t.lane))) / 430;
+  const clear = (t: Token): boolean => t.lane === 1 || !sim.tokens.some((k) => k.lane === 1 && Math.abs(at(k) - me) < k.w / 2 + 6);
+  const best = wanted.sort((a, b) => Math.abs(at(a) - me) - Math.abs(at(b) - me))[0];
+  if (!best) return go(0);
+  const gap = at(best) - me;
+  if (Math.abs(gap) < best.w / 2 - 6 && clear(best) && !sim.shot) return go(0, true);
+  return go(gap > 4 ? 1 : gap < -4 ? -1 : 0);
 }

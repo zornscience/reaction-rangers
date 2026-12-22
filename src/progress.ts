@@ -5,8 +5,12 @@
 
 import { STAGES, formId, type Lang, type StageId, type Target } from './chem.ts';
 import { STORAGE_PREFIX } from './config.ts';
+import { ALL_COMPOUNDS, HARBOR_STAGES, type Compound, type HarborStageId } from './ionic.ts';
 
 const KEY = `${STORAGE_PREFIX}save.v1`;
+
+export type WorldId = 'atom' | 'harbor';
+export type AnyStageId = StageId | HarborStageId;
 
 export interface Best {
   ticks: number;
@@ -18,17 +22,24 @@ export interface Save {
   xp: number;
   /** Ids of every form built, such as "6-14-0" for carbon-14. */
   forms: string[];
-  best: Partial<Record<StageId, Best>>;
+  /** Ids of every compound whose crate was opened, such as "Na:Cl". */
+  compounds: string[];
+  best: Partial<Record<AnyStageId, Best>>;
   bestStreak: number;
   coat: string;
   goggles: string;
   lang: Lang | null;
   sound: boolean;
   slow: boolean;
+  /** The world last chosen on the menu. */
+  world: WorldId;
+  /** The Ion Harbor opening has been shown. */
+  harborSeen: boolean;
 }
 
 export const emptySave = (): Save => ({
-  xp: 0, forms: [], best: {}, bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, slow: false,
+  xp: 0, forms: [], compounds: [], best: {}, bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, slow: false,
+  world: 'atom', harborSeen: false,
 });
 
 export interface StorageLike {
@@ -37,6 +48,9 @@ export interface StorageLike {
 }
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+
+const knownIds = (list: unknown, known: readonly string[]): string[] =>
+  Array.isArray(list) ? [...new Set(list)].filter((f): f is string => typeof f === 'string' && known.includes(f)) : [];
 
 /** Read a save, keeping every part that makes sense and dropping the rest. */
 export function parseSave(raw: string | null): Save {
@@ -50,18 +64,18 @@ export function parseSave(raw: string | null): Save {
   if (!v || typeof v !== 'object') return save;
   save.xp = count(v.xp);
   save.bestStreak = count(v.bestStreak);
-  if (Array.isArray(v.forms)) {
-    const known = new Set(ALL_FORMS.map(formId));
-    save.forms = [...new Set(v.forms)].filter((f): f is string => typeof f === 'string' && known.has(f));
-  }
+  save.forms = knownIds(v.forms, ALL_FORMS.map(formId));
+  save.compounds = knownIds(v.compounds, ALL_COMPOUNDS.map((c) => c.id));
   if (COATS.some((c) => c.id === v.coat && levelFor(save.xp) >= c.level)) save.coat = v.coat as string;
   if (GOGGLES.some((g) => g.id === v.goggles && levelFor(save.xp) >= g.level)) save.goggles = v.goggles as string;
   if (v.lang === 'en' || v.lang === 'es') save.lang = v.lang;
   save.sound = v.sound === true;
   save.slow = v.slow === true;
-  const best = v.best as Partial<Record<StageId, Partial<Best>>> | undefined;
+  if (v.world === 'harbor') save.world = v.world;
+  save.harborSeen = v.harborSeen === true;
+  const best = v.best as Partial<Record<AnyStageId, Partial<Best>>> | undefined;
   if (best && typeof best === 'object') {
-    for (const { id, pools } of STAGES) {
+    for (const { id, pools } of [...STAGES, ...HARBOR_STAGES]) {
       const b = best[id];
       if (!b || !Array.isArray(b.splits) || b.splits.length !== pools.length || !count(b.ticks)) continue;
       save.best[id] = { ticks: count(b.ticks), splits: b.splits.map(count), score: count(b.score) };
@@ -99,16 +113,24 @@ export class Progress {
 
   /** Forget progress, but keep the language, sound and speed settings. */
   reset(): void {
-    const { lang, sound, slow } = this.data;
-    this.data = { ...emptySave(), lang, sound, slow };
+    const { lang, sound, slow, world } = this.data;
+    this.data = { ...emptySave(), lang, sound, slow, world };
     this.save();
   }
 
   /** Add a form to the collection. True if it is new. */
   collect(t: Target): boolean {
-    const id = formId(t);
-    if (this.data.forms.includes(id)) return false;
-    this.data.forms.push(id);
+    return this.keep(this.data.forms, formId(t));
+  }
+
+  /** Note an opened crate. True if its compound is new. */
+  open(c: Compound): boolean {
+    return this.keep(this.data.compounds, c.id);
+  }
+
+  private keep(list: string[], id: string): boolean {
+    if (list.includes(id)) return false;
+    list.push(id);
     this.save();
     return true;
   }
@@ -123,7 +145,7 @@ export class Progress {
   }
 
   /** Count a finished run. True if it is the new best time. A slowed run is not timed against full speed. */
-  finish(id: StageId, run: Best, timed: boolean): boolean {
+  finish(id: AnyStageId, run: Best, timed: boolean): boolean {
     const old = this.data.best[id];
     const better = timed && (!old || run.ticks < old.ticks);
     if (better) this.data.best[id] = run;

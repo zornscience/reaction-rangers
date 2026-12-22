@@ -7,12 +7,16 @@ import {
   type Lang, type Particle, type StageId, type Target,
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL } from './config.ts';
+import { HarborGame, type Shell } from './harbor.ts';
+import { drawHarborScene } from './harborArt.ts';
+import { HARBOR } from './harborStrings.ts';
 import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
+import { ALL_COMPOUNDS, HARBOR_STAGES, IONS, compoundName, formulaOf, ionHtml, type HarborStageId } from './ionic.ts';
 import { DT, FixedStepClock } from './loop.ts';
 import { Louie } from './louie.ts';
-import { ALL_FORMS, COATS, GOGGLES, Progress, levelFor, xpFor, type Gear } from './progress.ts';
-import { HEARTS, Run } from './run.ts';
+import { ALL_FORMS, COATS, GOGGLES, Progress, levelFor, xpFor, type AnyStageId, type Gear, type WorldId } from './progress.ts';
+import { HEARTS, Run, type Attempt } from './run.ts';
 import { PLAYER, Sim, type SimEvent } from './sim.ts';
 import { STRINGS, capital, explain, fill, formName, recipe } from './strings.ts';
 
@@ -29,7 +33,10 @@ const live = $('#live');
 const ctx = canvas.getContext('2d')!;
 
 const PARTICLES = ['p', 'n', 'e'] as const;
-const LESSONS = ['atomic-structure', 'ions', 'average-atomic-mass'];
+const LESSONS: Record<WorldId, { unit: string; pages: string[] }> = {
+  atom: { unit: 'unit-1-atomic-structure', pages: ['atomic-structure', 'ions', 'average-atomic-mass'] },
+  harbor: { unit: 'unit-3-ionic-bonding', pages: ['valence-electrons-and-predicting-charge', 'binary-compounds', 'ternary-compounds', 'transition-metals'] },
+};
 const query = new URLSearchParams(location.search);
 const calmQuery = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -48,6 +55,9 @@ const clock = new FixedStepClock();
 
 const asked = query.get('lang');
 let lang: Lang = asked === 'es' || asked === 'en' ? asked : progress.data.lang ?? (navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en');
+// A link can open a world directly: ?world=harbor
+const askedWorld = query.get('world');
+if (askedWorld === 'atom' || askedWorld === 'harbor') progress.data.world = askedWorld;
 const s = (): (typeof STRINGS)['en'] => STRINGS[lang];
 
 let sim: Sim | null = null;
@@ -95,17 +105,22 @@ function showHome(focus?: string): void {
   mode = 'home';
   sim = null;
   run = null;
+  harbor.leave();
+  hud.classList.remove('harbor');
   hideCard();
   play.hidden = true;
   home.hidden = false;
-  document.title = `${s().mode} | ${GAME_TITLE}`;
+  const { world } = progress.data;
+  const isHarbor = world === 'harbor';
+  const words = isHarbor ? HARBOR[lang] : s();
+  document.title = `${words.mode} | ${GAME_TITLE}`;
   document.documentElement.lang = lang === 'es' ? 'es-MX' : 'en';
   const d = progress.data;
   const level = levelFor(d.xp);
   const [from, to] = [xpFor(level), xpFor(level + 1)];
-  const forms = new Set(d.forms);
-  const restored = new Set(ALL_FORMS.filter((t) => forms.has(formId(t))).map((t) => t.z));
-  const base = `https://zornscience.org${lang === 'es' ? '/es' : ''}/science/chemistry/unit-1-atomic-structure/`;
+  const base = `https://zornscience.org${lang === 'es' ? '/es' : ''}/science/chemistry/${LESSONS[world].unit}/`;
+  const stages: readonly { id: AnyStageId }[] = isHarbor ? HARBOR_STAGES : STAGES;
+  const stageName = (id: AnyStageId): string => (isHarbor ? HARBOR[lang].stageInfo[id as HarborStageId] : s().stageInfo[id as StageId]).name;
 
   home.innerHTML = `
     <header class="bar">
@@ -118,25 +133,19 @@ function showHome(focus?: string): void {
     </header>
     <section class="hero">
       <div class="scene"><canvas id="scene" aria-hidden="true"></canvas></div>
-      <div class="hero-text"><p class="game-title">${GAME_TITLE}</p><h1>${s().mode}</h1><p>${s().story}</p></div>
+      <div class="hero-text"><p class="game-title">${GAME_TITLE}</p><h1>${words.mode}</h1><p>${words.story}</p></div>
     </section>
+    <nav class="worlds" aria-label="${s().worlds}">${(['atom', 'harbor'] as const).map((w) =>
+      `<button type="button" class="btn world" id="world-${w}" aria-pressed="${w === world}"><b>${w === 'atom' ? s().world : HARBOR[lang].world}</b><span>${w === 'atom' ? s().mode : HARBOR[lang].mode}</span></button>`).join('')}${isHarbor ? button('story', HARBOR[lang].opening, 'quiet') : ''}</nav>
     <section class="stages" aria-labelledby="stages-h">
       <h2 id="stages-h">${s().stages}</h2>
-      <ol>${STAGES.map((st, i) => {
+      <ol>${stages.map((st, i) => {
         const best = d.best[st.id];
-        return `<li><button type="button" class="stage stage-${i + 1}" id="stage-${i}"><span class="stage-pic">${stagePicture(st.id)}</span><span class="stage-name"><small>${fill(s().stage, { n: i + 1 })}</small><b>${s().stageInfo[st.id].name}</b><span>${best ? fill(s().best, { t: time(best.ticks) }) : s().bestNone}</span></span></button></li>`;
+        return `<li><button type="button" class="stage stage-${i + 1}" id="stage-${i}"><span class="stage-pic">${stagePicture(st.id)}</span><span class="stage-name"><small>${fill(s().stage, { n: i + 1 })}</small><b>${stageName(st.id)}</b><span>${best ? fill(s().best, { t: time(best.ticks) }) : s().bestNone}</span></span></button></li>`;
       }).join('')}</ol>
     </section>
     <div class="lower">
-      <section class="table" aria-labelledby="table-h">
-        <h2 id="table-h">${s().table}</h2>
-        <p>${fill(s().tableNote, { n: restored.size, f: forms.size, g: ALL_FORMS.length })} ${s().tableHint}</p>
-        <div class="ptable">${ELEMENTS.map((e) => {
-          const on = restored.has(e.z);
-          const label = fill(on ? s().restored : s().scrambled, { name: capital(e.name[lang]) });
-          return `<button type="button" class="cell g${e.col} ${on ? 'on' : ''}" id="el-${e.z}" style="grid-area:${e.row}/${e.col + 1};--tilt:${((e.z * 37) % 17) - 8}deg" aria-label="${label}"><small>${e.z}</small><b>${e.symbol}</b></button>`;
-        }).join('')}</div>
-      </section>
+      ${isHarbor ? manifestPanel() : tablePanel()}
       <section class="locker" aria-labelledby="locker-h">
         <h2 id="locker-h">${s().locker}</h2>
         <div class="xp"><b>${fill(s().level, { n: level })}</b><span>${fill(s().xpToGo, { n: to - d.xp, m: level + 1 })}</span>
@@ -152,13 +161,22 @@ function showHome(focus?: string): void {
     <section class="settings">
       <div class="row">${button('sound', d.sound ? s().soundOn : s().soundOff, 'quiet')}${button('slow', d.slow ? s().slowOn : s().slowOff, 'quiet')}${button('reset', s().reset, 'quiet')}</div>
       <p>${s().slowNote} ${progress.persistent ? s().savedHere : s().notSaved}</p>
-      <p class="lessons"><b>${s().lessons}:</b> ${LESSONS.map((l, i) => `<a href="${base}${l}/">${s().lessonNames[i]}</a>`).join(' ')}</p>
+      <p class="lessons"><b>${s().lessons}:</b> ${LESSONS[world].pages.map((l, i) => `<a href="${base}${l}/">${words.lessonNames[i]}</a>`).join(' ')}</p>
     </section>
     <footer>ZornScience | <a href="${LICENSE_URL}">CC BY-NC-SA 4.0</a> | <a href="https://zornscience.org">zornscience.org</a></footer>`;
 
   for (const l of ['en', 'es'] as const) $(`#lang-${l}`).onclick = () => setLang(l, `#lang-${l}`);
-  STAGES.forEach((_, i) => ($(`#stage-${i}`).onclick = () => brief(i)));
-  for (const e of ELEMENTS) $(`#el-${e.z}`).onclick = () => showCards(e.z);
+  for (const w of ['atom', 'harbor'] as const) {
+    $(`#world-${w}`).onclick = () => {
+      progress.data.world = w;
+      progress.save();
+      sfx.play('click');
+      showHome(`#world-${w}`);
+    };
+  }
+  stages.forEach((_, i) => ($(`#stage-${i}`).onclick = () => (isHarbor ? harbor.enter(i) : brief(i))));
+  if (isHarbor) $('#story').onclick = () => harbor.scene(() => showHome('#story'), '#story');
+  else for (const e of ELEMENTS) $(`#el-${e.z}`).onclick = () => showCards(e.z);
   for (const g of [...COATS, ...GOGGLES]) {
     $(`#${g.kind}-${g.id}`).onclick = () => {
       progress.data[g.kind] = g.id;
@@ -181,14 +199,44 @@ function showHome(focus?: string): void {
   if (focus) $(focus)?.focus({ preventScroll: true });
 }
 
-function stagePicture(id: StageId): string {
+function tablePanel(): string {
+  const forms = new Set(progress.data.forms);
+  const restored = new Set(ALL_FORMS.filter((t) => forms.has(formId(t))).map((t) => t.z));
+  return `<section class="table" aria-labelledby="table-h">
+    <h2 id="table-h">${s().table}</h2>
+    <p>${fill(s().tableNote, { n: restored.size, f: forms.size, g: ALL_FORMS.length })} ${s().tableHint}</p>
+    <div class="ptable">${ELEMENTS.map((e) => {
+      const on = restored.has(e.z);
+      const label = fill(on ? s().restored : s().scrambled, { name: capital(e.name[lang]) });
+      return `<button type="button" class="cell g${e.col} ${on ? 'on' : ''}" id="el-${e.z}" style="grid-area:${e.row}/${e.col + 1};--tilt:${((e.z * 37) % 17) - 8}deg" aria-label="${label}"><small>${e.z}</small><b>${e.symbol}</b></button>`;
+    }).join('')}</div>
+  </section>`;
+}
+
+/** Every compound whose crate has been opened. */
+function manifestPanel(): string {
+  const h = HARBOR[lang];
+  const got = ALL_COMPOUNDS.filter((c) => progress.data.compounds.includes(c.id));
+  return `<section class="table" aria-labelledby="table-h">
+    <h2 id="table-h">${h.manifest}</h2>
+    <p>${fill(h.manifestNote, { n: got.length, m: ALL_COMPOUNDS.length })} ${got.length ? '' : h.manifestNone}</p>
+    <ul class="manifest">${got.map((c) => `<li><b class="formula">${formulaOf(c)}</b><span>${compoundName(c, lang)}</span></li>`).join('')}</ul>
+  </section>`;
+}
+
+function stagePicture(id: AnyStageId): string {
   const T = (z: number, a: number, charge: number): Target => ({ z, a, charge });
   const e = (t: Target): string => elementFor(t.z)!.symbol;
-  const pictures: Record<StageId, string> = {
+  const ions = (...ids: string[]): string => ids.map((i) => `<b>${ionHtml(IONS.get(i)!)}</b>`).join('&nbsp;');
+  const pictures: Record<AnyStageId, string> = {
     neutral: `${glyph('p')}${glyph('n')}${glyph('e')}`,
     isotopes: `<b>${e(T(6, 14, 0))}-14</b>`,
     ions: `<b>Na<sup>+</sup></b>`,
     symbols: `<span class="nums"><sup>27</sup><sub>13</sub></span><b>Al<sup>3+</sup></b>`,
+    equal: ions('Na', 'Cl'),
+    ratio: '<b>MgCl<sub>2</sub></b>',
+    poly: ions('NO3'),
+    metals: ions('Fe3'),
   };
   return `<span aria-hidden="true">${pictures[id]}</span>`;
 }
@@ -204,7 +252,7 @@ function drawHomeArt(): void {
   scene.height = Math.ceil((h * devicePixelRatio) / k);
   scene.style.width = `${(scene.width * k) / devicePixelRatio}px`;
   scene.style.height = `${(scene.height * k) / devicePixelRatio}px`;
-  drawMenuScene(scene.getContext('2d')!, scene.width, scene.height, progress.data);
+  (progress.data.world === 'harbor' ? drawHarborScene : drawMenuScene)(scene.getContext('2d')!, scene.width, scene.height, progress.data);
   drawPortrait($<HTMLCanvasElement>('#portrait').getContext('2d')!, progress.data);
 }
 
@@ -306,14 +354,19 @@ function startStage(i: number): void {
   run = new Run(stage, pickTargets(stage, rng));
   ticks = 0;
   hideCard();
-  home.hidden = true;
-  play.hidden = false;
+  const size = openPlay();
   buildHud();
-  const size = arenaSize();
   sim = new Sim(stage, run.target, size.w, size.h, rng, progress.data.slow ? 0.6 : 1);
   louie = new Louie(sim.x + PLAYER.w / 2 - sim.facing * 34);
-  scrollTo(0, 0);
   beginTarget();
+}
+
+/** Swap the menu for the arena. Returns the arena's size. */
+function openPlay(): { w: number; h: number } {
+  home.hidden = true;
+  play.hidden = false;
+  scrollTo(0, 0);
+  return arenaSize();
 }
 
 function beginTarget(): void {
@@ -341,14 +394,16 @@ function buildHud(): void {
     <div id="target"></div>
     <div id="counters">${PARTICLES.map((k, i) => `<button type="button" class="counter" id="toss-${k}" style="--c:${PARTICLE_COLORS[k].base}">${glyph(k)}<b id="count-${k}">0</b><span class="minus" aria-hidden="true">−1</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}
       <button type="button" class="btn go" id="check" aria-label="${s().checkLabel}">${s().check}</button></div>
-    <div id="status"><span id="hearts" role="img"></span><span id="streak"></span><span id="clock"></span><span id="rival"></span>
-      <button type="button" class="btn icon" id="pause" aria-label="${s().pause}">${icon('pause')}</button></div>`;
+    ${statusHtml()}`;
   for (const k of PARTICLES) $(`#toss-${k}`).onclick = () => toss(k);
   $('#check').onclick = checkAtom;
   $('#pause').onclick = pause;
   canvas.setAttribute('aria-label', s().rotate);
   for (const pad of document.querySelectorAll<HTMLElement>('[data-pad]')) pad.setAttribute('aria-label', s()[pad.dataset.pad as Action]);
 }
+
+const statusHtml = (): string => `<div id="status"><span id="hearts" role="img"></span><span id="streak"></span><span id="clock"></span><span id="rival"></span>
+      <button type="button" class="btn icon" id="pause" aria-label="${s().pause}">${icon('pause')}</button></div>`;
 
 function showTarget(): void {
   const t = run!.target;
@@ -365,6 +420,7 @@ function showTarget(): void {
 }
 
 function updateHud(): void {
+  if (harbor.sim) return harbor.updateHud();
   if (!sim || !run) return;
   for (const k of PARTICLES) {
     const n = sim.counts[k];
@@ -376,19 +432,24 @@ function updateHud(): void {
     counter.disabled = locked || n === 0;
     counter.classList.toggle('locked', locked);
   }
+  updateStatus(run, ticks, sim.started, s().plan);
+}
+
+/** Hearts, streak, clock and rival time, and the note shown before the first move. */
+function updateStatus(run: Attempt<{ id: AnyStageId }, unknown>, ticks: number, started: boolean, planText: string): void {
   const hearts = $('#hearts');
   const label = fill(s().hearts, { n: run.hearts });
   if (hearts.getAttribute('aria-label') !== label) {
     hearts.setAttribute('aria-label', label);
     hearts.innerHTML = Array.from({ length: HEARTS }, (_, i) =>
-      icon('heart', i < run!.hearts ? '' : 'gone')).join('');
+      icon('heart', i < run.hearts ? '' : 'gone')).join('');
   }
   set($('#streak'), run.streak > 1 ? fill(s().streak, { n: run.streak }) : '');
   set($('#clock'), time(ticks).slice(0, -2));
   const best = progress.data.best[run.stage.id];
   set($('#rival'), best && !progress.data.slow ? `${s().rival} ${time(best.splits[run.index]!).slice(0, -2)}` : '');
-  plan.hidden = sim.started;
-  if (!sim.started) set(plan, s().plan);
+  plan.hidden = started;
+  if (!started) set(plan, planText);
 }
 
 const set = (node: HTMLElement, text: string): void => {
@@ -437,7 +498,16 @@ function bump(sel: string): void {
   node.classList.add('bump');
 }
 
+const soundButton = (): string => button('psound', progress.data.sound ? s().soundOn : s().soundOff);
+const soundAction = {
+  psound: (): void => {
+    toggleSound();
+    $('#psound').textContent = progress.data.sound ? s().soundOn : s().soundOff;
+  },
+};
+
 function pause(): void {
+  if (harbor.sim) return harbor.pause();
   if (mode !== 'play' || !run) return;
   mode = 'card';
   const t = run.target;
@@ -445,14 +515,11 @@ function pause(): void {
   showCard(
     `<h2 id="card-title">${s().paused}</h2><p class="lead">${s().build}: ${run.stage.id === 'symbols' ? nuclide(t) : formName(t, lang)}</p>
      <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
-     <div class="row">${button('resume', s().resume, 'main')}${button('restart', s().restart)}${button('psound', progress.data.sound ? s().soundOn : s().soundOff)}${button('quit', s().home)}</div>`,
+     <div class="row">${button('resume', s().resume, 'main')}${button('restart', s().restart)}${soundButton()}${button('quit', s().home)}</div>`,
     {
       resume,
       restart: () => startStage(stageIndex),
-      psound: () => {
-        toggleSound();
-        $('#psound').textContent = progress.data.sound ? s().soundOn : s().soundOff;
-      },
+      ...soundAction,
       quit: () => showHome(`#stage-${stageIndex}`),
     },
     { escape: resume },
@@ -489,32 +556,40 @@ function checkAtom(): void {
   if (run.streak > 1) sfx.play('bark', 0.6);
   updateHud();
   const fresh = progress.collect(t);
-  progress.streak(run.bestStreak);
-  const gained = progress.addXp(result.xp);
-  const best = progress.data.best[run.stage.id];
-  let versus = '';
-  if (best && !progress.data.slow) {
-    const gap = (ticks - best.splits[run.index]!) * DT;
-    versus = `<p class="${gap <= 0 ? 'ahead' : 'behind'}">${fill(gap <= 0 ? s().ahead : s().behind, { t: Math.abs(gap).toFixed(1) })}</p>`;
-  }
   const e = elementFor(t.z)!;
   const kind = t.charge > 0 ? ` (${s().cation})` : t.charge < 0 ? ` (${s().anion})` : '';
   const go = (): void => {
-    if (run!.last) return stageClear();
+    if (run!.last) {
+      const i = stageIndex;
+      return stageClear(run!, ticks, s().stageInfo[run!.stage.id].name, STAGES[i + 1] ? () => brief(i + 1) : null, () => startStage(i), `#stage-${i}`);
+    }
     run!.next();
     beginTarget();
   };
   showCard(
     `${withLouie(t.charge ? s().builtIon : s().built, 'bark', run.streak > 1)}
      <div class="ecard big g${e.col}">${fresh ? `<strong>${s().newCard}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}${kind}</b><span>${recipe(have, lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</div>
-     <p class="gain">${fill(s().xpGained, { n: result.xp })}${run.streak > 1 ? ` · ${fill(s().streak, { n: run.streak })}` : ''}</p>${versus}${levelUp(gained)}
+     ${gainHtml(run, ticks, result.xp)}
      <div class="row">${button('next', run.last ? s().results : s().next, 'main')}</div>`,
     { next: go }, { tone: 'good' },
   );
 }
 
+/** Save a right answer's XP, and say what it brought. */
+function gainHtml(run: Attempt<{ id: AnyStageId }, unknown>, ticks: number, xp: number): string {
+  progress.streak(run.bestStreak);
+  const gained = progress.addXp(xp);
+  const best = progress.data.best[run.stage.id];
+  let versus = '';
+  if (best && !progress.data.slow) {
+    const gap = (ticks - best.splits[run.index]!) * DT;
+    versus = `<p class="${gap <= 0 ? 'ahead' : 'behind'}">${fill(gap <= 0 ? s().ahead : s().behind, { t: Math.abs(gap).toFixed(1) })}</p>`;
+  }
+  return `<p class="gain">${fill(s().xpGained, { n: xp })}${run.streak > 1 ? ` · ${fill(s().streak, { n: run.streak })}` : ''}</p>${versus}${levelUp(gained)}`;
+}
+
 /** One line of a hint. A sum such as 16 + 2 = 18 is kept on one line of the screen. */
-const line = (text: string): string => `<p>${text.replace(/(\d) ([−+=]) (?=\d)/g, '$1\u00a0$2\u00a0')}</p>`;
+const line = (text: string): string => `<p>${text.replace(/(\d) ([−+=×]) (?=\d)/g, '$1\u00a0$2\u00a0')}</p>`;
 
 /** A card's title with Louie next to it. */
 const withLouie = (title: string, pose: 'hint' | 'bark', bark: boolean): string =>
@@ -538,23 +613,21 @@ function stageOver(why: string[], table: string): void {
   );
 }
 
-function stageClear(): void {
-  const r = run!;
+function stageClear(r: Attempt<{ id: AnyStageId }, unknown>, ticks: number, name: string, next: (() => void) | null, again: () => void, focus: string): void {
   mode = 'card';
   const timed = !progress.data.slow;
   const old = progress.data.best[r.stage.id];
   const isBest = progress.finish(r.stage.id, { ticks, splits: r.splits, score: r.score }, timed);
-  const next = STAGES[stageIndex + 1];
   showCard(
-    `<h2 id="card-title">${s().stageClear}</h2><p class="lead">${s().stageInfo[r.stage.id].name}</p>
+    `<h2 id="card-title">${s().stageClear}</h2><p class="lead">${name}</p>
      <p class="bigtime">${time(ticks)}</p>
      <p class="${isBest ? 'ahead' : ''}">${!timed ? s().slowRun : isBest ? s().newBest : fill(s().rivalTime, { t: time(old!.ticks) })}</p>
      <ul class="facts"><li>${fill(s().firstTry, { n: r.firstTry, m: r.targets.length })}</li><li>${fill(s().bestStreak, { n: r.bestStreak })}</li><li>${fill(s().score, { n: r.score })}</li><li>${fill(s().xpGained, { n: r.xp })}</li></ul>
      <div class="row">${next ? button('onward', s().nextStage, 'main') : ''}${button('again', s().again, next ? '' : 'main')}${button('quit', s().home)}</div>`,
     {
-      ...(next ? { onward: () => brief(stageIndex + 1) } : {}),
-      again: () => startStage(stageIndex),
-      quit: () => showHome(`#stage-${stageIndex}`),
+      ...(next ? { onward: next } : {}),
+      again,
+      quit: () => showHome(focus),
     },
     { tone: 'good' },
   );
@@ -570,18 +643,20 @@ function arenaSize(): { w: number; h: number } {
 }
 
 function layout(): void {
-  if (play.hidden || !sim) return drawHomeArt();
+  if (play.hidden || !(sim || harbor.sim)) return drawHomeArt();
   const size = arenaSize();
-  if (size.w !== sim.w || size.h !== sim.h) sim.resize(size.w, size.h);
+  if (sim && (size.w !== sim.w || size.h !== sim.h)) sim.resize(size.w, size.h);
   const fit = Math.min(arena.clientWidth / size.w, arena.clientHeight / size.h);
   canvas.width = size.w;
   canvas.height = size.h;
   canvas.style.width = `${Math.floor(size.w * fit)}px`;
   canvas.style.height = `${Math.floor(size.h * fit)}px`;
+  harbor.resize(size, fit);
   draw();
 }
 
 function draw(): void {
+  if (harbor.sim) return harbor.draw();
   if (!sim) return;
   const d = progress.data;
   drawArena(ctx as Ctx, sim, { coat: d.coat, goggles: d.goggles, time: calmQuery.matches ? 0 : seconds, calm: calmQuery.matches, pops, cheer, louie });
@@ -589,18 +664,20 @@ function draw(): void {
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
-  if (!sim || play.hidden) return;
+  if (!(sim || harbor.sim) || play.hidden) return;
   if (mode === 'play') {
     const steps = clock.advance(now);
     for (let i = 0; i < steps; i++) step();
     if (steps === 0) return;
     updateHud();
-  } else if (cheer && !calmQuery.matches) seconds += 1 / 60;
+  } else if (harbor.sim ? !harbor.animating : !cheer) return;
+  else if (!calmQuery.matches) seconds += 1 / 60;
   else return;
   draw();
 }
 
 function step(): void {
+  if (harbor.sim) return harbor.step(input.sample());
   if (!sim) return;
   const before = sim.ticks;
   sim.step(input.sample());
@@ -637,6 +714,11 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.repeat) return;
+  if (harbor.sim) {
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') e.preventDefault(); // as below
+    harbor.key(e.code);
+    return;
+  }
   const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code.replace('Numpad', 'Digit'));
   if (digit >= 0) toss(PARTICLES[digit]!);
   else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
@@ -716,6 +798,17 @@ const wake = (): void => {
 addEventListener('pointerdown', wake, { once: true });
 addEventListener('keydown', wake, { once: true });
 
+// Worlds --------------------------------------------------------------------
+
+const shell: Shell = {
+  lang: () => lang, s, progress, sfx, canvas, ctx, hud,
+  calm: () => calmQuery.matches,
+  mode: () => mode,
+  setMode: (m) => (mode = m),
+  resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, gainHtml, stageClear,
+};
+const harbor = new HarborGame(shell, $('#labels'));
+
 void loadArt().then(() => {
   for (const k of PARTICLES) document.documentElement.style.setProperty(`--${k}`, `url(${particleImage(k)})`);
   for (const pad of document.querySelectorAll<HTMLElement>('[data-pad]')) pad.innerHTML = icon(pad.dataset.pad as Action);
@@ -728,7 +821,7 @@ if (import.meta.env.PROD) navigator.serviceWorker?.register('./sw.js').catch(() 
 
 // The browser check's own build (npm run build:check) can see the arena. The published build cannot.
 if (import.meta.env.MODE === 'check') {
-  void import('../tests/bot.ts').then(({ botInput }) => {
-    Object.assign(window, { rangers: { botInput, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; } } });
+  void import('../tests/bot.ts').then(({ botInput, harborInput }) => {
+    Object.assign(window, { rangers: { botInput, harborInput, get sim() { return sim; }, get run() { return run; }, get harbor() { return harbor; }, get mode() { return mode; } } });
   });
 }
