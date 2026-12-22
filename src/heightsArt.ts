@@ -6,7 +6,7 @@ import { drawPops, drawZorn, gremlin, spark, sprite, type Ctx, type Look, type P
 import { INK, blank, ditherSky, pixelDisc } from './backdrop.ts';
 import { ORDER, SIDES, atom, level, type Sub } from './electrons.ts';
 import { SEND, TUBES, type HeightsSim } from './heightsSim.ts';
-import { drawLouie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, drawLouie } from './louie.ts';
 import { FLOOR, PLAYER, seeded } from './sim.ts';
 
 const SLIDE = { far: 3, near: 7 };
@@ -373,7 +373,7 @@ export function drawHeightsScene(ctx: Ctx, w: number, h: number, look: Pick<Look
   ctx.drawImage(gremlin(0, true), x + wide - 40, 3);
   ctx.drawImage(ball(), Math.round(half * 0.3), Math.round(floor * 0.55));
   drawZorn(ctx, half * 0.13, floor + 2, 1, 'thumb', look.coat, look.goggles);
-  drawLouie(ctx, half * 0.13 + 32, floor + 3, 1, 'bark');
+  drawLouie(ctx, half * 0.13 + LOUIE_FOLLOW_GAP, floor + 3, 1, 'bark');
 }
 
 /** Where the name of each sublevel goes in the tower. */

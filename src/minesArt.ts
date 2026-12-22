@@ -2,7 +2,7 @@
 
 import { drawZorn, gremlin, type Ctx, type Look } from './art.ts';
 import { INK, blank, ditherSky } from './backdrop.ts';
-import { drawLouie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, drawLouie } from './louie.ts';
 import { GEMS, drawCart, drawMouth, drawRail } from './minerArt.ts';
 import { FLOOR, seeded } from './sim.ts';
 
@@ -109,5 +109,5 @@ export function drawMinesScene(ctx: Ctx, w: number, h: number, look: Pick<Look, 
   ctx.drawImage(gremlin(0, true), Math.round(half * 0.55 - 24), 0);
   drawCart(ctx, half * 0.56, floor - 1, [0, 1, 2, 3, 0, 1, 2, 2, 0].map((i) => GEMS[i]!));
   drawZorn(ctx, half * 0.12, floor + 2, 1, 'thumb', look.coat, look.goggles);
-  drawLouie(ctx, half * 0.12 + 34, floor + 3, 1, 'bark');
+  drawLouie(ctx, half * 0.12 + LOUIE_FOLLOW_GAP, floor + 3, 1, 'bark');
 }
