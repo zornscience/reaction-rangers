@@ -126,10 +126,12 @@ for (const [name, width, height] of [['a laptop', 1366, 650], ['a phone', 360, 7
       await page.evaluate(() => document.fonts.ready);
       const bad = await page.evaluate(async (id) => {
         type Tray = { gates: string[]; cards: { gate: string }[] };
-        const { volcano } = rangers as unknown as { volcano: { pick(stage: unknown): Tray[]; run: { target: Tray; stage: unknown }; sim: { w: number; gates: { x: number; w: number }[]; pick(i: number): void; placed: (number | null)[] }; beginTarget(): void; updateHud(): void } };
+        const { volcano } = rangers as unknown as { volcano: { run: { target: Tray; stage: { pools: (Tray & { size: number })[] } }; sim: { w: number; gates: { x: number; w: number }[]; pick(i: number): void; placed: (number | null)[] }; beginTarget(): void; updateHud(): void } };
         const out = new Set<string>();
         const box = (n: Element) => n.getBoundingClientRect();
-        for (let run = 0; run < 8; run++) for (const tray of volcano.pick(volcano.run.stage)) {
+        // Every card there is, not a random draw, so a card that is too long always fails.
+        const trays = volcano.run.stage.pools.flatMap(({ gates, size, cards }) => Array.from({ length: Math.ceil(cards.length / size) }, (_, n): Tray => ({ gates, cards: cards.slice(n * size, (n + 1) * size) })));
+        for (const tray of trays) {
           Object.defineProperty(volcano.run, 'target', { value: tray, configurable: true });
           volcano.beginTarget();
           for (let c = 0; c < tray.cards.length; c++) {
@@ -145,7 +147,7 @@ for (const [name, width, height] of [['a laptop', 1366, 650], ['a phone', 360, 7
             const board = document.querySelector<HTMLElement>('.sort-board')!;
             const r = box(board);
             const at = `${id} "${board.textContent}"`;
-            if (r.left < canvas.left || r.right > canvas.right || r.width > 330 * k) out.add(`${at}: board`);
+            if (r.left < canvas.left || r.right > canvas.right || r.width > 322 * k) out.add(`${at}: board`);
             if (parseFloat(getComputedStyle(board).fontSize) < 11) out.add(`${at}: board text ${getComputedStyle(board).fontSize}`);
             if (canvas.bottom > arena.bottom + 1 || canvas.top < arena.top - 1) out.add(`${at}: arena cut off`);
             document.querySelectorAll('.gate-sign').forEach((n, g) => {

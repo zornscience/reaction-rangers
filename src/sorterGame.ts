@@ -135,8 +135,10 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
     const { board, sim } = this;
     board.style.fontSize = '';
     const room = (Math.min(BOARD_W, sim!.w - 12) - 14) * this.fit;
-    const { offsetWidth } = board;
-    if (offsetWidth > room) board.style.fontSize = `${((parseFloat(getComputedStyle(board).fontSize) * room) / offsetWidth).toFixed(2)}px`;
+    // Some systems round the width of each letter, so one step can end up too wide.
+    for (let i = 0; i < 5 && board.offsetWidth > room; i++) {
+      board.style.fontSize = `${((parseFloat(getComputedStyle(board).fontSize) * room) / board.offsetWidth - 0.05).toFixed(2)}px`;
+    }
   }
 
   override resize(size: { w: number; h: number }, fit: number): void {
