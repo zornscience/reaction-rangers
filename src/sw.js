@@ -21,8 +21,10 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
   if (e.request.mode === 'navigate') {
-    // The newest page when there is a connection, the kept one when there is not.
-    e.respondWith(fetch(e.request).catch(async () => (await caches.match('./', { cacheName: CACHE })) ?? Response.error()));
+    // The newest page when there is a connection, the kept one when there is not. Ask the server rather
+    // than the browser's cache: GitHub Pages lets a page be reused for 10 minutes, and after an update
+    // that old page would ask for files that are gone.
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).catch(async () => (await caches.match('./', { cacheName: CACHE })) ?? Response.error()));
     return;
   }
   e.respondWith(caches.match(e.request, { cacheName: CACHE }).then((hit) => hit ?? fetch(e.request)));

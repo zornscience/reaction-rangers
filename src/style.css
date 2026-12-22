@@ -75,6 +75,7 @@ sup, sub { line-height: 0; font-size: .66em; }
 .seg button:focus-visible { outline-offset: -6px; }
 .seg button[aria-pressed=true]:focus-visible { outline-color: var(--ink); }
 
+.test-note { margin: 0; padding-block: 8px; background: #7a2340; color: #fff; text-align: center; border-bottom: 4px solid var(--ink); }
 .hero { position: relative; height: clamp(270px, 46vh, 420px); display: grid; align-items: center; border-bottom: 4px solid var(--ink); }
 .scene { position: absolute; inset: 0; overflow: hidden; }
 #scene { display: block; image-rendering: pixelated; }

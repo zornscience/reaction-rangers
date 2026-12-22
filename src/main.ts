@@ -6,7 +6,7 @@ import {
   ELEMENTS, STAGES, chargeOnSymbol, chargeText, elementFor, formId, isRadioactive, pickTargets, solve,
   type Lang, type Particle, type StageId, type Target,
 } from './chem.ts';
-import { GAME_TITLE, LICENSE_URL } from './config.ts';
+import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
 import { HarborGame, type Shell } from './harbor.ts';
 import { drawHarborScene } from './harborArt.ts';
 import { HARBOR } from './harborStrings.ts';
@@ -131,6 +131,7 @@ function showHome(focus?: string): void {
         </div>
       </div>
     </header>
+    ${import.meta.env.MODE === TEST_PAGE_MODE ? `<p class="test-note">${s().testPage}</p>` : ''}
     <section class="hero">
       <div class="scene"><canvas id="scene" aria-hidden="true"></canvas></div>
       <div class="hero-text"><p class="game-title">${GAME_TITLE}</p><h1>${words.mode}</h1><p>${words.story}</p></div>

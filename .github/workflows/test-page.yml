@@ -1,0 +1,51 @@
+name: Publish test page
+
+# Puts the game's test build on GitHub Pages, at https://zornscience.github.io/reaction-rangers/.
+# It runs only when someone starts it: Actions > Publish test page > Run workflow.
+# Needs Settings > Pages > Build and deployment > Source set to "GitHub Actions".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check.yml
+
+  build:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:testpage
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist-testpage
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

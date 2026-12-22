@@ -19,6 +19,15 @@ npm run play
 
 Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor` to open Ion Harbor directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
+## Test page
+
+An unlisted copy for trying the game on real devices. Once published, it is at https://zornscience.github.io/reaction-rangers/. Anyone with the address can open it, and its menu says it is a test version.
+
+- Publish: Actions > Publish test page > Run workflow, on `main`. Nothing is published by a merge. It needs Settings > Pages > Source set to "GitHub Actions" first.
+- Search engines are told to stay out by the `noindex` tag in `index.html`. There is no `robots.txt`: crawlers read it only at the root of the domain, which this repository does not control, and blocking the page there would hide the tag from them.
+- Saves belong to the web address. Progress made on the test page does not move to another address.
+- The same build on your computer: `npm run build:testpage`, then `node scripts/serve.mjs --dir dist-testpage --base /reaction-rangers/`.
+
 ## Atom City: Atom Builder Arcade
 
 The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neutrons and electrons to build each target, then press Check.

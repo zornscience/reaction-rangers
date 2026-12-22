@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { GAME_TITLE } from './src/config.ts';
+import { GAME_TITLE, TEST_PAGE_MODE } from './src/config.ts';
 
 /**
  * Makes the built game an installable app that works offline: a manifest, and a
- * service worker holding every file of this build. The name comes from src/config.ts.
+ * service worker holding every file of this build.
  */
-function installable(): Plugin {
+function installable(name: string): Plugin {
   return {
     name: 'installable',
     apply: 'build',
@@ -16,7 +16,7 @@ function installable(): Plugin {
     generateBundle(_options, bundle) {
       const icon = (size: number, purpose: string) => ({ src: `./icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose });
       const manifest = JSON.stringify({
-        id: './', start_url: './', scope: './', name: GAME_TITLE, short_name: GAME_TITLE,
+        id: './', start_url: './', scope: './', name, short_name: name,
         display: 'standalone', background_color: '#15123a', theme_color: '#15123a', categories: ['education', 'games'],
         icons: [icon(192, 'any'), icon(512, 'any'), icon(512, 'maskable')],
       });
@@ -37,9 +37,10 @@ function installable(): Plugin {
 
 // base './' keeps every asset URL relative, so the built folder works from any
 // nested path with no server rewrites.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [installable()],
+  // The test page installs under its own name, so its icon is not mistaken for the final game's.
+  plugins: [installable(mode === TEST_PAGE_MODE ? `${GAME_TITLE} (test)` : GAME_TITLE)],
   build: { target: 'es2020', outDir: 'dist', emptyOutDir: true },
   test: { environment: 'node', include: ['tests/*.test.ts'] },
-});
+}));
