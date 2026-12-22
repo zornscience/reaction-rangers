@@ -1,15 +1,26 @@
 {
   "name": "reaction-rangers",
+  "version": "0.1.0",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
+  "description": "A chemistry basics arcade game from ZornScience.",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "build:check": "vite build --mode check --outDir dist-check",
+    "preview": "node scripts/serve.mjs",
+    "preview:lan": "node scripts/serve.mjs --lan",
+    "play": "npm run build && node scripts/serve.mjs",
+    "e2e": "npm run build:check && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
