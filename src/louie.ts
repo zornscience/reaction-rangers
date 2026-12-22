@@ -5,67 +5,79 @@ type Ctx = CanvasRenderingContext2D;
 export type LouiePose = 'stand0' | 'stand1' | 'run0' | 'run1' | 'bark' | 'hint';
 
 const COLORS: Record<string, string> = {
-  h: '#d98a50', o: '#b5622f', d: '#74371c', k: '#141226', n: '#141226', c: '#2f7fe0', y: '#ffd34a', t: '#ff7f96', w: '#ffffff', p: '#fff8e0', l: '#8f97cc',
+  h: '#d98b52', o: '#b0602f', d: '#7c4124', D: '#542b1a', k: '#141226', n: '#141226', w: '#fffaf0', W: '#d6cbd0', r: '#e8323f', t: '#ff7f96', p: '#fff8e0', l: '#8f97cc',
 };
-const W = 42;
-const H = 27;
-const FEET = { x: 17, y: 25 }; // the middle of the paws in the picture
+/** One pale blue eye and one brown. Which one shows depends on the side Louie turns to us. */
+const EYES = { 1: '#8fd0ff', [-1]: '#5a2c14' } as const;
+const W = 44;
+const H = 30;
+const FEET = { x: 18, y: 28 }; // the middle of the paws in the picture
 
+// A long-haired dachshund: red-brown with a dark saddle and ears, and white patches.
 const BODY = [
-  '...ohhhhhhhhhhhhhhhhhhho....',
-  '..ohhoooooooooooooooooooo...',
-  '..oooooooooooooooooooooooo..',
-  '..oooooooooooooooooooooooo..',
-  '..ooooooooooooooooooooooo...',
-  '...dddddddddddddddddddoo....',
+  '...hhhhwwwwwwddddddhhhh.....',
+  '..hooowwwwwwwwdddddooohh....',
+  '..ooowwwoowwwwwodddooohww...',
+  '..ooowwwoowwwwwoooooohwww...',
+  '..oooowwwwwwwwoooooohwwww...',
+  '..doooowwwwwwoooooohwwwww...',
+  '...ddoooWWWWdoooooodWwww....',
+  '....d.dd.W.Wd.dd.ddWWW......',
 ];
 const HEAD = [
-  '...hhhh.......',
-  '..hhoooo......',
-  '.ddooowkoo....',
-  'dddooookkoooo.',
-  'dddooooooooonn',
-  'dddoooooooookn',
-  'dddooooooddd..',
-  '.d.ccycc......',
+  '....hwwhh......',
+  '...hoowwoh.....',
+  '..DdoooooEo....',
+  '.DDddoooEkoo...',
+  '.DDDdoooooowwnn',
+  'DDDDdoooooooonn',
+  'DdDDdhooooooww.',
+  'DdDDhwwwwwww...',
+  'DDdDwwww.......',
+  '.DD.wwrr.......',
+  '..D..wrr.......',
 ];
-const HEAD_OPEN = [...HEAD.slice(0, 6), 'dddoooooo.....', '.d.oootttt....', '...ccycoo.....'];
+const HEAD_OPEN = [...HEAD.slice(0, 6), 'DdDDdhoooo.....', 'DdDDhwwtttt....', 'DDdDwwwwwtt....', '.DD.wwrr.......', '..D..wrr.......'];
 const NOTE = ['ppppppppp', 'plllllllp', 'ppppppppp', 'pllllpppp', 'ppppppppp', 'plllllppp', 'ppppppppp'];
 
-/** Legs as [x, width, height, dark] from the bottom of the body: far legs first. */
+/** Legs as [x, width, height, far] from the bottom of the body. The paws are white. */
 const LEGS: Record<'stand' | 'run0' | 'run1', readonly (readonly [number, number, number, boolean])[]> = {
-  stand: [[8, 3, 5, true], [25, 3, 5, true], [4, 3, 5, false], [21, 3, 5, false]],
+  stand: [[9, 3, 5, true], [25, 3, 5, true], [4, 4, 5, false], [20, 4, 5, false]],
   run0: [[1, 4, 3, true], [28, 4, 3, true], [3, 4, 4, false], [25, 4, 4, false]],
-  run1: [[10, 3, 4, true], [17, 3, 4, true], [7, 3, 5, false], [21, 3, 5, false]],
+  run1: [[11, 3, 4, true], [17, 3, 4, true], [7, 4, 5, false], [21, 4, 5, false]],
+};
+/** The feathered tail, as a stamp and where it goes against the body. */
+const TAILS = {
+  run: { rows: ['ddho..', 'hhooo.', '.ddooo'], x: -3, y: -1 },
+  stand0: { rows: ['hh....', 'dho...', 'dhoo..', '.dhoo.', '..doo.'], x: -2, y: -4 },
+  stand1: { rows: ['..hh..', '.dho..', '.dho..', '.dhoo.', '..dho.'], x: -1, y: -5 },
 };
 
-const cache = new Map<LouiePose, HTMLCanvasElement>();
+const cache = new Map<string, HTMLCanvasElement>();
 
-export function louieSprite(pose: LouiePose): HTMLCanvasElement {
-  let c = cache.get(pose);
+export function louieSprite(pose: LouiePose, side: -1 | 1): HTMLCanvasElement {
+  let c = cache.get(pose + side);
   if (c) return c;
+  const running = pose === 'run0' || pose === 'run1';
   const grid = new Map<number, string>();
   const at = (x: number, y: number, ch: string): void => {
-    if (ch !== '.' && x > 0 && y > 0 && x < W - 1 && y < H - 1) grid.set(y * W + x, COLORS[ch]!);
+    if (ch !== '.' && x > 0 && y > 0 && x < W - 1 && y < H - 1) grid.set(y * W + x, ch === 'E' ? EYES[side] : COLORS[ch]!);
   };
   const stamp = (rows: readonly string[], x: number, y: number): void => rows.forEach((row, j) => [...row].forEach((ch, i) => at(x + i, y + j, ch)));
-  const legs = LEGS[pose === 'run0' || pose === 'run1' ? pose : 'stand'];
-  const top = pose === 'run0' ? 13 : 14;
-  for (const dark of [true, false]) {
+  const top = pose === 'run0' ? 15 : 16;
+  const tail = TAILS[running ? 'run' : pose === 'stand0' ? 'stand0' : 'stand1'];
+  stamp(tail.rows, 3 + tail.x, top + tail.y);
+  const legs = LEGS[running ? pose : 'stand'];
+  for (const wanted of [true, false]) {
     for (const [x, w, h, far] of legs) {
-      if (far !== dark) continue;
-      for (let j = 0; j <= h; j++) for (let i = 0; i < w + (j === h ? 1 : 0); i++) at(x + i, top + 6 + j - 1, far ? 'd' : 'o');
+      if (far !== wanted) continue;
+      for (let j = 0; j <= h; j++) for (let i = 0; i < w + (j === h ? 1 : 0); i++) at(x + 1 + i, top + 6 + j, j >= h - 1 ? (far ? 'W' : 'w') : far ? 'd' : 'o');
     }
+    if (wanted) stamp(BODY, 2, top);
   }
-  // The tail: up to wag, level in a run
-  const tail = pose === 'run0' || pose === 'run1' ? [[2, 1], [1, 0], [1, -1]] : pose === 'stand0' ? [[3, 0], [2, -1], [1, -2], [1, -3]] : [[3, 0], [3, -1], [3, -2], [4, -3], [4, -4]];
-  for (const [x, y] of tail) {
-    at(x!, top + y!, 'o');
-    at(x! + 1, top + y!, 'o');
-  }
-  stamp(BODY, 1, top);
-  stamp(pose === 'bark' ? HEAD_OPEN : HEAD, 21, pose === 'bark' ? 5 : pose === 'run1' ? 8 : 7);
-  if (pose === 'hint') stamp(NOTE, 31, 13);
+  const mouthOpen = pose === 'bark';
+  stamp(mouthOpen ? HEAD_OPEN : HEAD, 22, mouthOpen ? 6 : pose === 'run1' ? 9 : 8);
+  if (pose === 'hint') stamp(NOTE, 33, 14);
 
   c = document.createElement('canvas');
   c.width = W;
@@ -80,7 +92,7 @@ export function louieSprite(pose: LouiePose): HTMLCanvasElement {
     g.fillStyle = color;
     g.fillRect(key % W, Math.floor(key / W), 1, 1);
   }
-  cache.set(pose, c);
+  cache.set(pose + side, c);
   return c;
 }
 
@@ -89,7 +101,7 @@ export function drawLouie(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: 
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(facing, 1);
-  ctx.drawImage(louieSprite(pose), -FEET.x, -FEET.y);
+  ctx.drawImage(louieSprite(pose, facing), -FEET.x, -FEET.y);
   ctx.restore();
 }
 

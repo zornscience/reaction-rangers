@@ -163,7 +163,7 @@ export const COATS: readonly Gear[] = [
 ];
 
 export const GOGGLES: readonly Gear[] = [
-  gear('goggles', 'cyan', 1, '#4fd6f2', '#d8fbff', '#1f8db0'),
+  gear('goggles', 'cyan', 1, '#a8cdf2', '#e3f0ff', '#7294c6'),
   gear('goggles', 'amber', 3, '#ffb22e', '#fff0bd', '#b46a08'),
   gear('goggles', 'lime', 5, '#a4e83a', '#efffc9', '#5d9414'),
   gear('goggles', 'red', 7, '#ff5a4a', '#ffd2ca', '#a31f17'),

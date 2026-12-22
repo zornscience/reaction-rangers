@@ -141,7 +141,7 @@ function showHome(focus?: string): void {
         <h2 id="locker-h">${s().locker}</h2>
         <div class="xp"><b>${fill(s().level, { n: level })}</b><span>${fill(s().xpToGo, { n: to - d.xp, m: level + 1 })}</span>
           <div class="meter"><i style="width:${((d.xp - from) / (to - from)) * 100}%"></i></div></div>
-        <div class="fitting"><canvas id="portrait" width="176" height="256" aria-hidden="true"></canvas>
+        <div class="fitting"><canvas id="portrait" width="176" height="272" aria-hidden="true"></canvas>
           <div>${([['coat', COATS, d.coat], ['goggles', GOGGLES, d.goggles]] as const).map(([kind, list, on]) => `
             <fieldset><legend>${kind === 'coat' ? s().coats : s().goggles}</legend><div class="swatches">${list.map((g) => {
               const open = level >= g.level;
@@ -518,7 +518,7 @@ const line = (text: string): string => `<p>${text.replace(/(\d) ([−+=]) (?=\d)
 
 /** A card's title with Louie next to it. */
 const withLouie = (title: string, pose: 'hint' | 'bark', bark: boolean): string =>
-  `<div class="top"><h2 id="card-title">${title}</h2><span class="louie">${bark ? `<span class="woof" aria-hidden="true">${s().woof}</span>` : ''}<img src="${louieImage(pose)}" width="84" height="54" alt="${pose === 'hint' ? s().louieHint : s().louieHappy}"></span></div>`;
+  `<div class="top"><h2 id="card-title">${title}</h2><span class="louie">${bark ? `<span class="woof" aria-hidden="true">${s().woof}</span>` : ''}<img src="${louieImage(pose)}" width="88" height="60" alt="${pose === 'hint' ? s().louieHint : s().louieHappy}"></span></div>`;
 
 function levelUp(g: { from: number; to: number; unlocked: Gear[] }): string {
   if (g.to === g.from) return '';

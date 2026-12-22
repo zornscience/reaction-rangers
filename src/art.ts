@@ -1,5 +1,5 @@
-// Everything drawn on the canvas. Mr. Zorn is the sprite sheet from ZornScience:
-// The Video Game; the Gremlin, the particles, the sparks and the lab are drawn
+// Everything drawn on the canvas. Mr. Zorn's body is the sprite sheet from
+// ZornScience: The Video Game, redressed here; his head, the Gremlin, the particles, the sparks and the lab are drawn
 // here, one art pixel per logical pixel, so they sit at the same scale as he does.
 // Nothing is smoothed: the canvas is the size of the arena, and the page enlarges it.
 
@@ -60,7 +60,13 @@ export function loadArt(): Promise<void> {
   });
 }
 
-/** The sheet with the white coat dyed. White cloth is the only pale grey below his head. */
+const SHIRT = { base: [239, 236, 212], shade: [201, 196, 162], tie: [32, 32, 34], edge: [58, 52, 50] } as const;
+
+/**
+ * The sheet dressed as his cartoon avatar: a cream shirt and a black tie in
+ * place of the blue one, the coat in its chosen color, and the heads taken off,
+ * because drawZorn adds his own with the goggles.
+ */
 function coatSheet(id: string): HTMLCanvasElement | null {
   if (!sheet) return null;
   let c = coats.get(id);
@@ -68,28 +74,92 @@ function coatSheet(id: string): HTMLCanvasElement | null {
   const g = blank(sheet.width, sheet.height);
   g.drawImage(sheet, 0, 0);
   const dye = COATS.find((k) => k.id === id)?.colors[0] ?? '#ffffff';
-  if (dye !== '#ffffff') {
-    const [dr, dg, db] = [1, 3, 5].map((i) => parseInt(dye.slice(i, i + 2), 16) / 255) as [number, number, number];
-    const image = g.getImageData(0, 0, sheet.width, sheet.height);
+  const [dr, dg, db] = [1, 3, 5].map((i) => parseInt(dye.slice(i, i + 2), 16) / 255) as [number, number, number];
+  for (const [tx, ty, lo, hi, eye] of Object.values(POSES)) {
+    const image = g.getImageData(tx * TILE.w, ty * TILE.h, TILE.w, TILE.h);
     const px = image.data;
-    for (let i = 0; i < px.length; i += 4) {
-      const row = Math.floor(i / 4 / sheet.width) % TILE.h;
-      const [r, gr, b] = [px[i]!, px[i + 1]!, px[i + 2]!];
-      if (row < 27 || Math.min(r, gr, b) < 120 || Math.max(r, gr, b) - Math.min(r, gr, b) > 48) continue;
-      px[i] = r * dr;
-      px[i + 1] = gr * dg;
-      px[i + 2] = b * db;
+    const paint = (i: number, [r, gr, b]: readonly [number, number, number]): void => {
+      px[i] = r;
+      px[i + 1] = gr;
+      px[i + 2] = b;
+    };
+    for (let y = 0; y < TILE.h; y++) {
+      const blue: [number, boolean][] = []; // each column, and whether it is cloth rather than its dark edge
+      for (let x = 0; x < TILE.w; x++) {
+        const i = (y * TILE.w + x) * 4;
+        if (y < eye + 9 && x >= lo - 1 && x <= hi + 1) px[i + 3] = 0;
+        if (px[i + 3] === 0) continue;
+        const [r, gr, b] = [px[i]!, px[i + 1]!, px[i + 2]!];
+        if (b > r + 22 && b > gr + 12) blue.push([x, b > r + 50 && b > 90]);
+        else if (r > 120 && r - b > 45) paint(i, [r * 0.98, Math.min(255, gr * 1.14), Math.min(255, b * 1.32)]); // hands, to match his face
+        // White cloth is the only pale grey below his head.
+        else if (y > eye + 7 && y < 57 && Math.min(r, gr, b) >= 120 && Math.max(r, gr, b) - Math.min(r, gr, b) <= 48) paint(i, [r * dr, gr * dg, b * db]);
+      }
+      const cloth = blue.filter(([, bright]) => bright).map(([x]) => x);
+      const middle = cloth.length ? (cloth[0]! + cloth[cloth.length - 1]!) / 2 : -9;
+      for (const [x, bright] of blue) {
+        const i = (y * TILE.w + x) * 4;
+        paint(i, !bright ? SHIRT.edge : Math.abs(x - middle) <= 1 ? SHIRT.tie : px[i + 2]! < 170 ? SHIRT.shade : SHIRT.base);
+      }
     }
-    g.putImageData(image, 0, 0);
+    g.putImageData(image, tx * TILE.w, ty * TILE.h);
   }
   c = g.canvas;
   coats.set(id, c);
   return c;
 }
 
+/** His head, facing right, after the avatar on his videos. Row 12 is level with his pupils. */
+const HEAD = [
+  '.......ssssss.......',
+  '.....ssSSSSsss......',
+  '....sSSSSSSSsss.....',
+  '...sSSSSSSSSssss....',
+  '..dsSSSSSSSsssss....',
+  '..dssSSSSSssssss....',
+  '..ddsssssssssssss...',
+  '..ddsssssssssssss...',
+  '..ddkkkkkkkkkkkkkkk.',
+  '..bbkHHHHHHHHHHHHHHk',
+  '..bbkLeeeeLLLeeeLLLk',
+  '.ssdkeeeeeeLeeeeeLLk',
+  'ssdskeeeepeLeeepeLDk',
+  'sddskeeeeeeLeeeeeLDk',
+  '.ssskLeeeeLkkeeeLDDk',
+  '..sskDLLLLksSkLLDDk.',
+  '..dsskkkkksSSskkkk..',
+  '..ddsssssssssdsss...',
+  '...ddsmssssssssms...',
+  '...ddssmmmmmmmms....',
+  '....dddsssssssss....',
+  '.....ddssdddsss.....',
+  '....cCddsssssc......',
+  '...cccCdttsccc......',
+  '....cccCttccc.......',
+];
+const OUCH = ['..ddsssssssssdsss...', '...ddsssskkkksss....', '...ddssskwwwwks.....', '....ddssskkkkss.....'];
+const SKIN: Record<string, string> = {
+  s: '#f3c6a5', S: '#ffe3cd', d: '#cf9672', k: INK, b: '#3d444d', m: '#8a4a3c', w: '#ffffff', c: '#efecd4', C: '#c9c4a2', t: '#202022', p: '#1c2440',
+};
+
+function head(goggles: string, hurt: boolean): HTMLCanvasElement {
+  return sprite(`head${goggles}${hurt}`, 22, HEAD.length + 2, (set) => {
+    const [lens, shine, shade] = (GOGGLES.find((g) => g.id === goggles) ?? GOGGLES[0]!).colors as [string, string, string];
+    const colors: Record<string, string> = { ...SKIN, L: lens, H: shine, D: shade, e: '#f4f9ff' };
+    const rows = hurt ? [...HEAD.slice(0, 17), ...OUCH, ...HEAD.slice(21)] : HEAD;
+    const each = (draw: (x: number, y: number, ch: string) => void): void => rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch !== '.') draw(x + 1, y + 1, ch);
+    }));
+    each((x, y) => {
+      if (y < 23) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) set(x + dx, y + dy, INK);
+    });
+    each((x, y, ch) => set(x, y, colors[ch]!));
+  });
+}
+
 /** Draw Mr. Zorn with the middle of his feet at x, y. He always wears his goggles. */
 export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: Pose, coat: string, goggles: string): void {
-  const [tx, ty, lo, hi, eye] = POSES[pose];
+  const [tx, ty, lo, , eye] = POSES[pose];
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(facing, 1);
@@ -98,19 +168,9 @@ export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: P
   if (art) ctx.drawImage(art, tx * TILE.w, ty * TILE.h, TILE.w, TILE.h, 0, 0, TILE.w, TILE.h);
   else {
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(38, 12, 20, 58);
+    ctx.fillRect(38, 30, 20, 40);
   }
-  const [lens, shine, shade] = (GOGGLES.find((g) => g.id === goggles) ?? GOGGLES[0]!).colors as [string, string, string];
-  const box = (c: string, bx: number, by: number, w: number, h: number): void => {
-    ctx.fillStyle = c;
-    ctx.fillRect(bx, by, w, h);
-  };
-  box(INK, lo + 1, eye - 1, hi - 8 - lo, 3);
-  box('#3b4664', lo + 1, eye, hi - 8 - lo, 1);
-  box(INK, hi - 8, eye - 3, 11, 7);
-  box(shade, hi - 7, eye - 2, 9, 5);
-  box(lens, hi - 6, eye - 2, 7, 4);
-  box(shine, hi - 3, eye - 2, 3, 2);
+  ctx.drawImage(head(goggles, pose === 'hit'), lo - 2, eye - 14);
   ctx.restore();
 }
 
@@ -430,7 +490,7 @@ export function drawMenuScene(ctx: Ctx, w: number, h: number, look: Pick<Look, '
 export const particleImage = (type: Particle): string => particle(type, 11).toDataURL();
 
 /** Louie as an image address, for the cards. */
-export const louieImage = (pose: LouiePose): string => louieSprite(pose).toDataURL();
+export const louieImage = (pose: LouiePose): string => louieSprite(pose, 1).toDataURL();
 
 /** Mr. Zorn alone, for the locker. */
 export function drawPortrait(ctx: Ctx, look: Pick<Look, 'coat' | 'goggles'>): void {
@@ -438,7 +498,7 @@ export function drawPortrait(ctx: Ctx, look: Pick<Look, 'coat' | 'goggles'>): vo
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, width, height);
   ctx.imageSmoothingEnabled = false;
-  const s = Math.floor(height / 64);
+  const s = Math.floor(height / 68);
   ctx.setTransform(s, 0, 0, s, width / 2, height - s);
   drawZorn(ctx, 0, 0, 1, 'idle0', look.coat, look.goggles);
 }
