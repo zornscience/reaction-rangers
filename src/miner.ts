@@ -343,7 +343,17 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
     for (const node of signs) node.style.fontSize = '';
     for (const node of amounts) node.classList.remove('stacked');
     amounts.filter((n) => n.offsetWidth > room * fit).forEach((n) => n.classList.add('stacked'));
-    for (const n of signs) n.style.fontSize = `${Math.min(1, (room * fit) / n.offsetWidth, ((SIGN_H - 7) * fit) / n.offsetHeight)}em`;
+    // Small text does not shrink evenly, since some browsers round each letter to
+    // whole pixels. So measure again after each change.
+    for (const n of signs) {
+      let size = 1;
+      for (let k = 0; k < 6; k++) {
+        const over = Math.max(n.offsetWidth / (room * fit), n.offsetHeight / ((SIGN_H - 7) * fit));
+        if (over <= 1) break;
+        size /= Math.max(over, 1.02);
+        n.style.fontSize = `${size}em`;
+      }
+    }
   }
 
   draw(): void {
