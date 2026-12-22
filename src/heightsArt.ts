@@ -88,7 +88,7 @@ function street(w: number): HTMLCanvasElement {
 }
 
 let layers: { key: string; sky: HTMLCanvasElement; far: HTMLCanvasElement; near: HTMLCanvasElement; street: HTMLCanvasElement } | null = null;
-function drawCity(ctx: Ctx, w: number, h: number, lean: number): void {
+export function drawCity(ctx: Ctx, w: number, h: number, lean: number): void {
   const key = `${w}x${h}`;
   if (layers?.key !== key) {
     layers = {
@@ -100,6 +100,11 @@ function drawCity(ctx: Ctx, w: number, h: number, lean: number): void {
   ctx.drawImage(layers.sky, 0, 0);
   ctx.drawImage(layers.far, Math.round(-SLIDE.far - lean * 2 * SLIDE.far), 0);
   ctx.drawImage(layers.near, Math.round(-SLIDE.near - lean * 2 * SLIDE.near), 0);
+}
+
+/** The street in front of the city. */
+export function drawStreet(ctx: Ctx, h: number): void {
+  ctx.drawImage(layers!.street, 0, h - FLOOR);
 }
 
 // The tower ------------------------------------------------------------------------
@@ -316,7 +321,7 @@ export function drawHeightsArena(ctx: Ctx, sim: HeightsSim, look: HeightsLook): 
   else if (sim.mode === 'shorthand') drawTubes(ctx, box, sim, look);
   else if (sim.mode === 'valence') drawSign(ctx, box, sim, look);
   else drawStands(box, sim, look);
-  ctx.drawImage(layers!.street, 0, h - FLOOR);
+  drawStreet(ctx, h);
 
   const flap = Math.floor(look.time * 5) % 2;
   ctx.drawImage(gremlin(flap, sim.sinceDrop < 0.3), Math.round(sim.gremlinX - 24), Math.round(look.calm ? 0 : Math.sin(look.time * 4) * 2) - 3);

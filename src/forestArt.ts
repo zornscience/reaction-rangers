@@ -129,7 +129,7 @@ function made(w: number, h: number): Layers {
 }
 
 /** `day` runs from 0, the sun high, to 1, the sun gone. */
-function drawForest(ctx: Ctx, w: number, h: number, lean: number, day: number): void {
+export function drawForest(ctx: Ctx, w: number, h: number, lean: number, day: number): void {
   const l = made(w, h);
   const floor = h - FLOOR;
   ctx.drawImage(l.day, 0, 0);

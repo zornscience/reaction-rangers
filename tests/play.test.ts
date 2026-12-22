@@ -113,11 +113,14 @@ describe('progress', () => {
   it('survives a reload, under its own key prefix', () => {
     const store = memory();
     const a = new Progress(store);
+    a.watch('opening');
+    a.data.seen.push('atom');
     expect(a.collect(ALL_FORMS[0]!)).toBe(true);
     expect(a.collect(ALL_FORMS[0]!)).toBe(false);
     expect(a.addXp(120).unlocked.map((g) => g.id)).toEqual(['sky']);
-    expect(a.finish('neutral', { ticks: 900, splits: [1, 2, 3, 4, 900], score: 5 }, true)).toBe(true);
-    expect(a.finish('neutral', { ticks: 800, splits: [1, 2, 3, 4, 800], score: 5 }, false)).toBe(false);
+    expect(a.finish('neutral', { ticks: 900, splits: [1, 2, 3, 4, 900], score: 5 }, true, 2)).toBe(true);
+    expect(a.finish('neutral', { ticks: 800, splits: [1, 2, 3, 4, 800], score: 5 }, false, 1)).toBe(false);
+    expect(a.data.stars.neutral).toBe(2); // the better result stays
     expect([...store.data.keys()].every((k) => k.startsWith('reaction-rangers.'))).toBe(true);
     expect(new Progress(store).data).toEqual(a.data);
   });

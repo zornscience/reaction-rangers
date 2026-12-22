@@ -28,3 +28,4 @@ playwright-report
 .env.*
 dist-check
 dist-testpage
+dist-single

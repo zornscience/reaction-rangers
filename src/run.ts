@@ -39,6 +39,12 @@ export class Attempt<S, T> {
     return this.hearts <= 0;
   }
 
+  /** Three stars for every target on the first check, two for one short of that. */
+  get stars(): 1 | 2 | 3 {
+    const short = this.targets.length - this.firstTry;
+    return short <= 0 ? 3 : short === 1 ? 2 : 1;
+  }
+
   /** A wrong check: it costs a heart and ends the streak. */
   miss(): void {
     this.hearts -= 1;

@@ -332,12 +332,12 @@ describe('words and saving', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(ALL_GROWN.map((g) => g.id)).size).toBe(ALL_GROWN.length);
     const old = { ...emptySave(), xp: 90, found: { ridge: ['2H2+O2>2H2O'] }, seen: ['ridge'], world: 'ridge' };
-    expect(parseSave(JSON.stringify(old))).toEqual(old);
+    expect(parseSave(JSON.stringify(old))).toEqual({ ...old, scenes: ['opening'], seen: ['atom', 'ridge'] });
     const box = new Map<string, string>();
     const storage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
     const p = new Progress(storage);
     expect([p.find('forest', 'H2O'), p.find('forest', 'H2O')]).toEqual([true, false]);
-    p.finish('covalentNames', { ticks: 900, splits: [1, 2, 3, 4, 900], score: 5 }, true);
+    p.finish('covalentNames', { ticks: 900, splits: [1, 2, 3, 4, 900], score: 5 }, true, 3);
     expect(new Progress(storage).data).toEqual(p.data);
   });
 });

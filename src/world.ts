@@ -6,19 +6,28 @@ import type { Sfx } from './audio.ts';
 import type { Lang } from './chem.ts';
 import { DT } from './loop.ts';
 import { Louie } from './louie.ts';
-import type { Progress } from './progress.ts';
+import type { Gear, Progress } from './progress.ts';
 import type { AnyStageId, WorldId } from './registry.ts';
 import type { Attempt } from './run.ts';
 import { PLAYER, type SimInput } from './sim.ts';
+import type { SceneId } from './story.ts';
 import { fill } from './strings.ts';
 
 export type CardButtons = Record<string, () => void>;
+
+/** What the status line shows. A battle has no stage to race against, and a warm-up has no hearts. */
+export interface Standing {
+  hearts: number | null;
+  streak: number;
+  index: number;
+  stage: { id: AnyStageId } | null;
+}
 
 /** What the page lends to a world. */
 export interface Shell {
   lang(): Lang;
   /** The words shared by every world. */
-  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close', string>;
+  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak', string>;
   progress: Progress;
   sfx: Sfx;
   canvas: HTMLCanvasElement;
@@ -41,9 +50,18 @@ export interface Shell {
   soundButton(): string;
   soundAction: CardButtons;
   statusHtml(): string;
-  updateStatus(run: Attempt<{ id: AnyStageId }, unknown>, ticks: number, started: boolean, plan: string): void;
+  updateStatus(run: Standing, ticks: number, started: boolean, plan: string): void;
   gainHtml(run: Attempt<{ id: AnyStageId }, unknown>, ticks: number, xp: number): string;
   stageClear(run: Attempt<{ id: AnyStageId }, unknown>, ticks: number, name: string, next: (() => void) | null, again: () => void, focus: string): void;
+  /** Remember the mistakes of a run that ended early. */
+  stageFailed(run: Attempt<{ id: AnyStageId }, unknown>): void;
+  /** The note about a new level, or nothing. */
+  levelUp(g: { from: number; to: number; unlocked: Gear[] }): string;
+  starsHtml(n: number): string;
+  stageName(stage: AnyStageId): string;
+  worldName(world: WorldId): string;
+  /** Show a scene of the main story, remember it, and go on. */
+  showScene(id: SceneId, then: () => void, focus: string): void;
 }
 
 /** The words every world has. */
@@ -78,23 +96,11 @@ export interface WorldSim<E> {
 
 export const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector<T>(sel)!;
 
-/** What the page needs from a world. */
-export interface World {
-  readonly id: WorldId;
-  /** Lesson pages on zornscience.org: the unit's folder and the pages in it. */
-  readonly lessons: { unit: string; pages: readonly string[] };
-  readonly h: WorldWords;
+/** What the page's frame loop, keys and pause button need from whatever is being played. */
+export interface Playable {
   readonly sim: unknown;
   /** Something still moves while a card is up or on its way. */
   readonly animating: boolean;
-  /** The menu's collection: a title, a note and the list, as HTML. */
-  collection(): { title: string; note: string; list: string };
-  /** The picture on a stage's button, as HTML. */
-  picture(stage: AnyStageId): string;
-  /** The picture at the top of the menu. */
-  drawMenu(ctx: Ctx, w: number, h: number, look: Pick<Look, 'coat' | 'goggles'>): void;
-  enter(stage: number): void;
-  scene(then: () => void, focus: string): void;
   leave(): void;
   step(input: SimInput): void;
   updateHud(): void;
@@ -104,13 +110,30 @@ export interface World {
   draw(): void;
 }
 
-export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends WorldSim<E>, E, W extends WorldWords> implements World {
-  abstract readonly id: WorldId;
-  abstract readonly lessons: World['lessons'];
+/** What the page needs from a world. */
+export interface World extends Playable {
+  readonly id: WorldId;
+  /** Lesson pages on zornscience.org: the unit's folder and the pages in it. */
+  readonly lessons: { unit: string; pages: readonly string[] };
+  readonly h: WorldWords;
+  /** The menu's collection: a title, a note and the list, as HTML. */
+  collection(): { title: string; note: string; list: string };
+  /** The picture on a stage's button, as HTML. */
+  picture(stage: AnyStageId): string;
+  /** The picture at the top of the menu. */
+  drawMenu(ctx: Ctx, w: number, h: number, look: Pick<Look, 'coat' | 'goggles'>): void;
+  enter(stage: number): void;
+  scene(then: () => void, focus: string): void;
+}
+
+/** The lines of a scene. Who speaks decides the color. */
+export const talkHtml = (lines: readonly (readonly string[])[]): string =>
+  `<dl class="talk">${lines.map(([who, said]) => `<div class="who-${who === 'Mr. Zorn' ? 'zorn' : who === 'Louie' ? 'louie' : 'gremlin'}"><dt>${who}</dt><dd>${said}</dd></div>`).join('')}</dl>`;
+
+/** An arena on the page: Mr. Zorn's simulation, Louie, the pop-ups and the labels laid over the picture. */
+export abstract class ArenaGame<M extends WorldSim<E>, E> implements Playable {
   sim: M | null = null;
-  run: Attempt<S, T> | null = null;
   protected ticks = 0;
-  protected stageIndex = 0;
   protected louie = new Louie(0);
   protected pops: Pop[] = [];
   protected cheer = false;
@@ -118,86 +141,23 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
   protected fit = 1;
   protected shell: Shell;
   protected layer: HTMLElement;
-  private stages: readonly S[];
 
-  constructor(shell: Shell, layer: HTMLElement, stages: readonly S[]) {
+  constructor(shell: Shell, layer: HTMLElement) {
     this.shell = shell;
     this.layer = layer;
-    this.stages = stages;
   }
 
-  /** This world's words in the language in use. */
-  abstract get h(): W;
-  abstract collection(): ReturnType<World['collection']>;
-  abstract picture(stage: AnyStageId): string;
-  abstract drawMenu(ctx: Ctx, w: number, h: number, look: Pick<Look, 'coat' | 'goggles'>): void;
   abstract get animating(): boolean;
-  /** Set up `run`, the heads-up display and `sim` for a stage. */
-  protected abstract open(stage: S, size: { w: number; h: number }, speed: number): void;
-  protected abstract beginTarget(): void;
-  /** What the pause card says is being worked on. */
-  protected abstract targetLine(): string;
   protected abstract onEvent(e: E): void;
   abstract updateHud(): void;
   abstract key(code: string): void;
+  abstract pause(): void;
   abstract draw(): void;
 
   leave(): void {
     this.sim = null;
-    this.run = null;
     this.layer.replaceChildren();
   }
-
-  // Before play -------------------------------------------------------------
-
-  /** The way in from the menu: the opening first, once, then the stage's own card. */
-  enter(i: number): void {
-    if (this.shell.progress.data.seen.includes(this.id)) this.brief(i);
-    else this.scene(() => this.brief(i), `#stage-${i}`);
-  }
-
-  scene(then: () => void, focus: string): void {
-    const { shell, h } = this;
-    const go = (): void => {
-      const { seen } = shell.progress.data;
-      if (!seen.includes(this.id)) seen.push(this.id);
-      shell.progress.save();
-      then();
-    };
-    shell.showCard(
-      `<p class="over">${h.world}</p>${shell.withLouie(h.mode, 'bark', false)}
-       <dl class="talk">${h.scene.map(([who, said], k) => `<div class="who-${['zorn', 'louie', 'zorn', 'gremlin'][k]}"><dt>${who}</dt><dd>${said}</dd></div>`).join('')}</dl>
-       <div class="row">${shell.button('go', h.toPlay, 'main')}${shell.button('back', shell.s().home)}</div>`,
-      { go, back: () => shell.showHome(focus) }, { escape: go },
-    );
-  }
-
-  brief(i: number): void {
-    const { shell, h } = this;
-    const info = h.stageInfo[this.stages[i]!.id]!;
-    const back = (): void => shell.showHome(`#stage-${i}`);
-    shell.showCard(
-      `<p class="over">${fill(shell.s().stage, { n: i + 1 })}</p><h2 id="card-title">${info.name}</h2>
-       <p class="lead">${info.goal}</p>
-       <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
-       <p>${info.tip}</p><p class="how how-keys">${h.keys}</p><p class="how how-touch">${h.touch}</p>
-       <div class="row">${shell.button('go', shell.s().start, 'main')}${shell.button('back', shell.s().home)}</div>`,
-      { go: () => this.start(i), back }, { escape: back },
-    );
-  }
-
-  protected start(i: number): void {
-    const { shell } = this;
-    this.stageIndex = i;
-    this.ticks = 0;
-    shell.hideCard();
-    shell.hud.className = `guest ${this.id}`;
-    this.open(this.stages[i]!, shell.openPlay(), shell.progress.data.slow ? 0.6 : 1);
-    this.louie = new Louie(this.sim!.x - 38);
-    this.beginTarget();
-  }
-
-  // Play ----------------------------------------------------------------------
 
   step(input: SimInput): void {
     const { sim } = this;
@@ -230,6 +190,100 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     else setTimeout(act, ms);
   }
 
+  resize(size: { w: number; h: number }, fit: number): void {
+    const { sim, layer, shell } = this;
+    if (!sim) return;
+    if (size.w !== sim.w || size.h !== sim.h) sim.resize(size.w, size.h);
+    this.fit = fit;
+    const { canvas } = shell;
+    Object.assign(layer.style, { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: canvas.style.width, height: canvas.style.height, fontSize: `${17 * fit}px` });
+  }
+
+  /** Centre a label on a point of the arena. */
+  protected put(node: HTMLElement, x: number, y: number): void {
+    node.style.transform = `translate(${(x * this.fit).toFixed(1)}px, ${(y * this.fit).toFixed(1)}px) translate(-50%, -50%)`;
+  }
+}
+
+export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends WorldSim<E>, E, W extends WorldWords> extends ArenaGame<M, E> implements World {
+  abstract readonly id: WorldId;
+  abstract readonly lessons: World['lessons'];
+  run: Attempt<S, T> | null = null;
+  protected stageIndex = 0;
+  private stages: readonly S[];
+
+  constructor(shell: Shell, layer: HTMLElement, stages: readonly S[]) {
+    super(shell, layer);
+    this.stages = stages;
+  }
+
+  /** This world's words in the language in use. */
+  abstract get h(): W;
+  abstract collection(): ReturnType<World['collection']>;
+  abstract picture(stage: AnyStageId): string;
+  abstract drawMenu(ctx: Ctx, w: number, h: number, look: Pick<Look, 'coat' | 'goggles'>): void;
+  /** Set up `run`, the heads-up display and `sim` for a stage. */
+  protected abstract open(stage: S, size: { w: number; h: number }, speed: number): void;
+  protected abstract beginTarget(): void;
+  /** What the pause card says is being worked on. */
+  protected abstract targetLine(): string;
+
+  override leave(): void {
+    super.leave();
+    this.run = null;
+  }
+
+  // Before play -------------------------------------------------------------
+
+  /** The way in from the menu: the opening first, once, then the stage's own card. */
+  enter(i: number): void {
+    if (this.shell.progress.data.seen.includes(this.id)) this.brief(i);
+    else this.scene(() => this.brief(i), `#stage-${i}`);
+  }
+
+  scene(then: () => void, focus: string): void {
+    const { shell, h } = this;
+    const go = (): void => {
+      const { seen } = shell.progress.data;
+      if (!seen.includes(this.id)) seen.push(this.id);
+      shell.progress.save();
+      then();
+    };
+    shell.showCard(
+      `<p class="over">${h.world}</p>${shell.withLouie(h.mode, 'bark', false)}
+       ${talkHtml(h.scene)}
+       <div class="row">${shell.button('go', h.toPlay, 'main')}${shell.button('back', shell.s().home)}</div>`,
+      { go, back: () => shell.showHome(focus) }, { escape: go },
+    );
+  }
+
+  brief(i: number): void {
+    const { shell, h } = this;
+    const info = h.stageInfo[this.stages[i]!.id]!;
+    const back = (): void => shell.showHome(`#stage-${i}`);
+    shell.showCard(
+      `<p class="over">${fill(shell.s().stage, { n: i + 1 })}</p><h2 id="card-title">${info.name}</h2>
+       <p class="lead">${info.goal}</p>
+       <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
+       <p>${info.tip}</p><p class="how how-keys">${h.keys}</p><p class="how how-touch">${h.touch}</p>
+       <div class="row">${shell.button('go', shell.s().start, 'main')}${shell.button('back', shell.s().home)}</div>`,
+      { go: () => this.start(i), back }, { escape: back },
+    );
+  }
+
+  protected start(i: number): void {
+    const { shell } = this;
+    this.stageIndex = i;
+    this.ticks = 0;
+    shell.hideCard();
+    shell.hud.className = `guest ${this.id}`;
+    this.open(this.stages[i]!, shell.openPlay(), shell.progress.data.slow ? 0.6 : 1);
+    this.louie = new Louie(this.sim!.x - 38);
+    this.beginTarget();
+  }
+
+  // Play ----------------------------------------------------------------------
+
   // After play ----------------------------------------------------------------
 
   protected clear(): void {
@@ -240,6 +294,7 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
 
   protected stageOver(why: string[], table: string, answer: string): void {
     const { shell, h } = this;
+    shell.stageFailed(this.run!);
     const i = this.stageIndex;
     shell.showCard(
       `${shell.withLouie(shell.s().stageOver, 'hint', false)}${table}
@@ -264,19 +319,4 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     );
   }
 
-  // Drawing -------------------------------------------------------------------
-
-  resize(size: { w: number; h: number }, fit: number): void {
-    const { sim, layer, shell } = this;
-    if (!sim) return;
-    if (size.w !== sim.w || size.h !== sim.h) sim.resize(size.w, size.h);
-    this.fit = fit;
-    const { canvas } = shell;
-    Object.assign(layer.style, { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: canvas.style.width, height: canvas.style.height, fontSize: `${17 * fit}px` });
-  }
-
-  /** Centre a label on a point of the arena. */
-  protected put(node: HTMLElement, x: number, y: number): void {
-    node.style.transform = `translate(${(x * this.fit).toFixed(1)}px, ${(y * this.fit).toFixed(1)}px) translate(-50%, -50%)`;
-  }
 }

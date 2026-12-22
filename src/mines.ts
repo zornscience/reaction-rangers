@@ -9,7 +9,7 @@ import { drawMiner, type MinerLook } from './minerArt.ts';
 import type { MinerSim } from './minerSim.ts';
 import { quantityHtml } from './minerStrings.ts';
 import { drawCave, drawMinesScene } from './minesArt.ts';
-import { MINES, atomList, explainAtoms, explainMass, explainRatio, massSum, mineUnit, type MinesStrings } from './minesStrings.ts';
+import { MINES, atomList, explainAtoms, explainMass, explainRatio, massSum, mineUnit, ratioAsk, type MinesStrings } from './minesStrings.ts';
 import {
   MINE_STAGES, ORES, RECIPES, SUBSTANCES, atomMass, atomsOf, checkAtoms, classMass, elementsOf, massChoices, molarMass, pickTasks,
   type CountTask, type MineStage, type MineTask, type MoleTask, type RatioTask,
@@ -123,17 +123,14 @@ export class MinesGame extends MinerGame<MineStage, MineTask, MinesStrings> {
 
   /** Go from one substance to another in a balanced equation. */
   private ratioJob(t: RatioTask, stage: MineStage, rng: () => number): Job {
-    const { h } = this;
     const lang = this.shell.lang();
     const unit = mineUnit(lang);
     const { conversion: c, eq } = t;
     const job = chainJob(c, stage.steps, lang, unit, rng, (f) => explainRatio(t, f, lang));
-    const [from, to] = [eq.formulas.indexOf(t.given) < eq.left, eq.formulas.indexOf(t.want) < eq.left];
-    const verb = from ? (to ? h.verbs.with : h.verbs.makes) : to ? h.verbs.from : h.verbs.beside;
     return {
       ...job,
       find: t.find,
-      ask: `${quantityHtml(c.start, unit)} ${verb} ? ${unit(c.want)}`,
+      ask: ratioAsk(t, lang),
       note: (picks, help) => `${equationHtml(eq)}${help ? ` <span>${job.left(picks)}</span>` : ''}`,
       card: equationHtml(eq),
     };

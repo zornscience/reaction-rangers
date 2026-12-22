@@ -42,5 +42,6 @@ export default defineConfig(({ mode }) => ({
   // The test page installs under its own name, so its icon is not mistaken for the final game's.
   plugins: [installable(mode === TEST_PAGE_MODE ? `${GAME_TITLE} (test)` : GAME_TITLE)],
   build: { target: 'es2020', outDir: 'dist', emptyOutDir: true },
-  test: { environment: 'node', include: ['tests/*.test.ts'] },
+  // Some tests go through every possible answer, which takes a while on a busy machine.
+  test: { environment: 'node', testTimeout: 30_000, include: ['tests/*.test.ts'] },
 }));

@@ -154,7 +154,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim, Hei
 
   key(code: string): void {
     if (code === 'Digit1' || code === 'Numpad1' || code === 'Backspace') this.take();
-    else if (code === 'KeyT') this.openTable();
+    else if (code === 'KeyT' || code === 'KeyC') this.openTable();
     else if (code === 'Enter' || code === 'NumpadEnter') this.check();
     else if (code === 'KeyP' || code === 'Escape') this.pause();
   }

@@ -6,8 +6,7 @@ It looks like a 16-bit console game: layered pixel art, a small palette and a pi
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype with six worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Mole Mines** (Mole Miner), **Spark Station** (Reaction Sorter) and **Solution Bay** (both of those modes). XP, coats and goggles are shared.
-This is a prototype with five worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Spark Station** (Reaction Sorter) and **Energy Volcano** (Reaction Sorter). XP, coats and goggles are shared.
+This is a prototype with nine worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Electron Heights** (Electron Stacker), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Bond Forest** (Molecule Forge), **Spark Station** and **Energy Volcano** (Reaction Sorter), **Mole Mines** (Mole Miner) and **Solution Bay** (both of the last two modes). Each has four stages and a machine to repair. XP, coats and goggles are shared.
 
 ## Play it on your computer
 
@@ -18,8 +17,23 @@ npm install
 npm run play
 ```
 
-Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge`, `?world=mines`, `?world=spark` or `?world=solutions` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
-Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge`, `?world=spark` or `?world=volcano` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=` with `heights`, `harbor`, `ridge`, `forest`, `spark`, `mines`, `solutions` or `volcano` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+
+## Stars, bosses and the story
+
+- **Stars** are for accuracy only: three for five targets on the first check, two for four, one for three. Time never matters for them.
+- **Bosses.** Each world ends with one of the Gremlin's broken machines, open from the start. Ten right answers repair it. Half of the questions are spread over the world's four stages, and half lean toward the stages with the most recent mistakes. A wrong answer costs a heart, shows the rule, and brings back a question of the same kind two turns later. Three right in a row give a heart back.
+- **A world is restored** with a star on all four stages and its machine repaired. The main story moves on at two, four, six and nine worlds. With all nine, the final battle opens: two questions from every world, then the ending.
+- **Warm-Up Mission:** five mixed questions from stages already played, with no hearts, no scenes and no clock pressure.
+- **Tune-ups:** a stage not practiced for three weeks shows a wrench. Playing it, or a right answer in a warm-up, takes care of it. Warm-ups ask about those stages first.
+- **Save codes:** 28 letters and numbers hold the stars, repaired machines, XP, outfit and longest streak. A longer code, meant for copy and paste, also holds the cards. Neither holds a name or a date. Loading a code keeps the better result of each kind. Best times stay on the device. Codes can be shared, so stars and XP should not count as a grade.
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Pick an answer | 1 to 4 | Tap it |
+| Walk, and fire at a console | Arrow keys, then Space | Arrow buttons, then the yellow button |
+
+The questions come from `src/quick.ts`, one kind or more for each of the 36 stages, built from the same data and explanations as the stage. The rules are in `src/battle.ts`, the machines in `src/battleArt.ts`, the scenes in `src/story.ts` and the codes in `src/saveCode.ts`. The order of stages, machines and cards is part of the code format: a test fails if it changes, and then the format needs a new version number.
 
 ## Test page
 
@@ -82,7 +96,7 @@ Each tower is an atom. Floors are energy levels and rooms are orbitals. The Grem
 | Send an electron, or pick up and set down an atom | Space, W or Up | Yellow button |
 | Check | Enter | Check |
 | Take an electron back | 1 or Backspace | Take back |
-| Periodic table | T | Table |
+| Periodic table | T or C | Table |
 
 ## Ion Harbor: Formula Blaster
 
@@ -317,8 +331,9 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate, finishes every bridge, loads every cart and sorts every tray at each arena size |
-| `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 5 minutes). Needs `npx playwright install chromium` once |
+| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate, finishes every bridge, loads every cart and sorts every tray at each arena size. Also the quick questions, bosses, stars, save codes and story |
+| `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 12 minutes). Needs `npx playwright install chromium` once |
+| `npm run build:single` | Writes the whole game as one file, `dist-single/index.html`, for trying it without a server |
 
 The clock, input and font code, the preview server and Mr. Zorn's body sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
 

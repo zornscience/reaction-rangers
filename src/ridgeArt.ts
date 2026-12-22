@@ -138,7 +138,7 @@ function ground(w: number, h: number): HTMLCanvasElement {
 }
 
 let layers: { key: string; sky: HTMLCanvasElement; peaks: HTMLCanvasElement; gorge: HTMLCanvasElement; ground: HTMLCanvasElement } | null = null;
-function drawRidge(ctx: Ctx, w: number, h: number, lean: number): void {
+export function drawRidge(ctx: Ctx, w: number, h: number, lean: number): void {
   const key = `${w}x${h}`;
   if (layers?.key !== key) layers = { key, sky: sky(w, h), peaks: peaks(w, h), gorge: gorge(w, h), ground: ground(w, h) };
   ctx.drawImage(layers.sky, 0, 0);

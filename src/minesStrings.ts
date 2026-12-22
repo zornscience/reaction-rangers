@@ -6,7 +6,7 @@ import type { Lang } from './chem.ts';
 import { WHOLE_MASSES } from './config.ts';
 import { tidy, type Factor } from './convert.ts';
 import { formulaHtml, termHtml } from './equations.ts';
-import { MINER, type MinerWords } from './minerStrings.ts';
+import { MINER, quantityHtml, type MinerWords } from './minerStrings.ts';
 import { atomMass, atomsOf, elementsOf, type MassChoice, type MassResult, type MineStageId, type RatioTask } from './moles.ts';
 
 const about = (word: string): string => (WHOLE_MASSES ? `${word} ` : '');
@@ -191,6 +191,14 @@ export function explainMass(choice: MassChoice, right: number, lang: Lang): stri
     default:
       return '';
   }
+}
+
+/** "6 mol H2 makes ? mol NH3": what a mole ratio question asks. */
+export function ratioAsk({ conversion: c, eq, given, want }: RatioTask, lang: Lang): string {
+  const { verbs } = MINES[lang];
+  const unit = mineUnit(lang);
+  const [from, to] = [eq.formulas.indexOf(given) < eq.left, eq.formulas.indexOf(want) < eq.left];
+  return `${quantityHtml(c.start, unit)} ${from ? (to ? verbs.with : verbs.makes) : to ? verbs.from : verbs.beside} ? ${unit(c.want)}`;
 }
 
 /** Explain a mole ratio that is not in the equation. */

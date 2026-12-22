@@ -194,12 +194,12 @@ describe('words and saving', () => {
   it('keeps a save made before Reaction Ridge existed, and saves finished bridges', () => {
     const { found: _f, seen: _s, ...rest } = emptySave();
     const old = { ...rest, xp: 320, compounds: ['Na:Cl'], harborSeen: true, world: 'harbor' };
-    expect(parseSave(JSON.stringify(old))).toMatchObject({ xp: 320, found: { harbor: ['Na:Cl'] }, seen: ['harbor'], world: 'harbor' });
+    expect(parseSave(JSON.stringify(old))).toMatchObject({ xp: 320, found: { harbor: ['Na:Cl'] }, seen: ['atom', 'harbor'], world: 'harbor' });
     const box = new Map<string, string>();
     const storage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
     const p = new Progress(storage);
     expect([p.find('ridge', '2H2+O2>2H2O'), p.find('ridge', '2H2+O2>2H2O')]).toEqual([true, false]);
-    p.finish('burn', { ticks: 900, splits: [1, 2, 3, 4, 900], score: 5 }, true);
+    p.finish('burn', { ticks: 900, splits: [1, 2, 3, 4, 900], score: 5 }, true, 3);
     expect(new Progress(storage).data).toEqual(p.data);
   });
 });
