@@ -12,7 +12,7 @@
 .curve .dot { fill: var(--gold); font-size: 15px; paint-order: stroke; stroke: var(--well); stroke-width: 4px; }
 
 @media (max-width: 900px) and (orientation: portrait) {
-  .solutions.sorter ~ #arena #labels > .gate-sign { font-size: .84em; }
+  .solutions.sorter ~ #arena #labels > .gate-sign { font-size: .78em; }
 }
 /* A phone on its side. The graph also gets the room of its title. */
 @media (max-height: 480px) and (orientation: landscape) {
