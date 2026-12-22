@@ -1,0 +1,54 @@
+/* Reaction Sorter, in any world that uses it */
+#labels > .gate-sign { color: #241503; text-shadow: none; font-size: 1.06em; }
+#labels > .sort-board { position: absolute; left: 0; top: 0; display: flex; align-items: baseline; gap: .6em; font-family: var(--pix); font-size: 1.28em; color: #eafcff; white-space: nowrap; }
+.sort-board small { font-size: 1em; color: var(--gold); }
+.sort-board .all-sent { font-weight: 400; color: var(--good); }
+.formula mark { background: none; color: var(--gold); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+
+#hud.sorter #target h2 { font-size: 1.5rem; white-space: normal; text-wrap: balance; }
+.slot { grid-template-columns: 1fr auto; min-width: 104px; --face: #35456f; --hi: #7f9ad2; --lo: #1f2a49; }
+.slot:hover, .counter.slot:not(:disabled):hover { --face: #41558a; }
+.slot-tag { justify-self: start; font-size: 1.3rem; line-height: 1.1; white-space: nowrap; }
+.slot-tag mark { background: none; color: inherit; }
+.slot-gate { grid-column: 1 / -1; grid-row: 2; font-size: 1.2rem; line-height: 1; color: var(--soft); white-space: nowrap; }
+.slot.sent { --face: #245a55; --hi: #6fd0b8; --lo: #123833; }
+.slot.sent .slot-gate { color: #fff; }
+.slot.up { --hi: var(--gold); --lo: var(--gold-lo); }
+.slot.up .slot-gate { color: var(--gold); }
+
+.sorted { display: grid; gap: 9px; margin: 0 3px; font: 400 1.35rem/1.15 var(--pix); }
+.sorted li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px; padding: 8px 12px 9px; background: var(--well); box-shadow: 0 0 0 3px var(--ink), inset 4px 0 0 #35c98a; }
+.sorted .bad { background: #4d1631; box-shadow: 0 0 0 3px var(--ink), inset 4px 0 0 #ff7a80; }
+.sorted b { font-weight: 400; color: var(--good); text-align: right; }
+.sorted .bad b { color: var(--bad); }
+.sorted .bad b::after { content: " ✕"; font: 800 .8em var(--font); }
+.sorted .good b::after { content: " ✓"; font: 800 .8em var(--font); }
+.sorted li > small { grid-column: 1 / -1; font-size: 1.15rem; color: var(--soft); }
+.sorted-card small { font-size: 1em; color: var(--gold); margin-right: .5em; }
+.sorted-card .formula + small { margin: 0 0 0 .6em; }
+.fresh { justify-self: start; font: 400 1.2rem/1 var(--pix); color: #241503; background: var(--gold); padding: 4px 10px 6px; }
+.manifest.charged { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); font-size: 1.25rem; }
+.manifest.charged li { background: #263c66; box-shadow: inset 0 3px 0 #6d8fd0; }
+.manifest.charged .formula { white-space: normal; }
+.manifest.charged small { margin-left: .5em; color: var(--gold); font: 400 1.1rem/1 var(--pix); }
+.manifest.charged span:last-child { font-family: var(--pix); color: var(--soft); }
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .sorter #counters { display: grid; grid-template-columns: repeat(var(--cards), minmax(0, 1fr)); }
+  .sorter #check { grid-column: 1 / -1; min-height: 44px; padding-block: 4px 5px; }
+  .slot { min-width: 0; min-height: 48px; padding-inline: 5px; }
+  .slot-tag { font-size: clamp(1rem, 4.8vw, 1.3rem); }
+  .slot-gate { font-size: clamp(.95rem, 4.5vw, 1.2rem); }
+  #hud.sorter #target h2 { font-size: 1.35rem; }
+}
+@media (max-width: 345px) and (orientation: portrait) {
+  .sorted { font-size: 1.15rem; }
+  #hud.sorter #target h2 { font-size: 1.2rem; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .slot { min-width: 78px; }
+  .slot-tag { font-size: 1.1rem; }
+  .slot-gate { font-size: 1rem; }
+  #hud.sorter #target h2 { font-size: 1.1rem; }
+  .sorter ~ #arena #plan { max-width: 54%; font-size: 1.15rem; }
+}

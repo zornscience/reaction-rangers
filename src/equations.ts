@@ -40,7 +40,8 @@ export function contents(formula: string, whole: readonly string[] = []): Map<st
   return out;
 }
 
-const read = (id: string): Equation => {
+/** Read an equation typed as in the pools below. */
+export const read = (id: string): Equation => {
   const sides = id.split('>').map((side) => side.split('+').map((term) => /^(\d*)(.+)$/.exec(term)!));
   const terms = sides.flat();
   const formulas = terms.map((t) => t[2]!);
