@@ -1,3 +1,4 @@
+import { drawScenery } from './scenery.ts';
 // Bond Forest on the canvas: a clearing between two old trees, the molecule
 // that grows in it, a stump for each thing to set, and the sun going down. One
 // art pixel per arena pixel. The words on the stumps are HTML, laid over them.
@@ -132,19 +133,24 @@ function made(w: number, h: number): Layers {
 export function drawForest(ctx: Ctx, w: number, h: number, lean: number, day: number): void {
   const l = made(w, h);
   const floor = h - FLOOR;
-  ctx.drawImage(l.day, 0, 0);
-  ctx.globalAlpha = Math.max(0, day - 0.35) / 0.65;
-  ctx.drawImage(l.dusk, 0, 0);
-  ctx.globalAlpha = 1;
+  const illustrated = drawScenery(ctx, 'forest', w, h, lean, 0.12 + day * 0.23);
+  if (!illustrated) {
+    ctx.drawImage(l.day, 0, 0);
+    ctx.globalAlpha = Math.max(0, day - 0.35) / 0.65;
+    ctx.drawImage(l.dusk, 0, 0);
+    ctx.globalAlpha = 1;
+  }
   if (day < 1) {
     const y = Math.round(26 + day * (glowY(floor) - 14));
     const x = Math.round(w * 0.24);
     pixelDisc(ctx, x, y, 12, day > 0.6 ? '#ffb45a' : '#ffe98a');
     pixelDisc(ctx, x, y, 9, day > 0.6 ? '#ffd98a' : '#fffbe0');
   }
-  ctx.drawImage(l.far, Math.round(-SLIDE.far - lean * 2 * SLIDE.far), 0);
-  ctx.drawImage(l.near, Math.round(-SLIDE.near - lean * 2 * SLIDE.near), 0);
-  ctx.drawImage(l.frame, 0, 0);
+  if (!illustrated) {
+    ctx.drawImage(l.far, Math.round(-SLIDE.far - lean * 2 * SLIDE.far), 0);
+    ctx.drawImage(l.near, Math.round(-SLIDE.near - lean * 2 * SLIDE.near), 0);
+    ctx.drawImage(l.frame, 0, 0);
+  }
   ctx.drawImage(l.ground, 0, floor);
 }
 

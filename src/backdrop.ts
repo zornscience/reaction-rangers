@@ -1,3 +1,4 @@
+import { drawScenery } from './scenery.ts';
 // The night laboratory behind the arena, in layers like a 16-bit console game:
 // a dithered sky, two rows of hills, then the lab. All of it is drawn here, one
 // art pixel per arena pixel, and kept darker than anything the player catches.
@@ -234,9 +235,11 @@ function made(w: number, h: number): Layers {
 /** Sky, hills and lab. `lean` runs from -0.5 at the left of the arena to 0.5 at the right. */
 export function drawBackdrop(ctx: Ctx, w: number, h: number, lean: number): void {
   const l = made(w, h);
-  ctx.drawImage(l.sky, 0, 0);
-  ctx.drawImage(l.hills, Math.round(-SLIDE.hills - lean * 2 * SLIDE.hills), 0);
-  ctx.drawImage(l.lab, Math.round(-SLIDE.lab - lean * 2 * SLIDE.lab), 0);
+  if (!drawScenery(ctx, 'atom', w, h, lean, 0.23)) {
+    ctx.drawImage(l.sky, 0, 0);
+    ctx.drawImage(l.hills, Math.round(-SLIDE.hills - lean * 2 * SLIDE.hills), 0);
+    ctx.drawImage(l.lab, Math.round(-SLIDE.lab - lean * 2 * SLIDE.lab), 0);
+  }
 }
 
 /** The column under the atom chamber. */

@@ -1,3 +1,4 @@
+import { drawScenery } from './scenery.ts';
 // Electron Heights on the canvas: a city at dusk, the apartment tower with its
 // rooms, the tubes, the rooftop sign, the atoms and the Gremlin's sparks. One
 // art pixel per arena pixel. Everything with letters is HTML, laid over it.
@@ -97,9 +98,11 @@ export function drawCity(ctx: Ctx, w: number, h: number, lean: number): void {
       near: blocks(w, h, SLIDE.near, 9, '#33245c', '#46347a', '#ffd070', 0.42),
     };
   }
-  ctx.drawImage(layers.sky, 0, 0);
-  ctx.drawImage(layers.far, Math.round(-SLIDE.far - lean * 2 * SLIDE.far), 0);
-  ctx.drawImage(layers.near, Math.round(-SLIDE.near - lean * 2 * SLIDE.near), 0);
+  if (!drawScenery(ctx, 'heights', w, h, lean, 0.2)) {
+    ctx.drawImage(layers.sky, 0, 0);
+    ctx.drawImage(layers.far, Math.round(-SLIDE.far - lean * 2 * SLIDE.far), 0);
+    ctx.drawImage(layers.near, Math.round(-SLIDE.near - lean * 2 * SLIDE.near), 0);
+  }
 }
 
 /** The street in front of the city. */

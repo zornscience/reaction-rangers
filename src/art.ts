@@ -1,14 +1,16 @@
-// Everything drawn on the canvas. Mr. Zorn's body is the sprite sheet from
-// ZornScience: The Video Game, redressed here; his head, the Gremlin, the particles, the sparks and the lab are drawn
-// here, one art pixel per logical pixel, so they sit at the same scale as he does.
+// Canvas artwork: illustrated native-resolution character atlases and scenery,
+// with procedural fallbacks and interactive chemistry objects drawn in logical pixels.
 // Nothing is smoothed: the canvas is the size of the arena, and the page enlarges it.
 
+import arcadeUrl from './assets/zorn-arcade.png';
+import gremlinUrl from './assets/gremlin-arcade.png';
+import { loadImage, loadScenery } from './scenery.ts';
 import sheetUrl from './assets/zorn-sheet-60.png';
 import { INK, blank, drawBackdrop, drawFloor, drawPedestal, pixelDisc, pixelRing } from './backdrop.ts';
 import { levels, type Counts, type Particle } from './chem.ts';
 import { drawTextCentred, textWidth } from './font.ts';
-import { drawLouie, louieSprite, LOUIE_FOLLOW_GAP, type Louie, type LouiePose } from './louie.ts';
-import { COATS, GOGGLES } from './progress.ts';
+import { drawLouie, louieSprite, loadLouieArt, LOUIE_FOLLOW_GAP, type Louie, type LouiePose } from './louie.ts';
+import { COATS } from './progress.ts';
 import { FLOOR, PLAYER, dropRadius, seeded, type Sim } from './sim.ts';
 
 export type Ctx = CanvasRenderingContext2D;
@@ -40,16 +42,47 @@ const POSES: Record<Pose, readonly [number, number, number, number, number]> = {
 let sheet: HTMLImageElement | null = null;
 const coats = new Map<string, HTMLCanvasElement>();
 
-export function loadArt(): Promise<void> {
-  return new Promise((done) => {
-    const img = new Image();
-    img.onload = () => {
-      sheet = img;
-      done();
-    };
-    img.onerror = () => done(); // a plain stand-in is drawn instead
-    img.src = sheetUrl;
-  });
+let arcade: HTMLImageElement | null = null;
+let gremlinAtlas: HTMLImageElement | null = null;
+const arcadeLooks = new Map<string, HTMLCanvasElement>();
+
+export async function loadArt(): Promise<void> {
+  const [original, illustration, enemy] = await Promise.all([loadImage(sheetUrl), loadImage(arcadeUrl), loadImage(gremlinUrl), loadLouieArt(), loadScenery()]);
+  sheet = original;
+  arcade = illustration;
+  gremlinAtlas = enemy;
+}
+
+/** Recolor only pale lab coat fabric below the face. The reference-based
+ * face stays unobstructed. */
+function arcadeSheet(coat: string): HTMLCanvasElement | null {
+  if (!arcade) return null;
+  const key = coat;
+  const old = arcadeLooks.get(key);
+  if (old) return old;
+  const ctx = blank(arcade.width, arcade.height);
+  ctx.drawImage(arcade, 0, 0);
+  const dye = COATS.find((g) => g.id === coat)?.colors[0] ?? '#ffffff';
+  const rgb = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [dr, dg, db] = rgb(dye) as [number, number, number];
+  for (const [tx, ty] of Object.values(POSES)) {
+    const image = ctx.getImageData(tx * TILE.w, ty * TILE.h, TILE.w, TILE.h);
+    const data = image.data;
+    let top = TILE.h;
+    for (let y = 0; y < TILE.h; y++) for (let x = 0; x < TILE.w; x++) if (data[(y * TILE.w + x) * 4 + 3]) top = Math.min(top, y);
+    for (let y = top; y < TILE.y; y++) for (let x = 0; x < TILE.w; x++) {
+      const k = (y * TILE.w + x) * 4;
+      if (!data[k + 3]) continue;
+      const [r, g, b] = [data[k]!, data[k + 1]!, data[k + 2]!];
+      const min = Math.min(r, g, b), max = Math.max(r, g, b);
+      if (coat !== 'white' && y > top + 19 && min >= 120 && max - min <= 48) {
+        data[k] = r * dr / 255; data[k + 1] = g * dg / 255; data[k + 2] = b * db / 255;
+      }
+    }
+    ctx.putImageData(image, tx * TILE.w, ty * TILE.h);
+  }
+  arcadeLooks.set(key, ctx.canvas);
+  return ctx.canvas;
 }
 
 // Dark navy polo, as in Nick's reference. Reserve the brightest blue for
@@ -104,7 +137,7 @@ function coatSheet(id: string): HTMLCanvasElement | null {
  * Three-quarter facing right, on the body's original 1:1 pixel grid.
  * A broad shaved scalp, blue-grey eyes, straight nose, and separate
  * light-brown moustache and chin goatee are taken from the headshot.
- * Clear safety lenses use colored trim rather than hiding his eyes.
+ * No eyewear: keep his natural brows, eyes and goatee visible.
  * Row 12 lines up with the pose sheet's eyes.
  */
 const HEAD = [
@@ -118,11 +151,11 @@ const HEAD = [
   '..ddsssssssssssss...',
   '..dsssssssssdsdss...',
   '..dbbbsssbbbsddss...',
-  '..fLLLLLLfLLLLLLf...',
-  '.dfHssssffsssssf....',
-  'sdffssiPfsisPssf....',
-  'sddfssssfsSssDsf....',
-  '.dsfDDDDfsSSDDDf....',
+  '..dsssssssssssss...',
+  '.dsssssssSssssss....',
+  'sddsswiPsswiPsss....',
+  'sddsssssssSsssss....',
+  '.dsssssssSSsssss....',
   '..dsssssdssSsss.....',
   '..dssssssddsssds....',
   '...dssmmmmssmmmss...',
@@ -146,10 +179,9 @@ const SKIN: Record<string, string> = {
   k: INK, w: '#f9e9d9', u: '#a76a5f', U: '#e6a392', i: '#9dc7d5', P: '#293549',
 };
 
-function head(goggles: string, hurt: boolean): HTMLCanvasElement {
-  return sprite(`head${goggles}${hurt}`, 22, HEAD.length + 2, (set) => {
-    const [lens, shine, shade] = (GOGGLES.find((g) => g.id === goggles) ?? GOGGLES[0]!).colors as [string, string, string];
-    const colors: Record<string, string> = { ...SKIN, f: '#454b61', L: lens, H: shine, D: shade };
+function head(hurt: boolean): HTMLCanvasElement {
+  return sprite(`head${hurt}`, 22, HEAD.length + 2, (set) => {
+    const colors = SKIN;
     const rows = hurt ? [...HEAD.slice(0, 17), ...OUCH, ...HEAD.slice(22)] : HEAD;
     const each = (draw: (x: number, y: number, ch: string) => void): void => rows.forEach((row, y) => [...row].forEach((ch, x) => {
       if (ch !== '.') draw(x + 1, y + 1, ch);
@@ -161,20 +193,27 @@ function head(goggles: string, hurt: boolean): HTMLCanvasElement {
   });
 }
 
-/** Draw Mr. Zorn with the middle of his feet at x, y. He always wears his goggles. */
-export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: Pose, coat: string, goggles: string): void {
+/** Draw Mr. Zorn with the middle of his feet at x, y. */
+export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: Pose, coat: string, _legacyGoggles: string): void {
   const [tx, ty, lo, , eye] = POSES[pose];
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(facing, 1);
   ctx.translate(-TILE.x, -TILE.y);
+  const illustrated = arcadeSheet(coat);
+  if (illustrated) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(illustrated, tx * TILE.w, ty * TILE.h, TILE.w, TILE.h, 0, 0, TILE.w, TILE.h);
+    ctx.restore();
+    return;
+  }
   const art = coatSheet(coat);
   if (art) ctx.drawImage(art, tx * TILE.w, ty * TILE.h, TILE.w, TILE.h, 0, 0, TILE.w, TILE.h);
   else {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(38, 30, 20, 40);
   }
-  ctx.drawImage(head(goggles, pose === 'hit'), lo - 2, eye - 14);
+  ctx.drawImage(head(pose === 'hit'), lo - 2, eye - 14);
   ctx.restore();
 }
 
@@ -244,6 +283,12 @@ function drawParticle(ctx: Ctx, type: Particle, n: number, x: number, y: number)
 
 /** The Entropy Gremlin: a lopsided tangle of fur. `throwing` opens its hands. */
 export function gremlin(frame: number, throwing: boolean): HTMLCanvasElement {
+  if (gremlinAtlas) {
+    const cell = (throwing ? 2 : 0) + (frame & 1);
+    return sprite(`gremlin-art-${cell}`, 48, 40, (_set, g) => {
+      g.drawImage(gremlinAtlas!, cell * 48, 0, 48, 40, 0, 0, 48, 40);
+    });
+  }
   return sprite(`gremlin${frame}${throwing}`, 48, 40, (set) => {
     const rng = seeded(11);
     const grid = new Map<number, string>();

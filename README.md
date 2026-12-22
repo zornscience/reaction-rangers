@@ -2,11 +2,13 @@
 
 A chemistry basics arcade game from [ZornScience](https://zornscience.org), starring Mr. Zorn. English and Mexican Spanish, keyboard and touch, no login. Progress stays in the browser's localStorage and nothing is sent anywhere.
 
-It looks like a 16-bit console game: layered pixel art, a small palette and a pixel font for titles, buttons, counts and symbols. Superscripts and subscripts are still real `<sup>` and `<sub>`, and explanations longer than a line use the device's own font so they stay easy to read.
+The visual direction is a 16-bit console game: layered pixel art, a small palette and a pixel font for titles, buttons, counts and symbols. Superscripts and subscripts are still real `<sup>` and `<sub>`, and explanations longer than a line use the device's own font so they stay easy to read.
+
+The original illustrated character atlases (`zorn-arcade.png`, `louie-arcade.png`, `gremlin-arcade.png`) and nine local WebP world panoramas are generated artwork adapted to the native pixel grid. Mr. Zorn and Louie are based on the supplied photo references. Gameplay objects and progress cues remain drawn separately for clarity; procedural art remains available if an image cannot load.
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype with nine worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Electron Heights** (Electron Stacker), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Bond Forest** (Molecule Forge), **Spark Station** and **Energy Volcano** (Reaction Sorter), **Mole Mines** (Mole Miner) and **Solution Bay** (both of the last two modes). Each has four stages and a machine to repair. XP, coats and goggles are shared.
+This is a prototype with nine worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Electron Heights** (Electron Stacker), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Bond Forest** (Molecule Forge), **Spark Station** and **Energy Volcano** (Reaction Sorter), **Mole Mines** (Mole Miner) and **Solution Bay** (both of the last two modes). Each has four stages and a machine to repair. XP and lab coats are shared.
 
 ![Mr. Zorn and Louie catching electrons under a giant atom while the Entropy Gremlin watches](docs/atom-city.webp)
 
@@ -339,7 +341,7 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 
 The clock, input and font code, the preview server and Mr. Zorn's body pose sheet come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
 
-Mr. Zorn's face, navy polo recolor, clear safety lenses and Louie's eight pixel-art poses were drawn from Nick's photo references. The same sprites are used on the menu, in the arena and on the feedback cards, with the lab coat and goggles still customizable.
+Mr. Zorn's bald head, blue-gray eyes, mustache, goatee and navy shirt, and Louie's pixel-art poses were drawn from Nick's photo references. The same sprites are used on the menu, in the arena and on the feedback cards. Lab coats remain customizable; eyewear is no longer displayed, and old save codes remain compatible.
 
 The font is Jersey 15 by the Soft Type Project Authors, under the [SIL Open Font License](public/jersey-15-license.txt).
 

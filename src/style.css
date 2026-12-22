@@ -23,7 +23,7 @@
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: repeating-conic-gradient(#191644 0 25%, var(--night) 0 50%) 0 0 / 24px 24px; color: var(--text); font: 16px/1.5 var(--font); overflow-wrap: break-word; }
+body { margin: 0; background: repeating-linear-gradient(0deg, #ffffff03 0 1px, transparent 1px 5px), #10172e; color: var(--text); font: 16px/1.5 var(--font); overflow-wrap: break-word; }
 h1, h2, p, ul, ol { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h1, h2, legend, .btn, .game-title, .seg, .brand, .xp, .stage, .cell, .swatch, .nuclide, .tile, .counter, #status, .over, .lead, .tally, .ecard, .gain, .levelup, .bigtime, .facts, .ahead, .behind, #plan, .rules, footer { font-family: var(--pix); font-weight: 400; font-synthesis: none; }
@@ -79,7 +79,7 @@ sup, sub { line-height: 0; font-size: .66em; }
 .hero { position: relative; height: clamp(270px, 46vh, 420px); display: grid; align-items: center; border-bottom: 4px solid var(--ink); }
 .scene { position: absolute; inset: 0; overflow: hidden; }
 #scene { display: block; image-rendering: pixelated; }
-.hero-text { position: relative; justify-self: end; width: min(450px, 50%); padding: 20px 24px; }
+.hero-text { position: relative; justify-self: end; width: min(450px, 50%); padding: 20px 24px; --face: #1a2346; --hi: #536b96; --lo: #0d142e; }
 .hero h1 { font-size: clamp(2.4rem, 5.4vw, 3.6rem); margin: 0 0 8px; text-wrap: balance; line-height: .92; }
 .game-title { color: var(--gold); font-size: 1.5rem; }
 
@@ -109,7 +109,7 @@ sup, sub { line-height: 0; font-size: .66em; }
 .meter { grid-column: 1 / -1; height: 18px; border: 3px solid var(--ink); background: var(--well); }
 .meter i { display: block; height: 100%; background: repeating-linear-gradient(90deg, transparent 0 9px, var(--ink) 9px 12px), linear-gradient(#a8ffd0 0 33%, #35c98a 33% 72%, #1b8a68 72%); }
 .fitting { display: grid; grid-template-columns: 116px 1fr; gap: 20px; align-items: center; }
-#portrait { width: 100%; background: repeating-conic-gradient(#35509a 0 25%, #3d5cae 0 50%) 0 0 / 16px 16px; border: 3px solid var(--ink); image-rendering: pixelated; }
+#portrait { width: 100%; background: linear-gradient(#273f62, #182b49); border: 3px solid var(--ink); image-rendering: pixelated; }
 fieldset { border: 0; margin: 0 0 14px; padding: 0; }
 legend { padding: 0 0 6px; font-size: 1.3rem; }
 .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
@@ -290,11 +290,21 @@ footer a { color: #fff; }
 
 /* Worlds, and Ion Harbor --------------------------------------------------- */
 .worlds { display: flex; flex-wrap: wrap; gap: 14px 16px; padding-top: 26px; }
-.world { display: grid; justify-items: start; gap: 2px; text-align: left; line-height: 1; }
+.world { display: grid; justify-items: start; gap: 2px; text-align: left; line-height: 1; min-height: 76px; background: linear-gradient(90deg, #11182eea, #11182e8c), var(--world-art) center / cover; text-shadow: 1px 2px #101427; --hi: #6a7da4; --lo: #17213a; }
+.world:hover { background-image: linear-gradient(90deg, #11182edb, #11182e55), var(--world-art); }
+#world-atom { --world-art: url("./assets/atom-scenery.webp"); }
+#world-heights { --world-art: url("./assets/heights-scenery.webp"); }
+#world-harbor { --world-art: url("./assets/harbor-scenery.webp"); }
+#world-ridge { --world-art: url("./assets/ridge-scenery.webp"); }
+#world-forest { --world-art: url("./assets/forest-scenery.webp"); }
+#world-spark { --world-art: url("./assets/spark-scenery.webp"); }
+#world-mines { --world-art: url("./assets/mines-scenery.webp"); }
+#world-solutions { --world-art: url("./assets/solutions-scenery.webp"); }
+#world-volcano { --world-art: url("./assets/volcano-scenery.webp"); }
 .world b { font-weight: 400; font-size: 1.5rem; }
 .world span { font-size: 1.15rem; color: var(--soft); }
-.world[aria-pressed=true] { color: #241503; --face: var(--gold); --hi: var(--gold-hi); --lo: var(--gold-lo); }
-.world[aria-pressed=true] span { color: #4a3208; }
+.world[aria-pressed=true] { color: var(--gold-hi); --hi: var(--gold); --lo: var(--gold-lo); }
+.world[aria-pressed=true] span { color: #fff; }
 .formula, .ion { font-family: var(--pix); white-space: nowrap; }
 .ion { letter-spacing: .02em; }
 .manifest { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; max-height: 420px; overflow-y: auto; padding: 3px; }

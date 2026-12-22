@@ -1,3 +1,4 @@
+import { drawScenery } from './scenery.ts';
 // Reaction Ridge on the canvas: snowy mountains in the morning, the gorge, the
 // broken railway bridge with its stacks of planks, the cart and the rocks. One
 // art pixel per arena pixel. The formulas on the signs are HTML, laid over them.
@@ -141,9 +142,11 @@ let layers: { key: string; sky: HTMLCanvasElement; peaks: HTMLCanvasElement; gor
 export function drawRidge(ctx: Ctx, w: number, h: number, lean: number): void {
   const key = `${w}x${h}`;
   if (layers?.key !== key) layers = { key, sky: sky(w, h), peaks: peaks(w, h), gorge: gorge(w, h), ground: ground(w, h) };
-  ctx.drawImage(layers.sky, 0, 0);
-  ctx.drawImage(layers.peaks, Math.round(-SLIDE.peaks - lean * 2 * SLIDE.peaks), 0);
-  ctx.drawImage(layers.gorge, Math.round(-SLIDE.pines - lean * 2 * SLIDE.pines), 0);
+  if (!drawScenery(ctx, 'ridge', w, h, lean, 0.29)) {
+    ctx.drawImage(layers.sky, 0, 0);
+    ctx.drawImage(layers.peaks, Math.round(-SLIDE.peaks - lean * 2 * SLIDE.peaks), 0);
+    ctx.drawImage(layers.gorge, Math.round(-SLIDE.pines - lean * 2 * SLIDE.pines), 0);
+  }
   ctx.drawImage(layers.ground, 0, 0);
 }
 

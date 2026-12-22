@@ -1,3 +1,4 @@
+import { drawScenery } from './scenery.ts';
 // The crystal caves behind Mole Mines, and the picture on the menu.
 
 import { drawZorn, gremlin, type Ctx, type Look } from './art.ts';
@@ -93,8 +94,10 @@ let layers: { key: string; far: HTMLCanvasElement; near: HTMLCanvasElement; floo
 export function drawCave(ctx: Ctx, w: number, h: number, lean: number): void {
   const key = `${w}x${h}`;
   if (layers?.key !== key) layers = { key, far: farLayer(w, h), near: nearLayer(w, h), floor: floorLayer(w, h) };
-  ctx.drawImage(layers.far, Math.round(-SLIDE.far - lean * 2 * SLIDE.far), 0);
-  ctx.drawImage(layers.near, Math.round(-SLIDE.near - lean * 2 * SLIDE.near), 0);
+  if (!drawScenery(ctx, 'mines', w, h, lean, 0.1)) {
+    ctx.drawImage(layers.far, Math.round(-SLIDE.far - lean * 2 * SLIDE.far), 0);
+    ctx.drawImage(layers.near, Math.round(-SLIDE.near - lean * 2 * SLIDE.near), 0);
+  }
   ctx.drawImage(layers.floor, 0, 0);
 }
 

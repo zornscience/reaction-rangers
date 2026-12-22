@@ -124,6 +124,11 @@ describe('progress', () => {
     expect([...store.data.keys()].every((k) => k.startsWith('reaction-rangers.'))).toBe(true);
     expect(new Progress(store).data).toEqual(a.data);
   });
+  it('only unlocks lab coats while retaining legacy eyewear in old saves', () => {
+    const a = new Progress(memory());
+    expect(a.addXp(5000).unlocked.map((g) => g.id)).toEqual(['sky', 'gold', 'rose']);
+    expect(parseSave(JSON.stringify({ xp: 5000, goggles: 'red' })).goggles).toBe('red');
+  });
   it('ignores damaged saves and gear that is not earned yet', () => {
     expect(parseSave('{oops')).toEqual(emptySave());
     expect(parseSave('[]')).toEqual(emptySave());
