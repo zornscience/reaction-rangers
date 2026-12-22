@@ -2,6 +2,10 @@
 
 A chemistry basics arcade game from [ZornScience](https://zornscience.org), starring Mr. Zorn. English and Mexican Spanish, keyboard and touch, no login. Progress stays in the browser's localStorage and nothing is sent anywhere.
 
+It looks like a 16-bit console game: layered pixel art, a small palette and a pixel font for titles, buttons, counts and symbols. Superscripts and subscripts are still real `<sup>` and `<sub>`, and explanations longer than a line use the device's own font so they stay easy to read.
+
+The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
+
 This is a prototype of the first mode, **Atom Builder Arcade**.
 
 ## Play it on your computer
@@ -47,7 +51,9 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 - `src/sim.ts`: the arena in fixed 1/60 s steps. `src/run.ts`: one attempt at a stage.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
-- `src/art.ts`, `src/audio.ts`: drawing and synthesized sound.
+- `src/art.ts`, `src/backdrop.ts`, `src/icons.ts`: characters and particles, the layered lab, and the small icons.
+- `src/audio.ts`: synthesized sound.
+- `src/sw.js`, `vite.config.ts`: the offline copy and the app manifest.
 - `src/main.ts`: menu, cards, input.
 
 ## Check it
@@ -58,5 +64,7 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 | `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 2 minutes). Needs `npx playwright install chromium` once |
 
 The clock, input and font code, the preview server and Mr. Zorn's sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
+
+The font is Jersey 15 by the Soft Type Project Authors, under the [SIL Open Font License](public/jersey-15-license.txt).
 
 Code: [MIT](LICENSE). Art, text and other content: [CC BY-NC-SA 4.0](LICENSE-CONTENT.md).

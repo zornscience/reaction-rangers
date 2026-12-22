@@ -45,8 +45,9 @@ describe('names and explanations', () => {
   });
   it('gives the setup first and works it out on a second miss', () => {
     const have = { p: 16, n: 16, e: 16 };
-    expect(explain(T(16, 32, -2), have, 'leftNeutral', 'en', false).join(' ')).toContain('= 16 − (−2).');
-    expect(explain(T(16, 32, -2), have, 'leftNeutral', 'en', true).join(' ')).toContain('= 16 − (−2) = 18.');
+    expect(explain(T(16, 32, -2), have, 'leftNeutral', 'en', false).join(' ')).toContain('2 more electrons than protons: 16 + 2.');
+    expect(explain(T(16, 32, -2), have, 'leftNeutral', 'en', true).join(' ')).toContain('16 + 2 = 18.');
+    expect(explain(T(12, 24, 2), { p: 12, n: 12, e: 12 }, 'leftNeutral', 'es', true).join(' ')).toContain('2 electrones menos que protones: 12 − 2 = 10.');
     expect(explain(T(11, 23), { p: 12, n: 12, e: 11 }, 'protons', 'en', false)[0]).toContain('12 protons makes magnesium. Sodium has 11');
     expect(elementFor(12)!.name.es).toBe('magnesio');
   });

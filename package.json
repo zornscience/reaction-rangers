@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "description": "A chemistry basics arcade game from ZornScience.",
-  "engines": { "node": "^20.19.0 || >=22.12.0" },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
@@ -18,6 +20,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

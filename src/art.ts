@@ -1,9 +1,11 @@
 // Everything drawn on the canvas. Mr. Zorn is the sprite sheet from ZornScience:
 // The Video Game; the Gremlin, the particles, the sparks and the lab are drawn
 // here, one art pixel per logical pixel, so they sit at the same scale as he does.
+// Nothing is smoothed: the canvas is the size of the arena, and the page enlarges it.
 
 import sheetUrl from './assets/zorn-sheet-60.png';
-import { ELEMENTS, levels, type Counts, type Particle } from './chem.ts';
+import { drawBackdrop, drawFloor, drawPedestal, pixelDisc, pixelRing } from './backdrop.ts';
+import { levels, type Counts, type Particle } from './chem.ts';
 import { drawTextCentred, textWidth } from './font.ts';
 import { COATS, GOGGLES } from './progress.ts';
 import { FLOOR, PLAYER, dropRadius, seeded, type Sim } from './sim.ts';
@@ -252,111 +254,93 @@ function spark(frame: number): HTMLCanvasElement {
   });
 }
 
-// The lab -------------------------------------------------------------------
+// The atom ------------------------------------------------------------------
 
-const GROUPS: Record<number, string> = { 0: '#c9577a', 1: '#d1843e', 2: '#3f8fa8', 3: '#3f8fa8', 4: '#3c9a72', 5: '#3c9a72', 6: '#6d74cf', 7: '#8b5fc0' };
-let lab: { key: string; canvas: HTMLCanvasElement } | null = null;
-
-/** The wall, the scrambled table and the floor. Drawn once for each arena size and scale. */
-function backdrop(w: number, h: number, scale: number): HTMLCanvasElement {
-  const key = `${w}x${h}@${scale}`;
-  if (lab?.key === key) return lab.canvas;
-  const g = blank(Math.round(w * scale), Math.round(h * scale));
-  g.scale(scale, scale);
-  const rng = seeded(7);
-  const floor = h - FLOOR;
-  g.fillStyle = '#1d2a5c';
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = '#233370';
-  for (let y = 0; y < floor; y += 24) for (let x = (y / 24) % 2 ? -20 : 0; x < w; x += 40) g.fillRect(x + 1, y + 1, 38, 22);
-  // Element tiles knocked loose from the table, at odd angles.
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = '800 13px "Avenir Next", "Segoe UI", system-ui, sans-serif';
-  const order = [...ELEMENTS].sort(() => rng() - 0.5);
-  const cols = Math.max(4, Math.round(w / 62));
-  order.forEach((e, i) => {
-    const x = ((i % cols) + 0.5) * (w / cols) + (rng() - 0.5) * 16;
-    const y = 52 + Math.floor(i / cols) * 44 + (rng() - 0.5) * 14;
-    if (y > floor - 22) return;
-    g.save();
-    g.translate(x, y);
-    g.rotate((rng() - 0.5) * 0.9);
-    g.globalAlpha = 0.34;
-    g.fillStyle = GROUPS[e.col]!;
-    g.fillRect(-13, -14, 26, 28);
-    g.globalAlpha = 0.5;
-    g.fillStyle = '#ffffff';
-    g.fillText(e.symbol, 0, 1);
-    g.restore();
+/** The round steel chamber the atom is built in. */
+function chamber(r: number): HTMLCanvasElement {
+  const size = r * 2 + 13;
+  return sprite(`chamber${r}`, size, size, (set, g) => {
+    const m = r + 6;
+    const steel = ['#e4e9ff', '#a9b3e0', '#6f79b8', '#454c8a', '#2b2f61'];
+    for (let y = -m; y <= m; y++) {
+      for (let x = -m; x <= m; x++) {
+        const d = Math.hypot(x, y);
+        if (d > r + 5.5 || d < r - 0.5) continue;
+        // Lit from the upper left, in five steps.
+        const lit = (x + y) / (d * 1.4143);
+        set(x + m, y + m, d > r + 4.5 || d < r + 0.5 ? INK : steel[Math.max(0, Math.min(4, Math.round(2 + lit * 2.4)))]!);
+      }
+    }
+    pixelDisc(g, m, m, r - 1, '#0c0a26');
+    const rng = seeded(3);
+    for (let i = 0; i < r / 2; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = Math.sqrt(rng()) * (r - 5);
+      set(Math.round(m + Math.cos(a) * d), Math.round(m + Math.sin(a) * d), i % 3 ? '#2c2a66' : '#4a4a9a');
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i + 0.5) * (Math.PI / 4);
+      const [x, y] = [Math.round(m + Math.cos(a) * (r + 2.5)), Math.round(m + Math.sin(a) * (r + 2.5))];
+      g.fillStyle = INK;
+      g.fillRect(x - 1, y - 1, 3, 3);
+      set(x - 1, y - 1, '#ffffff');
+    }
   });
-  // Bench edge and floor
-  g.fillStyle = INK;
-  g.fillRect(0, floor, w, FLOOR);
-  g.fillStyle = '#f2b84b';
-  g.fillRect(0, floor + 1, w, 4);
-  g.fillStyle = '#ffdf94';
-  g.fillRect(0, floor + 1, w, 1);
-  for (let x = 0; x < w; x += 32) {
-    g.fillStyle = (x / 32) % 2 ? '#8a4a2c' : '#9c5733';
-    g.fillRect(x, floor + 6, 31, FLOOR - 6);
-  }
-  lab = { key, canvas: g.canvas };
-  return g.canvas;
 }
 
+/** A shaded ball for the nucleus. */
+function ball(type: 'p' | 'n', r: number): HTMLCanvasElement {
+  const size = r * 2 + 3;
+  return sprite(`ball${type}${r}`, size, size, (set) => {
+    const c = PARTICLE_COLORS[type];
+    const m = r + 1;
+    for (let y = -m; y <= m; y++) {
+      for (let x = -m; x <= m; x++) {
+        const d = Math.hypot(x, y);
+        if (d > r + 1.1) continue;
+        const lit = Math.hypot(x + r * 0.4, y + r * 0.4);
+        set(x + m, y + m, d > r + 0.3 ? INK : lit < r * 0.45 ? c.hi : lit > r * 1.05 ? c.lo : c.base);
+      }
+    }
+  });
+}
+
+const ELECTRON = ['..#..', '.#h#.', '#hbb#', '.#b#.', '..#..'];
+const electron = (): HTMLCanvasElement => sprite('electron', 7, 7, (set) => {
+  for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (Math.abs(x) + Math.abs(y) <= 3) set(x + 3, y + 3, INK);
+  ELECTRON.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c !== '.') set(x + 1, y + 1, c === 'h' ? '#ffffff' : c === 'b' ? PARTICLE_COLORS.e.hi : PARTICLE_COLORS.e.base);
+  }));
+});
+
 /** The atom so far, behind the action: a packed nucleus and electrons in energy levels. */
-export function drawAtom(ctx: Ctx, counts: Counts, cx: number, cy: number, t: number, size = 1): void {
-  const rings = [26, 38, 50, 62].map((r) => r * size);
-  const filled = levels(counts.e);
-  ctx.save();
-  ctx.fillStyle = 'rgba(13, 18, 48, .82)';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 70 * size, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#5b6fc4';
-  ctx.stroke();
-  ctx.lineWidth = 1;
-  filled.forEach((n, level) => {
+export function drawAtom(ctx: Ctx, counts: Counts, x: number, y: number, t: number, size = 1): void {
+  const [cx, cy] = [Math.round(x), Math.round(y)];
+  const rings = [26, 38, 50, 62].map((r) => Math.round(r * size));
+  const shell = chamber(Math.round(69 * size));
+  ctx.drawImage(shell, cx - (shell.width - 1) / 2, cy - (shell.height - 1) / 2);
+  levels(counts.e).forEach((n, level) => {
     const r = rings[level]!;
-    ctx.strokeStyle = 'rgba(130, 200, 255, .55)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
+    pixelRing(ctx, cx, cy, r, '#3f62b8');
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 - Math.PI / 2 + (t * (level % 2 ? -0.5 : 0.5)) / (level + 1);
-      ctx.fillStyle = INK;
-      dot(ctx, cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3.4 * size);
-      ctx.fillStyle = PARTICLE_COLORS.e.base;
-      dot(ctx, cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2.5 * size);
+      ctx.drawImage(electron(), Math.round(cx + Math.cos(a) * r) - 3, Math.round(cy + Math.sin(a) * r) - 3);
     }
   });
   // Protons and neutrons mixed evenly through a sunflower spiral.
   const total = counts.p + counts.n;
-  const rr = Math.min(4.2, 19 / Math.sqrt(Math.max(total, 1))) * size;
+  const step = Math.min(4.7, 21 / Math.sqrt(Math.max(total, 1))) * size;
+  const r = Math.max(2, Math.round(step * 0.9));
   let owed = 0;
   for (let i = 0; i < total; i++) {
     owed += counts.p;
     const isP = owed * 2 >= total;
     if (isP) owed -= total;
     const a = i * 2.39996;
-    const d = rr * 1.12 * Math.sqrt(i + (total > 1 ? 0.35 : 0));
-    const [x, y] = [cx + Math.cos(a) * d, cy + Math.sin(a) * d];
-    ctx.fillStyle = INK;
-    dot(ctx, x, y, rr + 0.7);
-    ctx.fillStyle = PARTICLE_COLORS[isP ? 'p' : 'n'].base;
-    dot(ctx, x, y, rr);
-    ctx.fillStyle = PARTICLE_COLORS[isP ? 'p' : 'n'].hi;
-    dot(ctx, x - rr * 0.3, y - rr * 0.3, rr * 0.35);
+    const d = step * Math.sqrt(i + (total > 1 ? 0.35 : 0));
+    const b = ball(isP ? 'p' : 'n', r);
+    ctx.drawImage(b, Math.round(cx + Math.cos(a) * d) - r - 1, Math.round(cy + Math.sin(a) * d) - r - 1);
   }
-  ctx.restore();
-}
-
-function dot(ctx: Ctx, x: number, y: number, r: number): void {
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
 }
 
 // Pop-ups and flying bits ---------------------------------------------------
@@ -380,11 +364,13 @@ export interface Look {
   cheer: boolean;
 }
 
-export function drawArena(ctx: Ctx, sim: Sim, scale: number, look: Look): void {
+export function drawArena(ctx: Ctx, sim: Sim, look: Look): void {
   const { w, h } = sim;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(backdrop(w, h, scale), 0, 0, w, h);
+  // The lab slides a little against the sky as he runs.
+  drawBackdrop(ctx, w, h, look.calm ? 0 : (sim.x + PLAYER.w / 2) / w - 0.5);
+  drawPedestal(ctx, w / 2, sim.floorY - 60, sim.floorY);
+  drawFloor(ctx, w, h);
   drawAtom(ctx, sim.counts, w / 2, (sim.floorY + 40) / 2 - 6, look.time);
 
   const flap = Math.floor(look.time * 5) % 2;
@@ -418,27 +404,23 @@ export function drawArena(ctx: Ctx, sim: Sim, scale: number, look: Look): void {
 }
 
 /** The picture on the main menu: Mr. Zorn, the Gremlin and a shower of particles. */
-export function drawMenuScene(ctx: Ctx, w: number, h: number, scale: number, look: Pick<Look, 'coat' | 'goggles'>): void {
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+export function drawMenuScene(ctx: Ctx, w: number, h: number, look: Pick<Look, 'coat' | 'goggles'>): void {
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(backdrop(w, h, scale), 0, 0, w, h);
+  drawBackdrop(ctx, w, h, 0);
   const floor = h - FLOOR;
-  const cx = w * 0.36;
-  drawAtom(ctx, { p: 6, n: 6, e: 6 }, cx, floor / 2 + 2, 0.6, Math.min(1, floor / 150));
-  ctx.save();
-  ctx.translate(Math.round(w - 74), 6);
-  ctx.scale(1.5, 1.5);
-  ctx.drawImage(gremlin(0, true), 0, 0);
-  ctx.restore();
-  const bits: [Particle, number, number, number][] = [['p', 1, 0.5, 0.2], ['e', 2, 0.53, 0.46], ['n', 5, 0.49, 0.76], ['e', 1, 0.95, 0.76]];
-  for (const [type, n, x, y] of bits) drawParticle(ctx, type, n, x * w, y * floor);
-  ctx.save();
-  const z = Math.min(1.7, floor / 74);
-  ctx.translate(Math.round(w * 0.12), floor);
-  ctx.scale(z, z);
-  drawZorn(ctx, 0, 0, 1, 'thumb', look.coat, look.goggles);
-  ctx.restore();
+  const half = w < 240 ? w : w * 0.5; // the words cover the right half on wide screens
+  const atom = half * 0.48;
+  drawPedestal(ctx, atom, floor * 0.7, floor);
+  drawFloor(ctx, w, h);
+  drawAtom(ctx, { p: 6, n: 6, e: 6 }, atom, floor * 0.5, 0.6, Math.min(0.52, floor / 170));
+  ctx.drawImage(gremlin(0, true), Math.round(half - 49), 8);
+  const bits: [Particle, number, number, number][] = [['n', 1, 0.75, 0.62], ['p', 1, 0.84, 0.8], ['e', 1, 0.94, 0.62]];
+  for (const [type, n, x, y] of bits) drawParticle(ctx, type, n, x * half, y * floor);
+  drawZorn(ctx, half * 0.15, floor + 2, 1, 'thumb', look.coat, look.goggles);
 }
+
+/** A particle as an image address, so the page shows the same picture as the arena. */
+export const particleImage = (type: Particle): string => particle(type, 11).toDataURL();
 
 /** Mr. Zorn alone, for the locker. */
 export function drawPortrait(ctx: Ctx, look: Pick<Look, 'coat' | 'goggles'>): void {

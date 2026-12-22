@@ -187,3 +187,17 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
     }
   });
 }
+
+test('installs as an app and opens with no connection', async ({ page, context }) => {
+  await page.goto('?lang=es');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const manifest = await page.evaluate(async () => (await fetch(document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href)).json());
+  expect(manifest).toMatchObject({ display: 'standalone', start_url: './' });
+  await context.setOffline(true);
+  await page.reload();
+  await page.click('#stage-0');
+  await expect(page.locator('#card-title')).toHaveText('Átomos neutros');
+  // The pixel font and Mr. Zorn's sprites came from the device too.
+  expect(await page.evaluate(() => document.fonts.check('20px "Jersey 15"'))).toBe(true);
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => (r as PerformanceResourceTiming).responseStatus >= 400).length)).toBe(0);
+});

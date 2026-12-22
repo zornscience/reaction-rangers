@@ -113,7 +113,7 @@ const en = {
     ions: {
       name: 'Ions',
       goal: 'You start with a finished neutral atom. Change only its electrons to make the ion.',
-      rules: ['Electrons = protons − charge', 'Lose electrons to make a cation (+)', 'Gain electrons to make an anion (−)'],
+      rules: ['Cation (+): fewer electrons than protons', 'Anion (−): more electrons than protons', 'The number says how many: 2− means 2 more'],
       tip: 'Here a spark is useful: touch one to lose an electron. Catch a falling electron to gain one.',
     },
     symbols: {
@@ -236,7 +236,7 @@ const es: Strings = {
     ions: {
       name: 'Iones',
       goal: 'Empiezas con un átomo neutro terminado. Cambia solo sus electrones para formar el ion.',
-      rules: ['Electrones = protones − carga', 'Pierde electrones para formar un catión (+)', 'Gana electrones para formar un anión (−)'],
+      rules: ['Catión (+): menos electrones que protones', 'Anión (−): más electrones que protones', 'El número dice cuántos: 2− significa 2 más'],
       tip: 'Aquí la chispa es útil: toca una para perder un electrón. Atrapa un electrón que cae para ganar uno.',
     },
     symbols: {
@@ -268,8 +268,15 @@ export function formName(t: Target, lang: Lang): string {
 const some = (n: number, k: Particle, lang: Lang): string =>
   `${n} ${n === 1 ? STRINGS[lang].one[k] : STRINGS[lang].particles[k]}`;
 
-/** "16 − (−2)", the way the Ions lesson writes it. */
-const minusCharge = (t: Target): string => `${t.z} − ${t.charge < 0 ? `(−${-t.charge})` : t.charge}`;
+/** The electrons of an ion as a count up or down from the protons, so no student has to subtract a negative number. */
+function electronLine(t: Target, lang: Lang, answer: boolean): string {
+  const n = Math.abs(t.charge);
+  const lost = t.charge > 0;
+  const sum = `${t.z} ${lost ? '−' : '+'} ${n}${answer ? ` = ${solve(t).e}` : ''}`;
+  return lang === 'es'
+    ? `Una carga de ${chargeText(t.charge)} significa ${some(n, 'e', lang)} ${lost ? 'menos' : 'más'} que protones: ${sum}.`
+    : `A charge of ${chargeText(t.charge)} means ${n} ${lost ? 'fewer' : 'more'} electron${n === 1 ? '' : 's'} than protons: ${sum}.`;
+}
 
 /**
  * Explain a wrong check. The first miss names the mistake and gives the rule
@@ -284,7 +291,6 @@ export function explain(t: Target, have: Counts, mistake: Mistake, lang: Lang, a
   const c = chargeText(t.charge);
   const nSetup = `${t.a} − ${t.z}`;
   const nWork = `${nSetup} = ${need.n}`;
-  const eWork = `${minusCharge(t)} = ${need.e}`;
   const es = lang === 'es';
   switch (mistake) {
     case 'protonsForCharge':
@@ -323,16 +329,16 @@ export function explain(t: Target, have: Counts, mistake: Mistake, lang: Lang, a
     case 'leftNeutral':
       return es
         ? [`Tus protones y electrones son iguales, así que este átomo es neutro. El objetivo tiene una carga de ${c}.`,
-           `Electrones = protones − carga = ${again ? eWork : minusCharge(t)}.`]
+           electronLine(t, lang, again)]
         : [`Your protons and electrons are equal, so this atom is neutral. The target has a charge of ${c}.`,
-           `Electrons = protons − charge = ${again ? eWork : minusCharge(t)}.`];
+           electronLine(t, lang, again)];
     case 'signReversed': {
       const yours = chargeText(-t.charge);
       return es
         ? [`La carga quedó al revés: ${yours} en lugar de ${c}. ${t.charge > 0 ? 'Un catión pierde electrones.' : 'Un anión gana electrones.'}`,
-           `Electrones = protones − carga = ${again ? eWork : minusCharge(t)}.`]
+           electronLine(t, lang, again)]
         : [`The charge is reversed: ${yours} instead of ${c}. ${t.charge > 0 ? 'A cation loses electrons.' : 'An anion gains electrons.'}`,
-           `Electrons = protons − charge = ${again ? eWork : minusCharge(t)}.`];
+           electronLine(t, lang, again)];
     }
     case 'electrons':
       if (t.charge === 0) {
@@ -344,9 +350,9 @@ export function explain(t: Target, have: Counts, mistake: Mistake, lang: Lang, a
       }
       return es
         ? [`El núcleo está bien, pero los electrones no dan una carga de ${c}. Tienes ${some(have.e, 'e', lang)}.`,
-           `Electrones = protones − carga = ${again ? eWork : minusCharge(t)}.`]
+           electronLine(t, lang, again)]
         : [`The nucleus is right, but the electrons do not give a charge of ${c}. You have ${some(have.e, 'e', lang)}.`,
-           `Electrons = protons − charge = ${again ? eWork : minusCharge(t)}.`];
+           electronLine(t, lang, again)];
   }
 }
 

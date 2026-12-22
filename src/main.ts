@@ -1,6 +1,6 @@
 // The page: menu, heads-up display, cards, input and the frame loop.
 
-import { PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait, loadArt, type Ctx, type Pop } from './art.ts';
+import { PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait, loadArt, particleImage, type Ctx, type Pop } from './art.ts';
 import { Sfx } from './audio.ts';
 import {
   ELEMENTS, STAGES, chargeOnSymbol, chargeText, elementFor, formId, isRadioactive, pickTargets, solve,
@@ -8,6 +8,7 @@ import {
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL } from './config.ts';
 import { InputState, type Action } from './input.ts';
+import { icon } from './icons.ts';
 import { DT, FixedStepClock } from './loop.ts';
 import { ALL_FORMS, COATS, GOGGLES, Progress, levelFor, xpFor, type Gear } from './progress.ts';
 import { HEARTS, Run } from './run.ts';
@@ -56,7 +57,6 @@ let pops: Pop[] = [];
 let mode: 'home' | 'play' | 'card' = 'home';
 let cheer = false;
 let seconds = 0;
-let scale = 1;
 /** What Escape does on the open card, or null when the card needs an answer. */
 let closeCard: (() => void) | null = null;
 
@@ -78,7 +78,7 @@ function nuclide(t: Target, numbers = true): string {
   }<b>${e.symbol}</b>${t.charge ? `<sup class="chg">${chargeOnSymbol(t.charge)}</sup>` : ''}</span></span>`;
 }
 
-const glyph = (k: Particle): string => `<span class="glyph glyph-${k}" aria-hidden="true">${{ p: '+', n: '0', e: '−' }[k]}</span>`;
+const glyph = (k: Particle): string => `<span class="glyph glyph-${k}" aria-hidden="true"></span>`;
 const button = (id: string, label: string, kind = ''): string => `<button type="button" id="${id}" class="btn ${kind}">${label}</button>`;
 const gearName = (g: Gear): string => `${g.kind === 'coat' ? s().coats : s().goggles} (${s().gear[g.id]!.toLowerCase()})`;
 
@@ -115,7 +115,7 @@ function showHome(focus?: string): void {
       </div>
     </header>
     <section class="hero">
-      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="scene"><canvas id="scene" aria-hidden="true"></canvas></div>
       <div class="hero-text"><p class="game-title">${GAME_TITLE}</p><h1>${s().mode}</h1><p>${s().story}</p></div>
     </section>
     <section class="stages" aria-labelledby="stages-h">
@@ -194,14 +194,15 @@ function stagePicture(id: StageId): string {
 function drawHomeArt(): void {
   const scene = document.querySelector<HTMLCanvasElement>('#scene');
   if (!scene || home.hidden) return;
-  const { clientWidth: w, clientHeight: h } = scene;
+  const { clientWidth: w, clientHeight: h } = scene.parentElement!;
   if (!w || !h) return;
-  const k = Math.max(1, Math.round((h / 170) * devicePixelRatio));
-  const lw = Math.round((w * devicePixelRatio) / k);
-  const lh = Math.round((h * devicePixelRatio) / k);
-  scene.width = lw * k;
-  scene.height = lh * k;
-  drawMenuScene(scene.getContext('2d')!, lw, lh, k, progress.data);
+  // Whole-number enlargement in screen pixels, so every art pixel is the same size.
+  const k = Math.max(1, Math.round((h * devicePixelRatio) / 118));
+  scene.width = Math.ceil((w * devicePixelRatio) / k);
+  scene.height = Math.ceil((h * devicePixelRatio) / k);
+  scene.style.width = `${(scene.width * k) / devicePixelRatio}px`;
+  scene.style.height = `${(scene.height * k) / devicePixelRatio}px`;
+  drawMenuScene(scene.getContext('2d')!, scene.width, scene.height, progress.data);
   drawPortrait($<HTMLCanvasElement>('#portrait').getContext('2d')!, progress.data);
 }
 
@@ -338,7 +339,7 @@ function buildHud(): void {
     <div id="counters">${PARTICLES.map((k, i) => `<button type="button" class="counter" id="toss-${k}" style="--c:${PARTICLE_COLORS[k].base}">${glyph(k)}<b id="count-${k}">0</b><span class="minus" aria-hidden="true">−1</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}
       <button type="button" class="btn go" id="check" aria-label="${s().checkLabel}">${s().check}</button></div>
     <div id="status"><span id="hearts" role="img"></span><span id="streak"></span><span id="clock"></span><span id="rival"></span>
-      <button type="button" class="btn icon" id="pause" aria-label="${s().pause}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg></button></div>`;
+      <button type="button" class="btn icon" id="pause" aria-label="${s().pause}">${icon('pause')}</button></div>`;
   for (const k of PARTICLES) $(`#toss-${k}`).onclick = () => toss(k);
   $('#check').onclick = checkAtom;
   $('#pause').onclick = pause;
@@ -377,7 +378,7 @@ function updateHud(): void {
   if (hearts.getAttribute('aria-label') !== label) {
     hearts.setAttribute('aria-label', label);
     hearts.innerHTML = Array.from({ length: HEARTS }, (_, i) =>
-      `<svg viewBox="0 0 24 24" class="${i < run!.hearts ? '' : 'gone'}" aria-hidden="true"><path d="M12 21C5 15 2 11.500 2 7.800 2 4.800 4.300 3 6.800 3 9 3 11 4.300 12 6.200 13 4.300 15 3 17.200 3 19.700 3 22 4.800 22 7.800c0 3.700-3 7.200-10 13.200z"/></svg>`).join('');
+      icon('heart', i < run!.hearts ? '' : 'gone')).join('');
   }
   set($('#streak'), run.streak > 1 ? fill(s().streak, { n: run.streak }) : '');
   set($('#clock'), time(ticks).slice(0, -2));
@@ -561,9 +562,8 @@ function layout(): void {
   const size = arenaSize();
   if (size.w !== sim.w || size.h !== sim.h) sim.resize(size.w, size.h);
   const fit = Math.min(arena.clientWidth / size.w, arena.clientHeight / size.h);
-  scale = Math.max(1, Math.min(4, Math.ceil(fit * devicePixelRatio - 0.05)));
-  canvas.width = size.w * scale;
-  canvas.height = size.h * scale;
+  canvas.width = size.w;
+  canvas.height = size.h;
   canvas.style.width = `${Math.floor(size.w * fit)}px`;
   canvas.style.height = `${Math.floor(size.h * fit)}px`;
   draw();
@@ -572,7 +572,7 @@ function layout(): void {
 function draw(): void {
   if (!sim) return;
   const d = progress.data;
-  drawArena(ctx as Ctx, sim, scale, { coat: d.coat, goggles: d.goggles, time: calmQuery.matches ? 0 : seconds, calm: calmQuery.matches, pops, cheer });
+  drawArena(ctx as Ctx, sim, { coat: d.coat, goggles: d.goggles, time: calmQuery.matches ? 0 : seconds, calm: calmQuery.matches, pops, cheer });
 }
 
 function frame(now: number): void {
@@ -704,9 +704,14 @@ addEventListener('pointerdown', wake, { once: true });
 addEventListener('keydown', wake, { once: true });
 
 void loadArt().then(() => {
+  for (const k of PARTICLES) document.documentElement.style.setProperty(`--${k}`, `url(${particleImage(k)})`);
+  for (const pad of document.querySelectorAll<HTMLElement>('[data-pad]')) pad.innerHTML = icon(pad.dataset.pad as Action);
   showHome();
   requestAnimationFrame(frame);
 });
+
+// Kept on the device after the first visit, so the game opens without a connection and can be installed.
+if (import.meta.env.PROD) navigator.serviceWorker?.register('./sw.js').catch(() => undefined);
 
 // The browser check's own build (npm run build:check) can see the arena. The published build cannot.
 if (import.meta.env.MODE === 'check') {
