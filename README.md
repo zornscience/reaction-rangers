@@ -6,7 +6,7 @@ It looks like a 16-bit console game: layered pixel art, a small palette and a pi
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype with three worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster) and **Reaction Ridge** (Balance Bridge). XP, coats and goggles are shared.
+This is a prototype with four worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge) and **Bond Forest** (Molecule Forge). XP, coats and goggles are shared.
 
 ## Play it on your computer
 
@@ -17,7 +17,7 @@ npm install
 npm run play
 ```
 
-Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor` or `?world=ridge` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge` or `?world=forest` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
 ## Test page
 
@@ -108,6 +108,33 @@ The Gremlin has broken every bridge on the mountain railway. Each bridge is an e
 | Check the bridge | Enter | Check |
 | Take off a plank | 1 to 4 | Tap the formula at the top |
 
+## Bond Forest: Molecule Forge
+
+The trees of the forest grow as molecules, and the Gremlin has bent their branches. Mr. Zorn stands at a stump to choose what to change, places pieces there, and presses Check.
+
+- The game never shows the number a target needs. The display gives only what a student could look up: valence electrons, electronegativities and their differences.
+- Every stump can be undone a step at a time, at no cost.
+- A wrong check costs a heart and names the mistake, such as leaving out the lone pairs when choosing a shape. A second miss on the same molecule works out the answer. The work stays.
+- After each molecule there is a bonus question for 10 XP: the kind of bond, the bond angle, the reason it is polar or not, or the spelling of the name. A wrong answer costs nothing and is explained.
+- The sun starts to set with the first piece and takes 45 to 70 seconds. Finishing before sundown earns 10 bonus XP. After that only the bonus is lost.
+- From stage 2 on the Gremlin drops burrs. Each hit undoes one step at the nearest stump.
+
+| Stage | What the student sets | Lesson |
+| --- | --- | --- |
+| 1 Lewis structures | every shared pair and lone pair | 4.1 Lewis Structures |
+| 2 Molecular shapes | bond groups and lone pairs on the central atom, then the shape | 4.2 VSEPR |
+| 3 Polarity | which way each bond pulls, then polar or nonpolar | 4.3 Bond Polarity, 4.4 Overall Polarity |
+| 4 Covalent names | the prefixes for a formula, or the formula for a name | 4.5 Naming and Formulas |
+
+Stage 3 uses the lesson's rule that a difference under 0.5 is nonpolar. Molecules where that rule and the measured polarity disagree, such as H<sub>2</sub>S and HCN, are left out of it. Stage 2 asks for angles as "less than 109.5°" because lone pairs squeeze some molecules much more than others.
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrow keys, or A and D | Arrow buttons |
+| Place a pair, or turn a dial (hold to keep placing) | Space, W or Up | Yellow button |
+| Undo a step at this stump | X, S or Down | Undo |
+| Check the molecule | Enter | Check |
+
 ## Add a world
 
 Reaction Ridge is the example to follow. A world is five files and three short entries.
@@ -131,6 +158,8 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/harborSim.ts`: the dock in fixed steps. `src/harbor.ts`: its screen and cards. `src/harborArt.ts`: its pictures. `src/harborStrings.ts`: its words, in both languages.
 - `src/equations.ts`: equations, atom counts, reaction types and the bridge check. No display code.
 - `src/ridgeSim.ts`, `src/ridge.ts`, `src/ridgeArt.ts`, `src/ridgeStrings.ts`: the same four parts for Reaction Ridge.
+- `src/molecules.ts`: molecules, shapes, polarity, covalent compounds and their check. No display code.
+- `src/forestSim.ts`, `src/forest.ts`, `src/forestArt.ts`, `src/forestStrings.ts`: the same four parts for Bond Forest.
 - `src/world.ts`: what every world after Atom City shares. `src/registry.ts`: the list of worlds, their stages and what can be collected.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
@@ -143,8 +172,8 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate and finishes every bridge at each arena size |
-| `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 3 minutes). Needs `npx playwright install chromium` once |
+| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate, finishes every bridge and grows every molecule at each arena size |
+| `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 4 minutes). Needs `npx playwright install chromium` once |
 
 The clock, input and font code, the preview server and Mr. Zorn's body sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
 

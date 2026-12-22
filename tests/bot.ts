@@ -4,8 +4,10 @@
 
 import { solve, type Particle, type Target } from '../src/chem.ts';
 import type { Equation } from '../src/equations.ts';
+import type { ForestSim } from '../src/forestSim.ts';
 import type { HarborSim, Token } from '../src/harborSim.ts';
 import { ratio, type Compound, type Ion } from '../src/ionic.ts';
+import { answerFor, type ForestTarget } from '../src/molecules.ts';
 import type { RidgeSim } from '../src/ridgeSim.ts';
 import { PLAYER, type Sim, type SimInput } from '../src/sim.ts';
 
@@ -67,5 +69,20 @@ export function ridgeInput(sim: RidgeSim, eq: Equation): SimInput {
   if (!best) return go(0);
   const gap = best.p.x - me;
   if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.laying === 0);
+  return go(gap > 0 ? 1 : -1);
+}
+
+/** A scripted player for the clearing. It places only what the answer needs. */
+export function forestInput(sim: ForestSim, target: ForestTarget): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, put = false): SimInput => ({ dir, jumpHeld: put, jumpPressed: put });
+  const danger = sim.burrs.find((b) => Math.abs(b.x - me) < 24 && b.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  const goal = answerFor(target);
+  const open = sim.stumps.map((x, i) => ({ x, i })).filter(({ i }) => sim.vals[i] !== goal[i]);
+  const best = open.sort((a, b) => Math.abs(a.x - me) - Math.abs(b.x - me))[0];
+  if (!best) return go(0);
+  const gap = best.x - me;
+  if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.placing === 0);
   return go(gap > 0 ? 1 : -1);
 }
