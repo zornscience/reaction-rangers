@@ -1,13 +1,31 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>reaction-rangers</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Atom Builder Arcade</title>
+    <meta name="description" content="Catch protons, neutrons and electrons with Mr. Zorn to build atoms, isotopes and ions. A free chemistry game from ZornScience in English and Spanish. No login." />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#17214d" />
+    <link rel="icon" type="image/png" href="./logo.png" />
+    <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <main id="home" hidden></main>
+    <main id="play" hidden>
+      <div id="hud"></div>
+      <div id="arena"><canvas id="game" tabindex="-1" role="img"></canvas><p id="plan" hidden></p></div>
+      <div id="pads">
+        <div class="pad-move">
+          <button type="button" class="pad" data-pad="left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4 6 12l10 8z" /></svg></button>
+          <button type="button" class="pad" data-pad="right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 10 8-10 8z" /></svg></button>
+        </div>
+        <button type="button" class="pad pad-jump" data-pad="jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 15h6v5h6v-5h6z" /></svg></button>
+      </div>
+    </main>
+    <div id="overlay" hidden><div id="card" role="dialog" aria-modal="true" aria-labelledby="card-title" tabindex="-1"></div></div>
+    <p id="live" class="sr" aria-live="polite"></p>
+    <noscript>This game needs JavaScript. / Este juego necesita JavaScript.</noscript>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
