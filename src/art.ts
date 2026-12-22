@@ -10,7 +10,7 @@ import { INK, blank, drawBackdrop, drawFloor, drawPedestal, pixelDisc, pixelRing
 import { levels, type Counts, type Particle } from './chem.ts';
 import { drawTextCentred, textWidth } from './font.ts';
 import { drawLouie, louieSprite, loadLouieArt, LOUIE_FOLLOW_GAP, type Louie, type LouiePose } from './louie.ts';
-import { COATS, GOGGLES } from './progress.ts';
+import { COATS } from './progress.ts';
 import { FLOOR, PLAYER, dropRadius, seeded, type Sim } from './sim.ts';
 
 export type Ctx = CanvasRenderingContext2D;
@@ -53,20 +53,18 @@ export async function loadArt(): Promise<void> {
   gremlinAtlas = enemy;
 }
 
-/** Recolor only wardrobe materials: pale coat fabric below the face and the
- * blue safety-goggle rim in the head region. No overlays or detached heads. */
-function arcadeSheet(coat: string, goggles: string): HTMLCanvasElement | null {
+/** Recolor only pale lab coat fabric below the face. The reference-based
+ * face stays unobstructed. */
+function arcadeSheet(coat: string): HTMLCanvasElement | null {
   if (!arcade) return null;
-  const key = coat + '/' + goggles;
+  const key = coat;
   const old = arcadeLooks.get(key);
   if (old) return old;
   const ctx = blank(arcade.width, arcade.height);
   ctx.drawImage(arcade, 0, 0);
   const dye = COATS.find((g) => g.id === coat)?.colors[0] ?? '#ffffff';
-  const rim = GOGGLES.find((g) => g.id === goggles)?.colors[0] ?? '#a8cdf2';
   const rgb = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const [dr, dg, db] = rgb(dye) as [number, number, number];
-  const [lr, lg, lb] = rgb(rim) as [number, number, number];
   for (const [tx, ty] of Object.values(POSES)) {
     const image = ctx.getImageData(tx * TILE.w, ty * TILE.h, TILE.w, TILE.h);
     const data = image.data;
@@ -77,10 +75,7 @@ function arcadeSheet(coat: string, goggles: string): HTMLCanvasElement | null {
       if (!data[k + 3]) continue;
       const [r, g, b] = [data[k]!, data[k + 1]!, data[k + 2]!];
       const min = Math.min(r, g, b), max = Math.max(r, g, b);
-      if (goggles !== 'cyan' && y < top + 22 && b > r + 22 && g > r + 8 && b > 100) {
-        const value = max / 220;
-        data[k] = Math.min(255, lr * value); data[k + 1] = Math.min(255, lg * value); data[k + 2] = Math.min(255, lb * value);
-      } else if (coat !== 'white' && y > top + 19 && min >= 120 && max - min <= 48) {
+      if (coat !== 'white' && y > top + 19 && min >= 120 && max - min <= 48) {
         data[k] = r * dr / 255; data[k + 1] = g * dg / 255; data[k + 2] = b * db / 255;
       }
     }
@@ -142,7 +137,7 @@ function coatSheet(id: string): HTMLCanvasElement | null {
  * Three-quarter facing right, on the body's original 1:1 pixel grid.
  * A broad shaved scalp, blue-grey eyes, straight nose, and separate
  * light-brown moustache and chin goatee are taken from the headshot.
- * Clear safety lenses use colored trim rather than hiding his eyes.
+ * No eyewear: keep his natural brows, eyes and goatee visible.
  * Row 12 lines up with the pose sheet's eyes.
  */
 const HEAD = [
@@ -156,11 +151,11 @@ const HEAD = [
   '..ddsssssssssssss...',
   '..dsssssssssdsdss...',
   '..dbbbsssbbbsddss...',
-  '..fLLLLLLfLLLLLLf...',
-  '.dfHssssffsssssf....',
-  'sdffssiPfsisPssf....',
-  'sddfssssfsSssDsf....',
-  '.dsfDDDDfsSSDDDf....',
+  '..dsssssssssssss...',
+  '.dsssssssSssssss....',
+  'sddsswiPsswiPsss....',
+  'sddsssssssSsssss....',
+  '.dsssssssSSsssss....',
   '..dsssssdssSsss.....',
   '..dssssssddsssds....',
   '...dssmmmmssmmmss...',
@@ -184,10 +179,9 @@ const SKIN: Record<string, string> = {
   k: INK, w: '#f9e9d9', u: '#a76a5f', U: '#e6a392', i: '#9dc7d5', P: '#293549',
 };
 
-function head(goggles: string, hurt: boolean): HTMLCanvasElement {
-  return sprite(`head${goggles}${hurt}`, 22, HEAD.length + 2, (set) => {
-    const [lens, shine, shade] = (GOGGLES.find((g) => g.id === goggles) ?? GOGGLES[0]!).colors as [string, string, string];
-    const colors: Record<string, string> = { ...SKIN, f: '#454b61', L: lens, H: shine, D: shade };
+function head(hurt: boolean): HTMLCanvasElement {
+  return sprite(`head${hurt}`, 22, HEAD.length + 2, (set) => {
+    const colors = SKIN;
     const rows = hurt ? [...HEAD.slice(0, 17), ...OUCH, ...HEAD.slice(22)] : HEAD;
     const each = (draw: (x: number, y: number, ch: string) => void): void => rows.forEach((row, y) => [...row].forEach((ch, x) => {
       if (ch !== '.') draw(x + 1, y + 1, ch);
@@ -199,14 +193,14 @@ function head(goggles: string, hurt: boolean): HTMLCanvasElement {
   });
 }
 
-/** Draw Mr. Zorn with the middle of his feet at x, y. He always wears his goggles. */
-export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: Pose, coat: string, goggles: string): void {
+/** Draw Mr. Zorn with the middle of his feet at x, y. */
+export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: Pose, coat: string, _legacyGoggles: string): void {
   const [tx, ty, lo, , eye] = POSES[pose];
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(facing, 1);
   ctx.translate(-TILE.x, -TILE.y);
-  const illustrated = arcadeSheet(coat, goggles);
+  const illustrated = arcadeSheet(coat);
   if (illustrated) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(illustrated, tx * TILE.w, ty * TILE.h, TILE.w, TILE.h, 0, 0, TILE.w, TILE.h);
@@ -219,7 +213,7 @@ export function drawZorn(ctx: Ctx, x: number, y: number, facing: -1 | 1, pose: P
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(38, 30, 20, 40);
   }
-  ctx.drawImage(head(goggles, pose === 'hit'), lo - 2, eye - 14);
+  ctx.drawImage(head(pose === 'hit'), lo - 2, eye - 14);
   ctx.restore();
 }
 

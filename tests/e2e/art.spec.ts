@@ -29,3 +29,22 @@ test('the nine illustrated worlds load and enter their first stage', async ({ pa
   }
   expect(errors).toEqual([]);
 });
+
+test('legacy eyewear selections cannot change the new portrait', async ({ page }) => {
+  await page.goto('?lang=en');
+  await page.evaluate(() => localStorage.setItem('reaction-rangers.save.v1', JSON.stringify({ xp: 5000, coat: 'white', goggles: 'red' })));
+  await page.reload();
+  await expect(page.locator('#coat-white')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[id^="goggles-"]')).toHaveCount(0);
+  const portrait = () => page.locator('#portrait').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const before = await portrait();
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('reaction-rangers.save.v1')!);
+    localStorage.setItem('reaction-rangers.save.v1', JSON.stringify({ ...data, goggles: 'cyan' }));
+  });
+  await page.reload();
+  await expect(page.locator('#coat-white')).toHaveAttribute('aria-pressed', 'true');
+  expect(await portrait()).toBe(before);
+  await page.locator('#coat-gold').click();
+  expect(await portrait()).not.toBe(before);
+});

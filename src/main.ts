@@ -18,7 +18,7 @@ import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
 import { DT, FixedStepClock } from './loop.ts';
 import { LOUIE_FOLLOW_GAP, LOUIE_SIZE, Louie } from './louie.ts';
-import { ALL_FORMS, COATS, GOGGLES, Progress, levelFor, xpFor, type Gear } from './progress.ts';
+import { ALL_FORMS, COATS, Progress, levelFor, xpFor, type Gear } from './progress.ts';
 import { QUEST } from './questStrings.ts';
 import { REGISTRY, WORLDS, type AnyStageId, type WorldId } from './registry.ts';
 import { MinesGame } from './mines.ts';
@@ -101,7 +101,7 @@ function nuclide(t: Target, numbers = true): string {
 
 const glyph = (k: Particle): string => `<span class="glyph glyph-${k}" aria-hidden="true"></span>`;
 const button = (id: string, label: string, kind = ''): string => `<button type="button" id="${id}" class="btn ${kind}">${label}</button>`;
-const gearName = (g: Gear): string => `${g.kind === 'coat' ? s().coats : s().goggles} (${s().gear[g.id]!.toLowerCase()})`;
+const gearName = (g: Gear): string => `${s().coats} (${s().gear[g.id]!.toLowerCase()})`;
 
 function say(text: string): void {
   live.textContent = '';
@@ -169,11 +169,10 @@ function showHome(focus?: string): void {
         <div class="xp"><b>${fill(s().level, { n: level })}</b><span>${fill(s().xpToGo, { n: to - d.xp, m: level + 1 })}</span>
           <div class="meter"><i style="width:${((d.xp - from) / (to - from)) * 100}%"></i></div></div>
         <div class="fitting"><canvas id="portrait" width="176" height="272" aria-hidden="true"></canvas>
-          <div>${([['coat', COATS, d.coat], ['goggles', GOGGLES, d.goggles]] as const).map(([kind, list, on]) => `
-            <fieldset><legend>${kind === 'coat' ? s().coats : s().goggles}</legend><div class="swatches">${list.map((g) => {
+          <div><fieldset><legend>${s().coats}</legend><div class="swatches">${COATS.map((g) => {
               const open = level >= g.level;
-              return `<button type="button" class="swatch" id="${kind}-${g.id}" ${open ? '' : 'disabled'} aria-pressed="${g.id === on}"><i style="background:${g.colors[0]}"></i>${open ? s().gear[g.id]! : fill(s().locked, { n: g.level })}</button>`;
-            }).join('')}</div></fieldset>`).join('')}</div></div>
+              return `<button type="button" class="swatch" id="coat-${g.id}" ${open ? '' : 'disabled'} aria-pressed="${g.id === d.coat}"><i style="background:${g.colors[0]}"></i>${open ? s().gear[g.id]! : fill(s().locked, { n: g.level })}</button>`;
+            }).join('')}</div></fieldset></div></div>
       </section>
     </div>
     <section class="settings">
@@ -199,7 +198,7 @@ function showHome(focus?: string): void {
   for (const [id, kind] of [['boss', world], ['final', 'final'], ['warmup', 'warmup']] as const) $(`#${id}`).onclick = () => begin(() => battle.enter(kind), `#${id}`);
   $('#scenes').onclick = showStory;
   $('#code').onclick = () => showCode();
-  for (const g of [...COATS, ...GOGGLES]) {
+  for (const g of COATS) {
     $(`#${g.kind}-${g.id}`).onclick = () => {
       progress.data[g.kind] = g.id;
       progress.save();

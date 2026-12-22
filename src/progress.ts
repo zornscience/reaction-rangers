@@ -184,7 +184,7 @@ export class Progress {
     this.data.xp += xp;
     const to = levelFor(this.data.xp);
     this.save();
-    return { from, to, unlocked: [...COATS, ...GOGGLES].filter((g) => g.level > from && g.level <= to) };
+    return { from, to, unlocked: COATS.filter((g) => g.level > from && g.level <= to) };
   }
 
   /** Count a finished run. True if it is the new best time. A slowed run is not timed against full speed. */
@@ -264,6 +264,7 @@ export const COATS: readonly Gear[] = [
   gear('coat', 'rose', 6, '#ff8fb4'),
 ];
 
+// Legacy save-code slots; eyewear is no longer displayed or unlocked.
 export const GOGGLES: readonly Gear[] = [
   gear('goggles', 'cyan', 1, '#a8cdf2', '#e3f0ff', '#7294c6'),
   gear('goggles', 'amber', 3, '#ffb22e', '#fff0bd', '#b46a08'),

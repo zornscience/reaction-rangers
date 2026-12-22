@@ -8,7 +8,7 @@ The original illustrated character atlases (`zorn-arcade.png`, `louie-arcade.png
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype with nine worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Electron Heights** (Electron Stacker), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Bond Forest** (Molecule Forge), **Spark Station** and **Energy Volcano** (Reaction Sorter), **Mole Mines** (Mole Miner) and **Solution Bay** (both of the last two modes). Each has four stages and a machine to repair. XP, coats and goggles are shared.
+This is a prototype with nine worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Electron Heights** (Electron Stacker), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Bond Forest** (Molecule Forge), **Spark Station** and **Energy Volcano** (Reaction Sorter), **Mole Mines** (Mole Miner) and **Solution Bay** (both of the last two modes). Each has four stages and a machine to repair. XP and lab coats are shared.
 
 ## Play it on your computer
 
@@ -339,7 +339,7 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 
 The clock, input and font code, the preview server and Mr. Zorn's body pose sheet come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
 
-Mr. Zorn's face, navy polo recolor, clear safety lenses and Louie's eight pixel-art poses were drawn from Nick's photo references. The same sprites are used on the menu, in the arena and on the feedback cards, with the lab coat and goggles still customizable.
+Mr. Zorn's bald head, blue-gray eyes, mustache, goatee and navy shirt, and Louie's pixel-art poses were drawn from Nick's photo references. The same sprites are used on the menu, in the arena and on the feedback cards. Lab coats remain customizable; eyewear is no longer displayed, and old save codes remain compatible.
 
 The font is Jersey 15 by the Soft Type Project Authors, under the [SIL Open Font License](public/jersey-15-license.txt).
 
