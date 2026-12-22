@@ -8,7 +8,9 @@ import {
   type Lang, type Particle, type StageId, type Target,
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
+import { ForestGame } from './forest.ts';
 import { HarborGame } from './harbor.ts';
+import { HeightsGame } from './heights.ts';
 import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
 import { DT, FixedStepClock } from './loop.ts';
@@ -809,10 +811,12 @@ const shell: Shell = {
 };
 // A new world is added here and in registry.ts.
 const guests: Record<Exclude<WorldId, 'atom'>, World> = {
+  heights: new HeightsGame(shell, $('#labels')),
   harbor: new HarborGame(shell, $('#labels')),
   ridge: new RidgeGame(shell, $('#labels')),
-  mines: new MinesGame(shell, $('#labels')),
+  forest: new ForestGame(shell, $('#labels')),
   spark: new SparkGame(shell, $('#labels')),
+  mines: new MinesGame(shell, $('#labels')),
   solutions: new BayGame(shell, $('#labels')),
   volcano: new VolcanoGame(shell, $('#labels')),
 };

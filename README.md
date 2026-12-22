@@ -56,6 +56,34 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 | Remove a proton, neutron or electron | 1, 2, 3 | Tap its counter |
 | Pause, sound | P, M | Pause button, menu |
 
+## Electron Heights: Electron Stacker
+
+Each tower is an atom. Floors are energy levels and rooms are orbitals. The Gremlin has thrown the electrons out, and the student sends them home and presses Check.
+
+- Stage 1: an electron takes the lowest free place in the column Mr. Zorn stands under. The game catches pairing too early (Hund), skipping a lower sublevel (Aufbau) and a wrong total. From sodium on, the noble gas core is already in place.
+- Stage 2: tubes stand for sublevels and take more electrons than they should, so 2p<sup>7</sup> and 3d before 4s are mistakes the student can make and have explained. Holding the button sends many.
+- Stage 3: one switch for each side of a Lewis symbol. The clue is the configuration or the group number.
+- Stage 4: put three or four atoms from one group or one period in order of atomic radius, ionization energy or reactivity.
+- Chromium and copper are never asked for, and neither are ionization energy sets that meet an exception (Be and B, N and O, Mg and Al, P and S). A test checks this.
+- A wrong check costs a heart. The first miss names the mistake, a second one gives the answer. Everything stays in place, and taking an electron back is free.
+- From stage 2 on the Gremlin drops sparks. A hit brings one electron back, or swaps two atoms in stage 4.
+- The Table button shows a periodic table and stops the clock.
+
+| Stage | Example | Lesson |
+| --- | --- | --- |
+| 1 Orbital diagrams | Li to Zn | Orbital Filling Diagrams |
+| 2 Shorthand notation | 1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>4</sup> | Shorthand Notation |
+| 3 Valence electrons | Br has 7 | Lewis Structures |
+| 4 Periodic trends | Li < Na < K | Periodic Trends (Periods), (Groups) |
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrow keys, or A and D | Arrow buttons |
+| Send an electron, or pick up and set down an atom | Space, W or Up | Yellow button |
+| Check | Enter | Check |
+| Take an electron back | 1 or Backspace | Take back |
+| Periodic table | T | Table |
+
 ## Ion Harbor: Formula Blaster
 
 The Gremlin has locked every crate in the harbor. Each crate shows the name of an ionic compound. Hook its cation and its anion from the two rows of drifting ions, in the lowest ratio that makes the charges cancel, then press Launch.
@@ -110,6 +138,59 @@ The Gremlin has broken every bridge on the mountain railway. Each bridge is an e
 | Check the bridge | Enter | Check |
 | Take off a plank | 1 to 4 | Tap the formula at the top |
 
+## Bond Forest: Molecule Forge
+
+The trees of the forest grow as molecules, and the Gremlin has bent their branches. Mr. Zorn stands at a stump to choose what to change, places pieces there, and presses Check.
+
+- The game never shows the number a target needs. The display gives only what a student could look up: valence electrons, electronegativities and their differences.
+- Every stump can be undone a step at a time, at no cost.
+- A wrong check costs a heart and names the mistake, such as leaving out the lone pairs when choosing a shape. A second miss on the same molecule works out the answer. The work stays.
+- After each molecule there is a bonus question for 10 XP: the kind of bond, the bond angle, the reason it is polar or not, or the spelling of the name. A wrong answer costs nothing and is explained.
+- The sun starts to set with the first piece and takes 45 to 70 seconds. Finishing before sundown earns 10 bonus XP. After that only the bonus is lost.
+- From stage 2 on the Gremlin drops burrs. Each hit undoes one step at the nearest stump.
+
+| Stage | What the student sets | Lesson |
+| --- | --- | --- |
+| 1 Lewis structures | every shared pair and lone pair | 4.1 Lewis Structures |
+| 2 Molecular shapes | bond groups and lone pairs on the central atom, then the shape | 4.2 VSEPR |
+| 3 Polarity | which way each bond pulls, then polar or nonpolar | 4.3 Bond Polarity, 4.4 Overall Polarity |
+| 4 Covalent names | the prefixes for a formula, or the formula for a name | 4.5 Naming and Formulas |
+
+Stage 3 uses the lesson's rule that a difference under 0.5 is nonpolar. Molecules where that rule and the measured polarity disagree, such as H<sub>2</sub>S and HCN, are left out of it. Stage 2 asks for angles as "less than 109.5°" because lone pairs squeeze some molecules much more than others.
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrow keys, or A and D | Arrow buttons |
+| Place a pair, or turn a dial (hold to keep placing) | Space, W or Up | Yellow button |
+| Undo a step at this stump | X, S or Down | Undo |
+| Check the molecule | Enter | Check |
+
+## Spark Station: Reaction Sorter
+
+The Gremlin has switched every label in the power station. Each card shows a change, a formula or a reaction. Walk to a gate, send the card there, and press Check when the tray is sorted.
+
+- A tray has two to four cards and is checked as a whole. It always needs at least two of its gates.
+- Checking an unfinished tray and bringing a card back are free.
+- A wrong check costs a heart. The first miss says how many cards are right and explains one mistake without giving the answer. A second miss marks every card and works out each wrong one.
+- In stage 2 the four gates are the right numbers plus the numbers that common mistakes lead to, such as the total for all the atoms instead of one.
+- In stage 3 a tray is one reaction with a card for each element. Spectators, such as the oxygen in iron ore, are "no change" cards.
+- From stage 2 on the Gremlin drops sparks. Each hit brings the last card back.
+- Redox stays simple: no half-reaction balancing, and no peroxides or metal hydrides.
+
+| Stage | Cards | Lesson |
+| --- | --- | --- |
+| 1 Lose or gain | Na → Na<sup>+</sup> + e<sup>−</sup>, later without the electrons | 5.1 Intro to Redox Reactions |
+| 2 Oxidation numbers | elements, ions, compounds, polyatomic ions | 5.1 |
+| 3 Oxidized or reduced | each element of one reaction | 5.2 Identifying Redox Reactions |
+| 4 Redox or not | whole reactions, half of them not redox on average | 5.2 |
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrow keys, or A and D | Arrow buttons |
+| Send the card to the nearest gate | Space, W or Up | Yellow button |
+| Check the tray | Enter | Check |
+| Bring a card to the board | 1 to 4 | Tap it at the top |
+
 ## Mole Mines: Mole Miner
 
 The Gremlin has mixed up every cart in the crystal caves. Each tunnel has a sign. Stand at a tunnel and dig to load what the sign says, then press Check.
@@ -144,32 +225,6 @@ The Gremlin has mixed up every cart in the crystal caves. Each tunnel has a sign
 2. Extend `MinerGame`: `pick` chooses the five tasks, `makeJob` turns one into a `Job`, and `drawArena` calls `drawMiner` with the world's own backdrop. `chainJob` builds most of the `Job`: signs, slots, check, value choices and worked answer.
 3. Spread `MINER.en` and `MINER.es` into the world's words, and add the ones in `MinerWords` and `WorldWords`.
 4. In tests, `minerInput(sim, job.goal)` plays it.
-
-## Spark Station: Reaction Sorter
-
-The Gremlin has switched every label in the power station. Each card shows a change, a formula or a reaction. Walk to a gate, send the card there, and press Check when the tray is sorted.
-
-- A tray has two to four cards and is checked as a whole. It always needs at least two of its gates.
-- Checking an unfinished tray and bringing a card back are free.
-- A wrong check costs a heart. The first miss says how many cards are right and explains one mistake without giving the answer. A second miss marks every card and works out each wrong one.
-- In stage 2 the four gates are the right numbers plus the numbers that common mistakes lead to, such as the total for all the atoms instead of one.
-- In stage 3 a tray is one reaction with a card for each element. Spectators, such as the oxygen in iron ore, are "no change" cards.
-- From stage 2 on the Gremlin drops sparks. Each hit brings the last card back.
-- Redox stays simple: no half-reaction balancing, and no peroxides or metal hydrides.
-
-| Stage | Cards | Lesson |
-| --- | --- | --- |
-| 1 Lose or gain | Na → Na<sup>+</sup> + e<sup>−</sup>, later without the electrons | 5.1 Intro to Redox Reactions |
-| 2 Oxidation numbers | elements, ions, compounds, polyatomic ions | 5.1 |
-| 3 Oxidized or reduced | each element of one reaction | 5.2 Identifying Redox Reactions |
-| 4 Redox or not | whole reactions, half of them not redox on average | 5.2 |
-
-| Action | Keyboard | Touch |
-| --- | --- | --- |
-| Move | Arrow keys, or A and D | Arrow buttons |
-| Send the card to the nearest gate | Space, W or Up | Yellow button |
-| Check the tray | Enter | Check |
-| Bring a card to the board | 1 to 4 | Tap it at the top |
 
 ## Solution Bay: Miner and Sorter
 
@@ -240,6 +295,8 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/harborSim.ts`: the dock in fixed steps. `src/harbor.ts`: its screen and cards. `src/harborArt.ts`: its pictures. `src/harborStrings.ts`: its words, in both languages.
 - `src/equations.ts`: equations, atom counts, reaction types and the bridge check. No display code.
 - `src/ridgeSim.ts`, `src/ridge.ts`, `src/ridgeArt.ts`, `src/ridgeStrings.ts`: the same four parts for Reaction Ridge.
+- `src/electrons.ts`: filling order, valence electrons, trends and their checks. No display code. `src/heightsSim.ts`, `src/heights.ts`, `src/heightsArt.ts`, `src/heightsStrings.ts`: the same four parts for Electron Heights.
+- `src/forestSim.ts`, `src/forest.ts`, `src/forestArt.ts`, `src/forestStrings.ts`: the same four parts for Bond Forest.
 - `src/convert.ts`: conversions by canceling units, for any topic. `src/minerSim.ts`, `src/miner.ts`, `src/minerArt.ts`, `src/minerStrings.ts`: Mole Miner, for any topic.
 - `src/moles.ts`: atomic masses, substances, mole questions and stages. `src/mines.ts`, `src/minesArt.ts`, `src/minesStrings.ts`: the Mole Mines screen, caves and words.
 - `src/sorter.ts`, `src/sorterSim.ts`, `src/sorterGame.ts`, `src/sorterArt.ts`, `src/sorterStrings.ts`, `src/sorter.css`: Reaction Sorter, for any topic.
