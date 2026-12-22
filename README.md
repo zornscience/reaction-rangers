@@ -8,6 +8,8 @@ The built game is an installable app. Served over HTTPS (or from this computer),
 
 This is a prototype with nine worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Electron Heights** (Electron Stacker), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Bond Forest** (Molecule Forge), **Spark Station** and **Energy Volcano** (Reaction Sorter), **Mole Mines** (Mole Miner) and **Solution Bay** (both of the last two modes). Each has four stages and a machine to repair. XP, coats and goggles are shared.
 
+![Mr. Zorn and Louie catching electrons under a giant atom while the Entropy Gremlin watches](docs/atom-city.webp)
+
 ## Play it on your computer
 
 You need Node.js 20.19 or newer (22.12 or newer on the 22 line).
