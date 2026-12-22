@@ -1,3 +1,4 @@
+import { drawScenery } from './scenery.ts';
 // The place Energy Volcano stands in: a workshop inside the crater. Lava runs down
 // the far wall, pipes and gauges cover the near one, and the gauges turn from red
 // to green as the stage goes on. One art pixel per arena pixel.
@@ -152,8 +153,9 @@ function background(ctx: Ctx, w: number, h: number, lean: number, done: number):
   const key = `${w}x${h}`;
   if (layers?.key !== key) layers = { key, crater: crater(w, h), falls: falls(w, h), works: works(w, h), ground: ground(w) };
   const box = painter(ctx);
-  ctx.drawImage(layers.crater, 0, 0);
-  ctx.drawImage(layers.falls, Math.round(-SLIDE.falls - lean * 2 * SLIDE.falls), 0);
+  const illustrated = drawScenery(ctx, 'volcano', w, h, lean, 0.16);
+  if (!illustrated) ctx.drawImage(layers.crater, 0, 0);
+  if (!illustrated) ctx.drawImage(layers.falls, Math.round(-SLIDE.falls - lean * 2 * SLIDE.falls), 0);
   const at = Math.round(-SLIDE.works - lean * 2 * SLIDE.works);
   ctx.drawImage(layers.works.image, at, 0);
   const { gauges } = layers.works;

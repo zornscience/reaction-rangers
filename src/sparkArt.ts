@@ -1,3 +1,4 @@
+import { drawScenery } from './scenery.ts';
 // The place Spark Station stands in: a stormy dusk, a town whose windows light up
 // as the stage goes on, pylons and coils. One art pixel per arena pixel.
 
@@ -137,9 +138,13 @@ function background(ctx: Ctx, w: number, h: number, lean: number, done: number):
   const key = `${w}x${h}`;
   if (layers?.key !== key) layers = { key, sky: sky(w, h), town: town(w, h), yard: yard(w, h), ground: ground(w) };
   const box = painter(ctx);
-  ctx.drawImage(layers.sky, 0, 0);
+  const illustrated = drawScenery(ctx, 'spark', w, h, lean, 0.16);
+  if (!illustrated) ctx.drawImage(layers.sky, 0, 0);
   const at = Math.round(-SLIDE.town - lean * 2 * SLIDE.town);
+  ctx.save();
+  if (illustrated) ctx.globalAlpha = 0.65;
   ctx.drawImage(layers.town.image, at, 0);
+  ctx.restore();
   const { lamps } = layers.town;
   for (const [x, y] of lamps.slice(0, Math.round(lamps.length * (0.06 + done * 0.94)))) {
     box('#ffd766', x + at, y, 3, 4);

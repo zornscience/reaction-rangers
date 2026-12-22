@@ -2,7 +2,9 @@
 
 A chemistry basics arcade game from [ZornScience](https://zornscience.org), starring Mr. Zorn. English and Mexican Spanish, keyboard and touch, no login. Progress stays in the browser's localStorage and nothing is sent anywhere.
 
-It looks like a 16-bit console game: layered pixel art, a small palette and a pixel font for titles, buttons, counts and symbols. Superscripts and subscripts are still real `<sup>` and `<sub>`, and explanations longer than a line use the device's own font so they stay easy to read.
+The visual direction is a 16-bit console game: layered pixel art, a small palette and a pixel font for titles, buttons, counts and symbols. Superscripts and subscripts are still real `<sup>` and `<sub>`, and explanations longer than a line use the device's own font so they stay easy to read.
+
+The original illustrated character atlases (`zorn-arcade.png`, `louie-arcade.png`, `gremlin-arcade.png`) and nine local WebP world panoramas are generated artwork adapted to the native pixel grid. Mr. Zorn and Louie are based on the supplied photo references. Gameplay objects and progress cues remain drawn separately for clarity; procedural art remains available if an image cannot load.
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 

@@ -1,3 +1,4 @@
+import { drawScenery } from './scenery.ts';
 // Solution Bay: a sea at first light, a lighthouse whose lamp gets stronger as the
 // stage goes on, a dark sea cliff behind the caves and gates, and tide pools in
 // the sand. One art pixel per arena pixel.
@@ -126,7 +127,8 @@ let layers: Layers | null = null;
 export function drawBay(ctx: Ctx, w: number, h: number, lean: number, done: number): void {
   const key = `${w}x${h}`;
   if (layers?.key !== key) layers = { key, sky: skyAndSea(w, h), light: light(w, h), cliff: cliff(w, h), sand: sand(w, h) };
-  ctx.drawImage(layers.sky, 0, 0);
+  const illustrated = drawScenery(ctx, 'solutions', w, h, lean, 0.16);
+  if (!illustrated) ctx.drawImage(layers.sky, 0, 0);
   const shift = Math.round(-SLIDE.light - lean * 2 * SLIDE.light);
   const [x, y] = [lamp(w, h)[0] + shift, lamp(w, h)[1]];
   if (done > 0) {

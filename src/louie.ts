@@ -1,3 +1,5 @@
+import arcadeUrl from './assets/louie-arcade.png';
+import { loadImage } from './scenery.ts';
 // Louie, Mr. Zorn's dog and sidekick. Company only: Louie follows along, brings
 // the hints and barks at good news, but never touches a particle or a spark.
 
@@ -73,12 +75,45 @@ const TAILS = {
 };
 
 const cache = new Map<LouiePose, HTMLCanvasElement>();
+let arcade: HTMLImageElement | null = null;
+export async function loadLouieArt(): Promise<void> {
+  arcade = await loadImage(arcadeUrl);
+  cache.clear();
+}
+const ARCADE_POSE: Record<LouiePose, readonly [number, number]> = {
+  stand0: [0, 0], stand1: [0, -1],
+  run0: [1, -1], run1: [0, 0], run2: [2, -1], run3: [2, 0],
+  bark: [3, 0], hint: [0, 0],
+};
+function illustratedDog(pose: LouiePose): HTMLCanvasElement | null {
+  if (!arcade) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  const [frame, lift] = ARCADE_POSE[pose];
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(arcade, frame * W, 0, W, H, 0, lift, W, H);
+  if (pose === 'hint') {
+    // The note stays connected to Louie's muzzle and has a dark outline.
+    ctx.fillStyle = '#141226';
+    ctx.fillRect(34, 16, 13, 10);
+    ctx.fillStyle = '#fff8e0';
+    ctx.fillRect(35, 17, 11, 8);
+    ctx.fillStyle = '#8f97cc';
+    ctx.fillRect(37, 19, 7, 1);
+    ctx.fillRect(37, 21, 5, 1);
+    ctx.fillRect(37, 23, 6, 1);
+  }
+  return canvas;
+}
 
 // Both of Louie's eyes are dark brown; mirroring the same sprite is enough.
 // No smoothing, fractional coordinates, or semi-transparent pixels.
 export function louieSprite(pose: LouiePose): HTMLCanvasElement {
   let c = cache.get(pose);
   if (c) return c;
+  const painted = illustratedDog(pose);
+  if (painted) { cache.set(pose, painted); return painted; }
   const running = pose === 'run0' || pose === 'run1' || pose === 'run2' || pose === 'run3';
   const grid = new Map<number, string>();
   const at = (x: number, y: number, ch: string): void => {

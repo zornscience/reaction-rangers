@@ -1,3 +1,4 @@
+import { drawScenery } from './scenery.ts';
 // Ion Harbor on the canvas: the harbor at dusk, the dock, the crane that weighs
 // the ions, the crate, the hook launcher and the hanging ion plates. One art
 // pixel per arena pixel. The formulas on the plates are HTML, laid over them.
@@ -139,9 +140,11 @@ let layers: { key: string; back: HTMLCanvasElement; ships: HTMLCanvasElement; ya
 export function drawHarbor(ctx: Ctx, w: number, h: number, lean: number): void {
   const key = `${w}x${h}`;
   if (layers?.key !== key) layers = { key, back: skyAndSea(w, h), ships: ships(w, h), yard: yard(w, h), dock: dock(w) };
-  ctx.drawImage(layers.back, 0, 0);
-  ctx.drawImage(layers.ships, Math.round(-SLIDE.ships - lean * 2 * SLIDE.ships), 0);
-  ctx.drawImage(layers.yard, Math.round(-SLIDE.yard - lean * 2 * SLIDE.yard), 0);
+  if (!drawScenery(ctx, 'harbor', w, h, lean, 0.18)) {
+    ctx.drawImage(layers.back, 0, 0);
+    ctx.drawImage(layers.ships, Math.round(-SLIDE.ships - lean * 2 * SLIDE.ships), 0);
+    ctx.drawImage(layers.yard, Math.round(-SLIDE.yard - lean * 2 * SLIDE.yard), 0);
+  }
   ctx.drawImage(layers.dock, 0, h - FLOOR);
 }
 
