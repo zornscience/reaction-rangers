@@ -162,11 +162,11 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
           const canvas = box(document.querySelector('#game')!);
           const arena = box(document.querySelector('#arena')!);
           if (canvas.bottom > arena.bottom + 1 || canvas.top < arena.top - 1) out.add(`${t.id}: arena cut off`);
-          // The signs stay in the arena and off each other.
+          // The signs stay in the arena and off each other, with room to spare: text is a little wider on some systems.
           const signs = [...document.querySelectorAll('.stump-sign')].map(box);
           signs.forEach((r, i) => {
             if (r.left < canvas.left - 1 || r.right > canvas.right + 1 || r.bottom > canvas.bottom + 1) out.add(`${t.kind} ${t.id}: sign ${i} leaves the arena`);
-            if (i && r.left < signs[i - 1]!.right) out.add(`${t.kind} ${t.id}: signs ${i - 1} and ${i} overlap`);
+            if (i && r.left < signs[i - 1]!.right + 4) out.add(`${t.kind} ${t.id}: signs ${i - 1} and ${i} overlap`);
           });
         }
         return [...out];

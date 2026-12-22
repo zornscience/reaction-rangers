@@ -58,6 +58,7 @@ const en = {
   lonePairs: '{x} lone pairs',
   bond: '{x} bond',
   groups: 'Bond groups',
+  groupsSign: 'Bond groups',
   lone: 'Lone pairs',
   shape: 'Shape',
   whole: 'Molecule',
@@ -213,6 +214,7 @@ const es: ForestStrings = {
   lonePairs: 'Pares libres de {x}',
   bond: 'Enlace {x}',
   groups: 'Grupos enlazantes',
+  groupsSign: 'Enlazantes',
   lone: 'Pares libres',
   shape: 'Forma',
   whole: 'Molécula',
@@ -415,7 +417,7 @@ export function slotSign(t: ForestTarget, s: Slot, v: number, lang: Lang): strin
     return v ? `${PREFIX[v]!}·${word}` : s.part === 'first' ? word : `?·${word}`;
   }
   if (s.part === 'pull') return `${t.mol.center} ${['–', '→', '←'][v]!} ${t.mol.outer[s.i]!}`;
-  if (s.part === 'groups' || s.part === 'lone') return `${slotName(t, s, lang)}: ${v}`;
+  if (s.part === 'groups' || s.part === 'lone') return `${s.part === 'groups' ? FOREST[lang].groupsSign : FOREST[lang].lone}: ${v}`;
   return v ? slotValue(t, s, v, lang) : `${slotName(t, s, lang)}: ?`;
 }
 
