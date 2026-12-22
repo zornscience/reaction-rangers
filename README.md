@@ -6,7 +6,7 @@ It looks like a 16-bit console game: layered pixel art, a small palette and a pi
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype with three worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster) and **Reaction Ridge** (Balance Bridge). XP, coats and goggles are shared.
+This is a prototype with four worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Electron Heights** (Electron Stacker), **Ion Harbor** (Formula Blaster) and **Reaction Ridge** (Balance Bridge). XP, coats and goggles are shared.
 
 ## Play it on your computer
 
@@ -17,7 +17,7 @@ npm install
 npm run play
 ```
 
-Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor` or `?world=ridge` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=heights`, `?world=harbor` or `?world=ridge` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
 ## Test page
 
@@ -108,6 +108,34 @@ The Gremlin has broken every bridge on the mountain railway. Each bridge is an e
 | Check the bridge | Enter | Check |
 | Take off a plank | 1 to 4 | Tap the formula at the top |
 
+## Electron Heights: Electron Stacker
+
+Each tower is an atom. Floors are energy levels and rooms are orbitals. The Gremlin has thrown the electrons out, and the student sends them home and presses Check.
+
+- Stage 1: an electron takes the lowest free place in the column Mr. Zorn stands under. The game catches pairing too early (Hund), skipping a lower sublevel (Aufbau) and a wrong total. From sodium on, the noble gas core is already in place.
+- Stage 2: tubes stand for sublevels and take more electrons than they should, so 2p<sup>7</sup> and 3d before 4s are mistakes the student can make and have explained. Holding the button sends many.
+- Stage 3: one switch for each side of a Lewis symbol. The clue is the configuration or the group number.
+- Stage 4: put three or four atoms from one group or one period in order of atomic radius, ionization energy or reactivity.
+- Chromium and copper are never asked for, and neither are ionization energy sets that meet an exception (Be and B, N and O, Mg and Al, P and S). A test checks this.
+- A wrong check costs a heart. The first miss names the mistake, a second one gives the answer. Everything stays in place, and taking an electron back is free.
+- From stage 2 on the Gremlin drops sparks. A hit brings one electron back, or swaps two atoms in stage 4.
+- The Table button shows a periodic table and stops the clock.
+
+| Stage | Example | Lesson |
+| --- | --- | --- |
+| 1 Orbital diagrams | Li to Zn | Orbital Filling Diagrams |
+| 2 Shorthand notation | 1s<sup>2</sup> 2s<sup>2</sup> 2p<sup>4</sup> | Shorthand Notation |
+| 3 Valence electrons | Br has 7 | Lewis Structures |
+| 4 Periodic trends | Li < Na < K | Periodic Trends (Periods), (Groups) |
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrow keys, or A and D | Arrow buttons |
+| Send an electron, or pick up and set down an atom | Space, W or Up | Yellow button |
+| Check | Enter | Check |
+| Take an electron back | 1 or Backspace | Take back |
+| Periodic table | T | Table |
+
 ## Add a world
 
 Reaction Ridge is the example to follow. A world is five files and three short entries.
@@ -131,6 +159,7 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/harborSim.ts`: the dock in fixed steps. `src/harbor.ts`: its screen and cards. `src/harborArt.ts`: its pictures. `src/harborStrings.ts`: its words, in both languages.
 - `src/equations.ts`: equations, atom counts, reaction types and the bridge check. No display code.
 - `src/ridgeSim.ts`, `src/ridge.ts`, `src/ridgeArt.ts`, `src/ridgeStrings.ts`: the same four parts for Reaction Ridge.
+- `src/electrons.ts`: filling order, valence electrons, trends and their checks. No display code. `src/heightsSim.ts`, `src/heights.ts`, `src/heightsArt.ts`, `src/heightsStrings.ts`: the same four parts for Electron Heights.
 - `src/world.ts`: what every world after Atom City shares. `src/registry.ts`: the list of worlds, their stages and what can be collected.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
@@ -143,7 +172,7 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate and finishes every bridge at each arena size |
+| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, fills every tower, opens every crate and finishes every bridge at each arena size |
 | `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 3 minutes). Needs `npx playwright install chromium` once |
 
 The clock, input and font code, the preview server and Mr. Zorn's body sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).

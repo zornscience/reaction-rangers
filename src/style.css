@@ -411,3 +411,66 @@ footer a { color: #fff; }
 @media (max-width: 345px) and (orientation: portrait) {
   #card .types .btn { font-size: 1.12rem; padding-inline: 4px; }
 }
+
+/* Electron Heights ---------------------------------------------------------- */
+#labels > .sublevel { font-size: .72em; color: #ffe9a8; }
+#labels > .plate { font-size: .95em; padding-top: .12em; }
+#labels > .plate sup { font-size: .8em; line-height: 0; }
+#labels > .symbol { font-size: 2.1em; }
+#labels > .atom { font-size: 1.35em; }
+.take { grid-template-columns: auto auto; --face: #1c4f8f; --hi: #8fd0ff; --lo: #113056; }
+.take span { font-size: 1.3rem; }
+.take b { min-width: 1.1em; font-size: 1.8rem; }
+.take b:empty { min-width: 0; }
+.take:not(:disabled):hover { --face: #2560a8; }
+.heights .counter kbd { color: #fff; }
+.heights #target .config { font-size: 1.35rem; }
+.config, .order { font-family: var(--pix); }
+.config { word-spacing: .15em; }
+.config sup { line-height: 0; }
+#card p > .config { font-size: 1.35rem; }
+#card .lead > .config { font-size: inherit; }
+.order { white-space: nowrap; }
+.boxes { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; vertical-align: middle; font: 400 1.4rem/1 var(--pix); }
+.boxes > span { display: grid; justify-items: center; gap: 2px; }
+.boxes i { display: flex; font-style: normal; }
+.boxes b { display: grid; place-items: center; width: 30px; height: 32px; margin-left: -2px; border: 2px solid #8fd0ff; background: var(--well); color: #fff; font: 700 1rem/1 system-ui, sans-serif; letter-spacing: -.1em; }
+.boxes small { font-size: 1.1rem; }
+.lewis { position: relative; display: inline-grid; place-items: center; width: 2.6em; height: 2.6em; vertical-align: middle; font: 400 2rem/1 var(--pix); }
+.lewis b { font-weight: 400; }
+.lewis i { position: absolute; display: flex; gap: .2em; }
+.lewis .left, .lewis .right { flex-direction: column; }
+.lewis .left { left: 0; } .lewis .right { right: 0; } .lewis .top { top: 0; } .lewis .bottom { bottom: 0; }
+.lewis u { width: .24em; height: .24em; border-radius: 50%; background: var(--gold); }
+.lead .boxes, .lead .lewis { margin-left: 10px; }
+.stage-pic .lewis { font-size: 2.1rem; }
+.stage-pic .order { font-size: 2.2rem; }
+.stage-pic .boxes b { width: 40px; height: 44px; font-size: 1.5rem; }
+.ecard.tower { --face: #4a2f6e; --hi: #a583cc; --lo: #2a1a45; }
+.ecard.tower > .config { font-size: 1.9rem; line-height: 1.4; }
+.ecard.tower > .order { font-size: 2.2rem; }
+.mini { display: grid; grid-template-columns: 22px repeat(8, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; font: 400 1.2rem/1 var(--pix); }
+.mini.metals { grid-template-columns: 22px repeat(10, minmax(0, 1fr)); margin-top: 8px; }
+.mini li { display: grid; justify-items: center; align-content: center; min-height: 38px; background: var(--well); border: 2px dashed #6d74bd; color: var(--soft); }
+.mini li.on { background: #4a2f6e; border: 2px solid var(--ink); color: #fff; }
+.mini li.head { min-height: 0; background: none; border: 0; color: var(--gold); }
+.mini small { font-size: 1rem; }
+.mini b { font-weight: 400; }
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .heights #counters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .heights #check, .heights #table { min-width: 0; padding-inline: 2px; font-size: clamp(1.1rem, 5vw, 1.5rem); }
+  .take { min-width: 0; padding-inline: 4px; }
+  .take span { font-size: clamp(1rem, 4.6vw, 1.3rem); }
+  .take b { font-size: 1.5rem; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .heights #target .config { font-size: 1.05rem; }
+  .heights #table { font-size: 1.2rem; padding-inline: 10px; }
+  .take span { font-size: 1.1rem; }
+  .mini { gap: 2px; font-size: 1.05rem; }
+  .mini li { min-height: 21px; grid-auto-flow: column; gap: 5px; border-width: 1px; }
+  .mini li.on { border-width: 1px; }
+  .mini small { font-size: .85rem; color: var(--soft); }
+  .mini.metals { margin-top: 3px; }
+}

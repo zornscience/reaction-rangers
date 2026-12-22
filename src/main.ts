@@ -8,6 +8,7 @@ import {
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
 import { HarborGame } from './harbor.ts';
+import { HeightsGame } from './heights.ts';
 import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
 import { DT, FixedStepClock } from './loop.ts';
@@ -804,7 +805,7 @@ const shell: Shell = {
   resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, gainHtml, stageClear,
 };
 // A new world is added here and in registry.ts.
-const guests: Record<Exclude<WorldId, 'atom'>, World> = { harbor: new HarborGame(shell, $('#labels')), ridge: new RidgeGame(shell, $('#labels')) };
+const guests: Record<Exclude<WorldId, 'atom'>, World> = { heights: new HeightsGame(shell, $('#labels')), harbor: new HarborGame(shell, $('#labels')), ridge: new RidgeGame(shell, $('#labels')) };
 
 void loadArt().then(() => {
   for (const k of PARTICLES) document.documentElement.style.setProperty(`--${k}`, `url(${particleImage(k)})`);

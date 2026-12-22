@@ -2,9 +2,12 @@
 // ones it does not, jumps sparks (or runs into them when it has electrons to
 // lose), and puts back what it caught by accident.
 
+export { solution } from '../src/heightsSim.ts';
 import { solve, type Particle, type Target } from '../src/chem.ts';
+import type { Target as HeightsTarget } from '../src/electrons.ts';
 import type { Equation } from '../src/equations.ts';
 import type { HarborSim, Token } from '../src/harborSim.ts';
+import { solution, type HeightsSim } from '../src/heightsSim.ts';
 import { ratio, type Compound, type Ion } from '../src/ionic.ts';
 import type { RidgeSim } from '../src/ridgeSim.ts';
 import { PLAYER, type Sim, type SimInput } from '../src/sim.ts';
@@ -68,4 +71,35 @@ export function ridgeInput(sim: RidgeSim, eq: Equation): SimInput {
   const gap = best.p.x - me;
   if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.laying === 0);
   return go(gap > 0 ? 1 : -1);
+}
+
+/** The station of an electron too many, which a late key press can send, or -1. */
+export function heightsExtra(sim: HeightsSim, t: HeightsTarget): number {
+  const goal = solution(sim, t);
+  const slot = goal.findIndex((n, i) => sim.slots[i]! > n);
+  return slot < 0 ? -1 : (sim.rooms[slot]?.col ?? slot);
+}
+
+export function heightsInput(sim: HeightsSim, t: HeightsTarget): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, press = false): SimInput => ({ dir, jumpHeld: press, jumpPressed: press });
+  const danger = sim.bolts.find((b) => Math.abs(b.x - me) < 24 && b.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  const extra = heightsExtra(sim, t);
+  let to: number;
+  if (extra >= 0) to = extra;
+  else if (sim.mode === 'trends') {
+    const wrong = sim.order.findIndex((s, i) => s !== t.atoms[i]);
+    if (wrong < 0) return go(0, sim.held !== null);
+    // Pick up the first atom that is out of place and swap it into its own.
+    to = sim.held === null ? wrong : t.atoms.indexOf(sim.order[sim.held]!);
+  } else {
+    const goal = solution(sim, t);
+    const short = goal.flatMap((n, i) => (sim.slots[i]! < n ? [sim.rooms[i]?.col ?? i] : []));
+    if (!short.length) return go(0);
+    to = short.sort((a, b) => Math.abs(sim.stations[a]!.x - me) - Math.abs(sim.stations[b]!.x - me))[0]!;
+  }
+  const gap = sim.stations[to]!.x - me;
+  if (Math.abs(gap) >= 8 || sim.near !== to) return go(gap > 0 ? 1 : -1);
+  return go(0, extra < 0 && sim.sending === 0); // at an extra electron he waits for it to be taken back
 }
