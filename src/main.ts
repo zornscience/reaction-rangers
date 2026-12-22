@@ -2,6 +2,7 @@
 
 import { PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait, loadArt, louieImage, particleImage, type Ctx, type Pop } from './art.ts';
 import { Sfx } from './audio.ts';
+import { BayGame } from './bay.ts';
 import {
   ELEMENTS, STAGES, chargeOnSymbol, chargeText, elementFor, formId, isRadioactive, pickTargets, solve,
   type Lang, type Particle, type StageId, type Target,
@@ -806,7 +807,7 @@ const shell: Shell = {
   resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, gainHtml, stageClear,
 };
 // A new world is added here and in registry.ts.
-const guests: Record<Exclude<WorldId, 'atom'>, World> = { harbor: new HarborGame(shell, $('#labels')), ridge: new RidgeGame(shell, $('#labels')), mines: new MinesGame(shell, $('#labels')), spark: new SparkGame(shell, $('#labels')) };
+const guests: Record<Exclude<WorldId, 'atom'>, World> = { harbor: new HarborGame(shell, $('#labels')), ridge: new RidgeGame(shell, $('#labels')), mines: new MinesGame(shell, $('#labels')), spark: new SparkGame(shell, $('#labels')), solutions: new BayGame(shell, $('#labels')) };
 
 void loadArt().then(() => {
   for (const k of PARTICLES) document.documentElement.style.setProperty(`--${k}`, `url(${particleImage(k)})`);

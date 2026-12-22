@@ -6,7 +6,7 @@ It looks like a 16-bit console game: layered pixel art, a small palette and a pi
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype with five worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Mole Mines** (Mole Miner) and **Spark Station** (Reaction Sorter). XP, coats and goggles are shared.
+This is a prototype with six worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Mole Mines** (Mole Miner), **Spark Station** (Reaction Sorter) and **Solution Bay** (both of those modes). XP, coats and goggles are shared.
 
 ## Play it on your computer
 
@@ -17,7 +17,7 @@ npm install
 npm run play
 ```
 
-Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge`, `?world=mines` or `?world=spark` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge`, `?world=mines`, `?world=spark` or `?world=solutions` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
 ## Test page
 
@@ -169,6 +169,25 @@ The Gremlin has switched every label in the power station. Each card shows a cha
 | Check the tray | Enter | Check |
 | Bring a card to the board | 1 to 4 | Tap it at the top |
 
+## Solution Bay: Miner and Sorter
+
+The Gremlin has been pouring the tide pools into each other. The first two stages play as Mole Miner and the last two as Reaction Sorter, with the same controls as in those worlds.
+
+- Molarity: the four sea caves are factors. The false ones come from common mistakes, such as dividing by milliliters or using the volume as the molarity. The last cart starts in grams and takes two factors.
+- Dilution: M<sub>1</sub>V<sub>1</sub> = M<sub>2</sub>V<sub>2</sub> written as one factor. The false ones divide by the added water, add to a volume that is already the total, or turn the factor over.
+- Solubility curves: a tray is one solute, and each card is grams dissolved at a temperature. The Curve button (C) opens the graph and stops the clock. From tray 4 on the graph shows all six curves. After a second miss it also shows the tray's cards. No card is within 10 g of its curve unless it is on it.
+- pH: five trays, five questions. Acidic, neutral or basic; acid or base, or strong or weak; more or less acidic than a given pH; the pH of a strong acid; the pH of strong bases and acids together. Every pH to work out is a whole number.
+- Solubility values from lesson 7.2 are used as they are. The points between them are from the usual handbook table, rounded to grams.
+
+| Stage | Example | Lesson |
+| --- | --- | --- |
+| 1 Molarity | 2 mol NaCl in 4 L of solution = 0.5 M | 7.3 Molarity Calculations |
+| 2 Dilution | 100 mL of 6 M HCl, diluted to 300 mL = 2 M | 7.4 Dilutions |
+| 3 Solubility curves | 100 g of KNO<sub>3</sub> dissolved at 30 °C is supersaturated | 7.2 Solubility Curves |
+| 4 Acids, bases and pH | 0.001 M HCl has a pH of 3 | 8.6 Classifying Acids & Bases, 8.7 pH Calculations |
+
+`src/bay.ts` shows how one world can run two modes. Each half gets every stage and hands over the ones that belong to the other, and `BayGame` passes the page's calls to the half that is playing. The world's id is `solutions`, because Ion Harbor's styles already use the class `bay`.
+
 ## Reuse Reaction Sorter
 
 The files named `sorter` know nothing about redox. `src/spark.ts` is the example of a world that uses them.
@@ -209,6 +228,7 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/sorter.ts`, `src/sorterSim.ts`, `src/sorterGame.ts`, `src/sorterArt.ts`, `src/sorterStrings.ts`, `src/sorter.css`: Reaction Sorter, for any topic.
 - `src/redox.ts`: charges, oxidation numbers, what is oxidized or reduced, and the cards. No display code.
 - `src/spark.ts`, `src/sparkArt.ts`, `src/sparkStrings.ts`: Spark Station's screen, pictures and words.
+- `src/solutions.ts`: molarity and dilution questions, solubility curves, acids, bases and pH. `src/bay.ts`, `src/bayArt.ts`, `src/bayStrings.ts`, `src/bay.css`: Solution Bay's screen, pictures, words and styles.
 - `src/world.ts`: what every world after Atom City shares. `src/registry.ts`: the list of worlds, their stages and what can be collected.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
@@ -221,7 +241,7 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate, finishes every bridge, loads every mine cart and sorts every tray at each arena size |
+| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate, finishes every bridge, loads every cart and sorts every tray at each arena size |
 | `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 5 minutes). Needs `npx playwright install chromium` once |
 
 The clock, input and font code, the preview server and Mr. Zorn's body sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).

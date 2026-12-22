@@ -7,6 +7,7 @@ import { ALL_EQUATIONS, RIDGE_STAGES } from './equations.ts';
 import { ALL_COMPOUNDS, HARBOR_STAGES } from './ionic.ts';
 import { ALL_FINDS, MINE_STAGES } from './moles.ts';
 import { ALL_REDOX, REDOX_STAGES } from './redox.ts';
+import { ALL_BAY_FINDS, BAY_STAGES } from './solutions.ts';
 
 const ids = (list: readonly { id: string }[]): string[] => list.map((x) => x.id);
 
@@ -16,6 +17,7 @@ export const REGISTRY = {
   ridge: { stages: RIDGE_STAGES, finds: ids(ALL_EQUATIONS) },
   mines: { stages: MINE_STAGES, finds: ids(ALL_FINDS) },
   spark: { stages: REDOX_STAGES, finds: ids(ALL_REDOX) },
+  solutions: { stages: BAY_STAGES, finds: ids(ALL_BAY_FINDS) },
 } as const;
 
 export type WorldId = keyof typeof REGISTRY;
