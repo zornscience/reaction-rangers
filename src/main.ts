@@ -10,7 +10,7 @@ import { GAME_TITLE, LICENSE_URL } from './config.ts';
 import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
 import { DT, FixedStepClock } from './loop.ts';
-import { Louie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, LOUIE_SIZE, Louie } from './louie.ts';
 import { ALL_FORMS, COATS, GOGGLES, Progress, levelFor, xpFor, type Gear } from './progress.ts';
 import { HEARTS, Run } from './run.ts';
 import { PLAYER, Sim, type SimEvent } from './sim.ts';
@@ -311,7 +311,7 @@ function startStage(i: number): void {
   buildHud();
   const size = arenaSize();
   sim = new Sim(stage, run.target, size.w, size.h, rng, progress.data.slow ? 0.6 : 1);
-  louie = new Louie(sim.x + PLAYER.w / 2 - sim.facing * 34);
+  louie = new Louie(sim.x + PLAYER.w / 2 - sim.facing * LOUIE_FOLLOW_GAP);
   scrollTo(0, 0);
   beginTarget();
 }
@@ -518,7 +518,7 @@ const line = (text: string): string => `<p>${text.replace(/(\d) ([−+=]) (?=\d)
 
 /** A card's title with Louie next to it. */
 const withLouie = (title: string, pose: 'hint' | 'bark', bark: boolean): string =>
-  `<div class="top"><h2 id="card-title">${title}</h2><span class="louie">${bark ? `<span class="woof" aria-hidden="true">${s().woof}</span>` : ''}<img src="${louieImage(pose)}" width="88" height="60" alt="${pose === 'hint' ? s().louieHint : s().louieHappy}"></span></div>`;
+  `<div class="top"><h2 id="card-title">${title}</h2><span class="louie">${bark ? `<span class="woof" aria-hidden="true">${s().woof}</span>` : ''}<img src="${louieImage(pose)}" width="${LOUIE_SIZE.w * 2}" height="${LOUIE_SIZE.h * 2}" alt="${pose === 'hint' ? s().louieHint : s().louieHappy}"></span></div>`;
 
 function levelUp(g: { from: number; to: number; unlocked: Gear[] }): string {
   if (g.to === g.from) return '';

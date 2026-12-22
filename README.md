@@ -64,7 +64,9 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 | `npm test` | Chemistry, strings, saves, and a scripted player that builds every target at both arena sizes |
 | `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 2 minutes). Needs `npx playwright install chromium` once |
 
-The clock, input and font code, the preview server and Mr. Zorn's body sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
+The clock, input and font code, the preview server and Mr. Zorn's body pose sheet come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
+
+Mr. Zorn's face, navy polo recolor, clear safety lenses and Louie's eight pixel-art poses were drawn from Nick's photo references. The same sprites are used on the menu, in the arena and on the feedback cards, with the lab coat and goggles still customizable.
 
 The font is Jersey 15 by the Soft Type Project Authors, under the [SIL Open Font License](public/jersey-15-license.txt).
 

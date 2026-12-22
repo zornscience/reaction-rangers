@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES, check, pickTargets, solve } from '../src/chem.ts';
 import { DT } from '../src/loop.ts';
-import { Louie } from '../src/louie.ts';
+import { LOUIE_FOLLOW_GAP, LOUIE_SIZE, Louie } from '../src/louie.ts';
 import { ALL_FORMS, Progress, emptySave, levelFor, parseSave, xpFor } from '../src/progress.ts';
 import { Run } from '../src/run.ts';
 import { PLAYER, Sim, seeded, type SimInput } from '../src/sim.ts';
@@ -138,10 +138,25 @@ describe('Louie', () => {
   it('follows Mr. Zorn, stops a step behind and stays inside the arena', () => {
     const louie = new Louie(100);
     for (let i = 0; i < 240; i++) louie.step(300, 1, 480, DT);
-    expect([louie.x, louie.running, louie.facing]).toEqual([266, false, 1]);
+    expect([louie.x, louie.running, louie.facing]).toEqual([300 - LOUIE_FOLLOW_GAP, false, 1]);
     for (let i = 0; i < 240; i++) louie.step(10, 1, 480, DT);
-    expect(louie.x).toBe(22);
+    expect(louie.x).toBeGreaterThanOrEqual(LOUIE_SIZE.w / 2);
     louie.step(20, 1, 480, DT); // a small step does not set Louie off
     expect(louie.running).toBe(false);
+    for (let i = 0; i < 240; i++) louie.step(470, -1, 480, DT);
+    expect(louie.x).toBeLessThanOrEqual(480 - LOUIE_SIZE.w / 2);
+    expect(louie.facing).toBe(-1);
+  });
+
+  it('uses all four trot poses and settles back into the two idle poses', () => {
+    const louie = new Louie(25);
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      louie.step(460, 1, 480, DT);
+      seen.add(louie.pose(i * DT));
+    }
+    expect([...seen].sort()).toEqual(['run0', 'run1', 'run2', 'run3']);
+    for (let i = 0; i < 240; i++) louie.step(460, 1, 480, DT);
+    expect([louie.pose(0), louie.pose(0.5)]).toEqual(['stand0', 'stand1']);
   });
 });

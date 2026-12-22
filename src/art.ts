@@ -7,7 +7,7 @@ import sheetUrl from './assets/zorn-sheet-60.png';
 import { drawBackdrop, drawFloor, drawPedestal, pixelDisc, pixelRing } from './backdrop.ts';
 import { levels, type Counts, type Particle } from './chem.ts';
 import { drawTextCentred, textWidth } from './font.ts';
-import { drawLouie, louieSprite, type Louie, type LouiePose } from './louie.ts';
+import { drawLouie, louieSprite, LOUIE_FOLLOW_GAP, type Louie, type LouiePose } from './louie.ts';
 import { COATS, GOGGLES } from './progress.ts';
 import { FLOOR, PLAYER, dropRadius, seeded, type Sim } from './sim.ts';
 
@@ -60,12 +60,14 @@ export function loadArt(): Promise<void> {
   });
 }
 
-const SHIRT = { base: [239, 236, 212], shade: [201, 196, 162], tie: [32, 32, 34], edge: [58, 52, 50] } as const;
+// Dark navy polo, as in Nick's reference. Reserve the brightest blue for
+// the light-catching collar; the rest reads as navy against the lab coat.
+const SHIRT = { light: [72, 97, 141], base: [43, 63, 99], shade: [30, 40, 67], edge: [24, 26, 46] } as const;
 
 /**
- * The sheet dressed as his cartoon avatar: a cream shirt and a black tie in
- * place of the blue one, the coat in its chosen color, and the heads taken off,
- * because drawZorn adds his own with the goggles.
+ * The pose sheet redressed in a navy polo and the chosen lab coat.
+ * Replace the heads with a consistent hand-pixelled likeness, and make the
+ * source's translucent fringe fully opaque or transparent for crisp pixels.
  */
 function coatSheet(id: string): HTMLCanvasElement | null {
   if (!sheet) return null;
@@ -84,22 +86,19 @@ function coatSheet(id: string): HTMLCanvasElement | null {
       px[i + 2] = b;
     };
     for (let y = 0; y < TILE.h; y++) {
-      const blue: [number, boolean][] = []; // each column, and whether it is cloth rather than its dark edge
       for (let x = 0; x < TILE.w; x++) {
         const i = (y * TILE.w + x) * 4;
         if (y < eye + 9 && x >= lo - 1 && x <= hi + 1) px[i + 3] = 0;
-        if (px[i + 3] === 0) continue;
+        if (px[i + 3]! < 128) {
+          px[i + 3] = 0;
+          continue;
+        }
+        px[i + 3] = 255;
         const [r, gr, b] = [px[i]!, px[i + 1]!, px[i + 2]!];
-        if (b > r + 22 && b > gr + 12) blue.push([x, b > r + 50 && b > 90]);
-        else if (r > 120 && r - b > 45) paint(i, [r * 0.98, Math.min(255, gr * 1.14), Math.min(255, b * 1.32)]); // hands, to match his face
+        if (b > r + 22 && b > gr + 12) paint(i, b < 90 ? SHIRT.edge : b < 145 ? SHIRT.shade : b < 205 ? SHIRT.base : SHIRT.light);
+        else if (r > 120 && r - b > 45) paint(i, [r * 0.98, Math.min(255, gr * 1.08), Math.min(255, b * 1.15)]); // hands, to match his face
         // White cloth is the only pale grey below his head.
         else if (y > eye + 7 && y < 57 && Math.min(r, gr, b) >= 120 && Math.max(r, gr, b) - Math.min(r, gr, b) <= 48) paint(i, [r * dr, gr * dg, b * db]);
-      }
-      const cloth = blue.filter(([, bright]) => bright).map(([x]) => x);
-      const middle = cloth.length ? (cloth[0]! + cloth[cloth.length - 1]!) / 2 : -9;
-      for (const [x, bright] of blue) {
-        const i = (y * TILE.w + x) * 4;
-        paint(i, !bright ? SHIRT.edge : Math.abs(x - middle) <= 1 ? SHIRT.tie : px[i + 2]! < 170 ? SHIRT.shade : SHIRT.base);
       }
     }
     g.putImageData(image, tx * TILE.w, ty * TILE.h);
@@ -109,44 +108,57 @@ function coatSheet(id: string): HTMLCanvasElement | null {
   return c;
 }
 
-/** His head, facing right, after the avatar on his videos. Row 12 is level with his pupils. */
+/**
+ * Three-quarter facing right, on the body's original 1:1 pixel grid.
+ * A broad shaved scalp, blue-grey eyes, straight nose, and separate
+ * light-brown moustache and chin goatee are taken from the headshot.
+ * Clear safety lenses use colored trim rather than hiding his eyes.
+ * Row 12 lines up with the pose sheet's eyes.
+ */
 const HEAD = [
-  '.......ssssss.......',
-  '.....ssSSSSsss......',
+  '.......sssss........',
+  '.....sSSSSSsss......',
   '....sSSSSSSSsss.....',
   '...sSSSSSSSSssss....',
   '..dsSSSSSSSsssss....',
-  '..dssSSSSSssssss....',
+  '..dsSSSSSSsssssss...',
   '..ddsssssssssssss...',
   '..ddsssssssssssss...',
-  '..ddkkkkkkkkkkkkkkk.',
-  '..bbkHHHHHHHHHHHHHHk',
-  '..bbkLeeeeLLLeeeLLLk',
-  '.ssdkeeeeeeLeeeeeLLk',
-  'ssdskeeeepeLeeepeLDk',
-  'sddskeeeeeeLeeeeeLDk',
-  '.ssskLeeeeLkkeeeLDDk',
-  '..sskDLLLLksSkLLDDk.',
-  '..dsskkkkksSSskkkk..',
-  '..ddsssssssssdsss...',
-  '...ddsmssssssssms...',
-  '...ddssmmmmmmmms....',
-  '....dddsssssssss....',
-  '.....ddssdddsss.....',
-  '....cCddsssssc......',
-  '...cccCdttsccc......',
-  '....cccCttccc.......',
+  '..dsssssssssdsdss...',
+  '..dbbbsssbbbsddss...',
+  '..fLLLLLLfLLLLLLf...',
+  '.dfHssssffsssssf....',
+  'sdffssiPfsisPssf....',
+  'sddfssssfsSssDsf....',
+  '.dsfDDDDfsSSDDDf....',
+  '..dsssssdssSsss.....',
+  '..dssssssddsssds....',
+  '...dssmmmmssmmmss...',
+  '...ddsmmbbbmmbms....',
+  '....ddssuUUusss.....',
+  '....ddssmbbbmss.....',
+  '.....ddmbbbmds......',
+  '.....ddssss.........',
+  '.....ddssss.........',
+  '......dsss..........',
 ];
-const OUCH = ['..ddsssssssssdsss...', '...ddsssskkkksss....', '...ddssskwwwwks.....', '....ddssskkkkss.....'];
+const OUCH = [
+  '...dssmmssssmms.....',
+  '...ddsmkwwkkms......',
+  '....ddskkkks........',
+  '....ddssmbms........',
+  '.....ddmbbbm........',
+];
 const SKIN: Record<string, string> = {
-  s: '#f3c6a5', S: '#ffe3cd', d: '#cf9672', k: INK, b: '#3d444d', m: '#8a4a3c', w: '#ffffff', c: '#efecd4', C: '#c9c4a2', t: '#202022', p: '#1c2440',
+  s: '#dea58b', S: '#f7cdb4', d: '#b97763', b: '#765047', m: '#987361',
+  k: INK, w: '#f9e9d9', u: '#a76a5f', U: '#e6a392', i: '#9dc7d5', P: '#293549',
 };
 
 function head(goggles: string, hurt: boolean): HTMLCanvasElement {
   return sprite(`head${goggles}${hurt}`, 22, HEAD.length + 2, (set) => {
     const [lens, shine, shade] = (GOGGLES.find((g) => g.id === goggles) ?? GOGGLES[0]!).colors as [string, string, string];
-    const colors: Record<string, string> = { ...SKIN, L: lens, H: shine, D: shade, e: '#f4f9ff' };
-    const rows = hurt ? [...HEAD.slice(0, 17), ...OUCH, ...HEAD.slice(21)] : HEAD;
+    const colors: Record<string, string> = { ...SKIN, f: '#454b61', L: lens, H: shine, D: shade };
+    const rows = hurt ? [...HEAD.slice(0, 17), ...OUCH, ...HEAD.slice(22)] : HEAD;
     const each = (draw: (x: number, y: number, ch: string) => void): void => rows.forEach((row, y) => [...row].forEach((ch, x) => {
       if (ch !== '.') draw(x + 1, y + 1, ch);
     }));
@@ -238,10 +250,10 @@ function drawParticle(ctx: Ctx, type: Particle, n: number, x: number, y: number)
   }
 }
 
-/** The Entropy Gremlin: a lopsided tangle of fur that will not hold its shape. `throwing` opens its hands. */
+/** The Entropy Gremlin: a lopsided tangle of fur. `throwing` opens its hands. */
 function gremlin(frame: number, throwing: boolean): HTMLCanvasElement {
   return sprite(`gremlin${frame}${throwing}`, 48, 40, (set) => {
-    const rng = seeded(11 + frame);
+    const rng = seeded(11);
     const grid = new Map<number, string>();
     const at = (x: number, y: number, c: string): void => {
       if (x >= 1 && x < 47 && y >= 1 && y < 39) grid.set(y * 48 + x, c);
@@ -259,15 +271,21 @@ function gremlin(frame: number, throwing: boolean): HTMLCanvasElement {
           at(Math.round(x0 + ((x1 - x0) * i) / n) + k, Math.round(y0 + ((y1 - y0) * i) / n) + 1, c);
         }
     };
-    const [fur, dark, pale] = ['#38c793', '#1b7a68', '#a4f5cf'];
-    // Tufts in every direction, different in each frame.
+    const [fur, dark, pale] = ['#38c793', '#166859', '#a4f5cf'];
+    // Fixed silhouette so the tufts don't flicker every frame.
     for (let i = 0; i < 15; i++) {
       const a = (i / 15) * Math.PI * 2 + rng() * 0.3;
       const len = 14 + rng() * 5;
       line(23, 19, Math.round(23 + Math.cos(a) * len), Math.round(19 + Math.sin(a) * len * 0.85), i % 3 === 0 ? dark : fur);
     }
-    oval(23, 19, 12, 11, fur);
-    oval(25, 24, 8, 5, pale);
+    oval(23, 20, 13, 12, dark);
+    oval(22, 18, 12, 10, fur);
+    oval(18, 11, 7, 3, '#66e3ac');
+    oval(24, 24, 8, 5, pale);
+    // A handful of clustered fur highlights, matching the other sprites.
+    line(10, 15, 13, 12, '#66e3ac', 1);
+    line(27, 8, 31, 10, '#66e3ac', 1);
+    line(30, 26, 33, 23, '#249780', 1);
     // Arms
     const reach = throwing ? 36 : 30;
     line(13, 22, 6, reach, dark);
@@ -483,14 +501,14 @@ export function drawMenuScene(ctx: Ctx, w: number, h: number, look: Pick<Look, '
   const bits: [Particle, number, number, number][] = [['n', 1, 0.75, 0.62], ['p', 1, 0.84, 0.8], ['e', 1, 0.94, 0.62]];
   for (const [type, n, x, y] of bits) drawParticle(ctx, type, n, x * half, y * floor);
   drawZorn(ctx, half * 0.13, floor + 2, 1, 'thumb', look.coat, look.goggles);
-  drawLouie(ctx, half * 0.13 + 32, floor + 3, 1, 'bark');
+  drawLouie(ctx, half * 0.13 + LOUIE_FOLLOW_GAP, floor + 3, 1, 'bark');
 }
 
 /** A particle as an image address, so the page shows the same picture as the arena. */
 export const particleImage = (type: Particle): string => particle(type, 11).toDataURL();
 
 /** Louie as an image address, for the cards. */
-export const louieImage = (pose: LouiePose): string => louieSprite(pose, 1).toDataURL();
+export const louieImage = (pose: LouiePose): string => louieSprite(pose).toDataURL();
 
 /** Mr. Zorn alone, for the locker. */
 export function drawPortrait(ctx: Ctx, look: Pick<Look, 'coat' | 'goggles'>): void {
