@@ -5,6 +5,7 @@
 import { STAGES } from './chem.ts';
 import { ALL_EQUATIONS, RIDGE_STAGES } from './equations.ts';
 import { ALL_COMPOUNDS, HARBOR_STAGES } from './ionic.ts';
+import { ALL_FINDS, MINE_STAGES } from './moles.ts';
 
 const ids = (list: readonly { id: string }[]): string[] => list.map((x) => x.id);
 
@@ -12,6 +13,7 @@ export const REGISTRY = {
   atom: { stages: STAGES, finds: [] as string[] }, // its cards are kept as `forms` in the save
   harbor: { stages: HARBOR_STAGES, finds: ids(ALL_COMPOUNDS) },
   ridge: { stages: RIDGE_STAGES, finds: ids(ALL_EQUATIONS) },
+  mines: { stages: MINE_STAGES, finds: ids(ALL_FINDS) },
 } as const;
 
 export type WorldId = keyof typeof REGISTRY;

@@ -6,7 +6,7 @@ It looks like a 16-bit console game: layered pixel art, a small palette and a pi
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype with three worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster) and **Reaction Ridge** (Balance Bridge). XP, coats and goggles are shared.
+This is a prototype with four worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge) and **Mole Mines** (Mole Miner). XP, coats and goggles are shared.
 
 ## Play it on your computer
 
@@ -17,7 +17,7 @@ npm install
 npm run play
 ```
 
-Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor` or `?world=ridge` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge` or `?world=mines` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
 ## Test page
 
@@ -108,6 +108,41 @@ The Gremlin has broken every bridge on the mountain railway. Each bridge is an e
 | Check the bridge | Enter | Check |
 | Take off a plank | 1 to 4 | Tap the formula at the top |
 
+## Mole Mines: Mole Miner
+
+The Gremlin has mixed up every cart in the crystal caves. Each tunnel has a sign. Stand at a tunnel and dig to load what the sign says, then press Check.
+
+- In stage 1 the tunnels are elements, and each dig loads one atom. In stages 2 to 4 they are conversion factors, and the cart holds the setup. With a full cart, a new factor takes the place of the last one.
+- Check judges the setup first. Once it is right, a card asks for its value, with four choices. A mistake in either costs a heart and gets its own explanation. The second miss on a cart works it out.
+- Units cross themselves out in stages 1 and 2. In stages 3 and 4 that starts after a miss on that cart.
+- The factors may be dug in any order, since the order of a product does not matter.
+- No tunnel goes from grams straight to particles, so every such conversion passes through moles.
+- In stages 3 and 4 the Gremlin drops rocks. Each hit knocks the last factor out of the cart.
+- Atomic masses are rounded to whole numbers, marked "about", and the finished card also gives the two-decimal value used in class. To use two decimals everywhere, set `WHOLE_MASSES` to `false` in `src/config.ts`. The masses themselves are in one table in `src/moles.ts`.
+
+| Stage | Example | Lesson |
+| --- | --- | --- |
+| 1 Molar mass | Ca(NO<sub>3</sub>)<sub>2</sub>: 1 × 40 + 2 × 14 + 6 × 16 = 164 g/mol | 6.1 Sig-Figs & Molar Mass |
+| 2 Grams and moles | 36 g H<sub>2</sub>O = 2 mol | 6.2 1-Step Conversions |
+| 3 Particles | 36 g H<sub>2</sub>O = 1.204 × 10<sup>24</sup> molecules | 6.2, 6.3 2-Step Conversions |
+| 4 Mole ratios | N<sub>2</sub> + 3H<sub>2</sub> → 2NH<sub>3</sub>: 6 mol H<sub>2</sub> make 4 mol NH<sub>3</sub> | 6.7 Mole Ratios |
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrow keys, or A and D | Arrow buttons |
+| Dig | Space, W or Up | Yellow button |
+| Check the cart | Enter | Check |
+| Take something back out | 1 to 4 | Tap its box at the top |
+
+### Use Mole Miner in another world
+
+`src/convert.ts`, `src/minerSim.ts`, `src/minerStrings.ts`, `src/minerArt.ts` and `src/miner.ts` know nothing about moles. `src/mines.ts` is the example.
+
+1. Write each question as a `Conversion`: `start`, `want`, the `factors` on offer, and `path`, the right ones. Units are plain words. `mol/L` is read as mol over L, and a plain number has the unit `''`. For the molarity of 2 mol in 4 L, start with `2 mol`, want `mol/L`, and offer `factor(1, '', 4, 'L')`. For the moles in 3 L, start with `3 L` and offer `factor(2, 'mol', 1, 'L')`. Give a false factor a `slip` name.
+2. Extend `MinerGame`: `pick` chooses the five tasks, `makeJob` turns one into a `Job`, and `drawArena` calls `drawMiner` with the world's own backdrop. `chainJob` builds most of the `Job`: signs, slots, check, value choices and worked answer.
+3. Spread `MINER.en` and `MINER.es` into the world's words, and add the ones in `MinerWords` and `WorldWords`.
+4. In tests, `minerInput(sim, job.goal)` plays it.
+
 ## Add a world
 
 Reaction Ridge is the example to follow. A world is five files and three short entries.
@@ -124,13 +159,15 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 
 ## Where things are
 
-- `src/config.ts`: the game's name, in one place.
+- `src/config.ts`: the game's name, and whether molar masses are rounded, each in one place.
 - `src/chem.ts`: elements, stages, targets and the check. No display code.
 - `src/sim.ts`: the arena in fixed 1/60 s steps. `src/run.ts`: one attempt at a stage.
 - `src/ionic.ts`: ions, compounds, formulas, look-alikes and the launch check. No display code.
 - `src/harborSim.ts`: the dock in fixed steps. `src/harbor.ts`: its screen and cards. `src/harborArt.ts`: its pictures. `src/harborStrings.ts`: its words, in both languages.
 - `src/equations.ts`: equations, atom counts, reaction types and the bridge check. No display code.
 - `src/ridgeSim.ts`, `src/ridge.ts`, `src/ridgeArt.ts`, `src/ridgeStrings.ts`: the same four parts for Reaction Ridge.
+- `src/convert.ts`: conversions by canceling units, for any topic. `src/minerSim.ts`, `src/miner.ts`, `src/minerArt.ts`, `src/minerStrings.ts`: Mole Miner, for any topic.
+- `src/moles.ts`: atomic masses, substances, mole questions and stages. `src/mines.ts`, `src/minesArt.ts`, `src/minesStrings.ts`: the Mole Mines screen, caves and words.
 - `src/world.ts`: what every world after Atom City shares. `src/registry.ts`: the list of worlds, their stages and what can be collected.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
@@ -143,7 +180,7 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate and finishes every bridge at each arena size |
+| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate, finishes every bridge and loads every mine cart at each arena size |
 | `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 3 minutes). Needs `npx playwright install chromium` once |
 
 The clock, input and font code, the preview server and Mr. Zorn's body sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).

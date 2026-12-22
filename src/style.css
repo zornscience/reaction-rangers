@@ -411,3 +411,49 @@ footer a { color: #fff; }
 @media (max-width: 345px) and (orientation: portrait) {
   #card .types .btn { font-size: 1.12rem; padding-inline: 4px; }
 }
+
+/* Mole Miner, in any world: factors as fractions, signs over the tunnels, and the setup. */
+.frac { display: inline-grid; justify-items: center; vertical-align: middle; line-height: 1; text-align: center; }
+.frac > .qty:first-child { padding: 0 .15em .1em; border-bottom: 2px solid currentColor; }
+.frac > .qty:last-child { padding: .1em .15em 0; }
+.miner sup, .tunnel-sign sup, .setup sup, .values sup { font-size: .7em; line-height: 0; }
+.setup s, .miner s { text-decoration: line-through 2px #ff6b5e; }
+.setup .nowrap { display: inline-block; margin-block: 4px; }
+.lead.cart { padding: 6px 10px; background: var(--well); border: 3px solid var(--ink); }
+#labels > .tunnel-sign { display: grid; justify-items: center; width: max-content; color: #241503; text-shadow: none; line-height: 1; text-align: center; }
+#labels > .tunnel-sign .frac { line-height: .92; }
+#labels > .tunnel-sign > b { font-weight: 400; font-size: 1.35em; }
+#labels > .tunnel-sign > small { font-size: .78em; }
+/* A long unit goes under its number, on signs and in the boxes at the top. */
+.frac > .qty.stacked { display: grid; justify-items: center; }
+.slot .qty { white-space: normal; }
+.slot .qty > span { display: inline-block; white-space: nowrap; }
+#target #note { margin-top: 3px; font: 400 1.2rem/1.15 var(--pix); color: var(--soft); }
+.miner #target h2 { white-space: normal; }
+.miner #note > span { display: inline-block; margin-right: .6em; }
+.slot { grid-template-columns: 1fr auto; min-width: 104px; min-height: 58px; --face: #46508f; --hi: #7c88cf; --lo: #272e60; }
+.slot .load { grid-row: span 2; max-width: 11rem; font-size: 1.2rem; line-height: 1.05; }
+.slot kbd { grid-column: 2; }
+.slot .minus, .slot kbd { padding-inline: 2px 4px; }
+.slot b { font-size: 1.7rem; }
+.miner .counter .minus, .miner .counter kbd { color: #fff; }
+.labels.values .btn { min-height: 60px; font-size: 1.4rem; white-space: normal; }
+.ecard.ore { --face: #46508f; --hi: #7c88cf; --lo: #272e60; }
+.ecard.ore small { font: 400 1rem/1.2 var(--pix); }
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .miner #counters { display: grid; grid-template-columns: repeat(var(--slots), minmax(0, 1fr)); }
+  .miner #check { grid-column: 1 / -1; min-height: 44px; padding-block: 4px 5px; }
+  .slot { min-width: 0; padding-inline: 2px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .slot { min-width: 84px; min-height: 48px; }
+  .slot .load { font-size: 1rem; }
+  .slot b { font-size: 1.3rem; }
+  #target #note { font-size: 1.05rem; }
+}
+@media (max-width: 345px) and (orientation: portrait) {
+  .lead.cart { padding-inline: 5px; font-size: 1.12rem; }
+  #card .values .btn { font-size: 1.15rem; }
+  .slot .load { font-size: 1.05rem; }
+}

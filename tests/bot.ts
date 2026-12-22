@@ -6,6 +6,7 @@ import { solve, type Particle, type Target } from '../src/chem.ts';
 import type { Equation } from '../src/equations.ts';
 import type { HarborSim, Token } from '../src/harborSim.ts';
 import { ratio, type Compound, type Ion } from '../src/ionic.ts';
+import type { MinerSim } from '../src/minerSim.ts';
 import type { RidgeSim } from '../src/ridgeSim.ts';
 import { PLAYER, type Sim, type SimInput } from '../src/sim.ts';
 
@@ -67,5 +68,29 @@ export function ridgeInput(sim: RidgeSim, eq: Equation): SimInput {
   if (!best) return go(0);
   const gap = best.p.x - me;
   if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.laying === 0);
+  return go(gap > 0 ? 1 : -1);
+}
+
+/** Where the first pick is that the goal does not need, or -1. */
+export function minerExtra(picks: readonly number[], goal: readonly number[]): number {
+  const left = [...goal];
+  return picks.findIndex((p) => {
+    const at = left.indexOf(p);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+}
+
+/** A scripted player for Mole Miner. `goal` is the tunnels a right cart comes from. */
+export function minerInput(sim: MinerSim, goal: readonly number[]): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, dig = false): SimInput => ({ dir, jumpHeld: dig, jumpPressed: dig });
+  const danger = sim.rocks.find((r) => Math.abs(r.x - me) < 24 && r.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  const need = (i: number): number => goal.filter((g) => g === i).length - sim.counts[i]!;
+  const best = sim.tunnels.map((t, i) => ({ t, i })).filter(({ i }) => need(i) > 0).sort((a, b) => Math.abs(a.t.x - me) - Math.abs(b.t.x - me))[0];
+  if (!best) return go(0);
+  const gap = best.t.x - me;
+  if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.digging === 0);
   return go(gap > 0 ? 1 : -1);
 }
