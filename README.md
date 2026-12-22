@@ -39,7 +39,7 @@ The questions come from `src/quick.ts`, one kind or more for each of the 36 stag
 
 An unlisted copy for trying the game on real devices. Once published, it is at https://zornscience.github.io/reaction-rangers/. Anyone with the address can open it, and its menu says it is a test version.
 
-- Publish: Actions > Publish test page > Run workflow, on `main`. Nothing is published by a merge. It needs Settings > Pages > Source set to "GitHub Actions" first.
+- Publish: every merge to `main` updates the page, once the full check passes. If the check fails, the page stays as it was. To publish by hand: Actions > Publish test page > Run workflow. It needs Settings > Pages > Source set to "GitHub Actions" first.
 - Search engines are told to stay out by the `noindex` tag in `index.html`. There is no `robots.txt`: crawlers read it only at the root of the domain, which this repository does not control, and blocking the page there would hide the tag from them.
 - Saves belong to the web address. Progress made on the test page does not move to another address.
 - The same build on your computer: `npm run build:testpage`, then `node scripts/serve.mjs --dir dist-testpage --base /reaction-rangers/`.
