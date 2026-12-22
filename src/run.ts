@@ -5,9 +5,10 @@ import { check, type CheckResult, type Counts, type Stage, type Target } from '.
 
 export const HEARTS = 3;
 
-export class Run {
-  stage: Stage;
-  targets: Target[];
+/** The scoring every mode shares. A mode decides what a right answer is. */
+export class Attempt<S, T> {
+  stage: S;
+  targets: T[];
   index = 0;
   hearts = HEARTS;
   streak = 0;
@@ -21,12 +22,12 @@ export class Run {
   /** Running total of ticks at the end of each target. */
   splits: number[] = [];
 
-  constructor(stage: Stage, targets: Target[]) {
+  constructor(stage: S, targets: T[]) {
     this.stage = stage;
     this.targets = targets;
   }
 
-  get target(): Target {
+  get target(): T {
     return this.targets[this.index]!;
   }
 
@@ -38,15 +39,15 @@ export class Run {
     return this.hearts <= 0;
   }
 
-  /** Check the atom. `ticks` is the play time so far in this attempt. */
-  check(have: Counts, ticks: number): CheckResult & { points: number; xp: number } {
-    const result = check(this.target, have);
-    if (!result.ok) {
-      this.hearts -= 1;
-      this.streak = 0;
-      this.misses += 1;
-      return { ...result, points: 0, xp: 0 };
-    }
+  /** A wrong check: it costs a heart and ends the streak. */
+  miss(): void {
+    this.hearts -= 1;
+    this.streak = 0;
+    this.misses += 1;
+  }
+
+  /** A right check. `ticks` is the play time so far in this attempt. */
+  hit(ticks: number): { points: number; xp: number } {
     const clean = this.misses === 0;
     if (clean) this.firstTry += 1;
     this.streak += 1;
@@ -57,11 +58,21 @@ export class Run {
     if (this.last) xp += 40;
     this.score += points;
     this.xp += xp;
-    return { ...result, points, xp };
+    return { points, xp };
   }
 
   next(): void {
     this.index += 1;
     this.misses = 0;
+  }
+}
+
+export class Run extends Attempt<Stage, Target> {
+  /** Check the atom. `ticks` is the play time so far in this attempt. */
+  check(have: Counts, ticks: number): CheckResult & { points: number; xp: number } {
+    const result = check(this.target, have);
+    if (result.ok) return { ...result, ...this.hit(ticks) };
+    this.miss();
+    return { ...result, points: 0, xp: 0 };
   }
 }

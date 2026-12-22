@@ -286,3 +286,81 @@ footer a { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Worlds, and Ion Harbor --------------------------------------------------- */
+.worlds { display: flex; flex-wrap: wrap; gap: 14px 16px; padding-top: 26px; }
+.world { display: grid; justify-items: start; gap: 2px; text-align: left; line-height: 1; }
+.world b { font-weight: 400; font-size: 1.5rem; }
+.world span { font-size: 1.15rem; color: var(--soft); }
+.world[aria-pressed=true] { color: #241503; --face: var(--gold); --hi: var(--gold-hi); --lo: var(--gold-lo); }
+.world[aria-pressed=true] span { color: #4a3208; }
+.formula, .ion { font-family: var(--pix); white-space: nowrap; }
+.ion { letter-spacing: .02em; }
+.manifest { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; max-height: 420px; overflow-y: auto; padding: 3px; }
+.manifest li { display: grid; gap: 4px; padding: 8px 10px; background: #7a4a26; border: 3px solid var(--ink); box-shadow: inset 0 3px 0 #b87d48; line-height: 1.1; font-size: .85rem; }
+.manifest b { font-weight: 400; font-size: 1.6rem; }
+
+#labels { position: absolute; pointer-events: none; overflow: hidden; line-height: 1; }
+#labels > span { position: absolute; left: 0; top: 0; font-family: var(--pix); white-space: nowrap; color: #fff; text-shadow: 1px 1px 0 rgba(0, 0, 0, .55); }
+#labels > .sign { color: #241503; text-shadow: none; font-size: 1.12em; }
+
+.bay { grid-template-columns: auto auto; min-width: 104px; }
+.bay.cation { --face: #8c2431; --hi: #ff9b8f; --lo: #521221; }
+.bay.anion { --face: #1c4f8f; --hi: #8fd0ff; --lo: #113056; }
+.bay.cation:not(:disabled):hover { --face: #a52d3c; }
+.bay.anion:not(:disabled):hover { --face: #2560a8; }
+.bay:disabled { --face: var(--well); color: var(--soft); }
+.bay-ion { font-size: 1.7rem; white-space: nowrap; }
+.bay:disabled .bay-ion { grid-column: 1 / -1; grid-row: 1 / span 2; font-size: 1.3rem; }
+.bay-n { font-size: 1.7rem; }
+.bay:disabled .bay-n, .bay:disabled .minus, .bay:disabled kbd { display: none; }
+.harbor .counter .minus, .harbor .counter kbd { color: #fff; }
+.harbor #target h2 { white-space: normal; }
+
+.tally.pair { grid-template-columns: 1fr 1fr; }
+.tally.pair b { font-size: 1.8rem; line-height: 1.1; }
+.tally.pair .cation { --hi: #ff9b8f; --lo: #6d1629; }
+.tally.pair .anion { --hi: #8fd0ff; --lo: #123a70; }
+.ecard.crate { --face: #8a5630; --hi: #d29a5e; --lo: #54301a; }
+.ecard.big .formula { font-size: 4rem; line-height: 1.15; }
+.nowrap { white-space: nowrap; }
+.labels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 3px; }
+.labels .btn { min-height: 72px; font-size: 2rem; padding-inline: 6px; }
+.labels .btn:disabled { opacity: .4; text-decoration: line-through; }
+.talk { margin: 0; display: grid; gap: 10px; }
+.talk dt { font: 400 1.15rem/1.1 var(--pix); color: var(--gold); }
+.talk dd { margin: 0; }
+.talk .who-louie dt { color: #ffb98a; }
+.talk .who-gremlin dt { color: #d7a6ff; }
+.groups { border-collapse: collapse; font: 400 1.25rem/1.15 var(--pix); }
+.harbor ~ #arena #plan { bottom: 2%; max-width: 98%; }
+.groups th { font-weight: 400; text-align: left; color: var(--gold); }
+.groups th, .groups td { padding: 7px 10px 7px 0; border-bottom: 3px solid var(--ink); }
+.ions { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 14px; background: var(--well); border: 3px solid var(--ink); padding: 10px 14px; line-height: 1.35; }
+.ions li { display: grid; grid-template-columns: 4.2rem 1fr; align-items: baseline; }
+.ions .ion { font-size: 1.35rem; }
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .harbor #counters { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .85fr); }
+  .harbor #check, .harbor #chart { min-width: 0; padding-inline: 2px; font-size: clamp(1.1rem, 5vw, 1.5rem); }
+  .harbor .bay { min-width: 0; grid-template-columns: 1fr 1fr; padding-inline: 3px; }
+  .bay-ion { grid-column: 1 / -1; }
+  .bay .minus { order: -1; grid-row: 2; }
+  .bay-n { grid-area: 2 / 2; }
+  .bay-n { line-height: .8; }
+  .bay-ion, .bay-n { font-size: 1.35rem; }
+  .bay:disabled .bay-ion { font-size: 1.15rem; }
+}
+@media (max-width: 345px) and (orientation: portrait) {
+  .bay-ion, .bay-n { font-size: 1.15rem; }
+  .bay:disabled .bay-ion { font-size: 1.05rem; }
+  .labels .btn { font-size: 1.5rem; }
+  .harbor ~ #arena #plan { font-size: 1.15rem; padding-inline: 10px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .harbor .bay { min-width: 84px; }
+  .tally.pair li { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: 10px; padding: 5px; }
+  .bay-ion, .bay-n { font-size: 1.35rem; }
+  .bay:disabled .bay-ion { font-size: 1.1rem; }
+  .harbor #chart { font-size: 1.2rem; padding-inline: 10px; }
+}
