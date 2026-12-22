@@ -3,14 +3,13 @@
 // sent anywhere, and no name is asked for. With storage blocked the game plays
 // the same and keeps progress for this visit only.
 
-import { STAGES, formId, type Lang, type StageId, type Target } from './chem.ts';
+import { STAGES, formId, type Lang, type Target } from './chem.ts';
 import { STORAGE_PREFIX } from './config.ts';
-import { ALL_COMPOUNDS, HARBOR_STAGES, type Compound, type HarborStageId } from './ionic.ts';
+import { REGISTRY, WORLDS, type AnyStageId, type WorldId } from './registry.ts';
+import { today, type BossId } from './battle.ts';
+import { SCENES, type SceneId } from './story.ts';
 
 const KEY = `${STORAGE_PREFIX}save.v1`;
-
-export type WorldId = 'atom' | 'harbor';
-export type AnyStageId = StageId | HarborStageId;
 
 export interface Best {
   ticks: number;
@@ -18,13 +17,25 @@ export interface Best {
   score: number;
 }
 
+/** How well a stage or a boss went, by accuracy only. */
+export type Stars = 1 | 2 | 3;
+
 export interface Save {
   xp: number;
   /** Ids of every form built, such as "6-14-0" for carbon-14. */
   forms: string[];
-  /** Ids of every compound whose crate was opened, such as "Na:Cl". */
-  compounds: string[];
+  /** What was collected in the other worlds, by id: "Na:Cl" in Ion Harbor, "2H2+O2>2H2O" on Reaction Ridge. */
+  found: Partial<Record<WorldId, string[]>>;
   best: Partial<Record<AnyStageId, Best>>;
+  stars: Partial<Record<AnyStageId, Stars>>;
+  /** The machines repaired, and the final battle. */
+  bosses: Partial<Record<BossId, Stars>>;
+  /** The day each stage was last practiced, counted from 1970. */
+  played: Partial<Record<AnyStageId, number>>;
+  /** Recent mistakes in each stage, so bosses and warm-ups can bring them back. */
+  misses: Partial<Record<AnyStageId, number>>;
+  /** The scenes of the main story already shown. */
+  scenes: SceneId[];
   bestStreak: number;
   coat: string;
   goggles: string;
@@ -33,13 +44,13 @@ export interface Save {
   slow: boolean;
   /** The world last chosen on the menu. */
   world: WorldId;
-  /** The Ion Harbor opening has been shown. */
-  harborSeen: boolean;
+  /** The worlds whose opening scene has been shown. */
+  seen: WorldId[];
 }
 
 export const emptySave = (): Save => ({
-  xp: 0, forms: [], compounds: [], best: {}, bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, slow: false,
-  world: 'atom', harborSeen: false,
+  xp: 0, forms: [], found: {}, best: {}, stars: {}, bosses: {}, played: {}, misses: {}, scenes: [], bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, slow: false,
+  world: 'atom', seen: [],
 });
 
 export interface StorageLike {
@@ -52,10 +63,21 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 const knownIds = (list: unknown, known: readonly string[]): string[] =>
   Array.isArray(list) ? [...new Set(list)].filter((f): f is string => typeof f === 'string' && known.includes(f)) : [];
 
+const asObject = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+
+/** The part of `v` with a number from 1 to `most` for a known id. */
+function numbers<K extends string>(v: unknown, known: readonly K[], most: number): Partial<Record<K, number>> {
+  const from = asObject(v);
+  return Object.fromEntries(known.flatMap((k) => (count(from[k]) >= 1 ? [[k, Math.min(most, count(from[k]))]] : []))) as Partial<Record<K, number>>;
+}
+
+/** The stars a best run is worth, for saves made before there were stars: one miss leaves at least 790 points, two at most 760. */
+const starsFor = (score: number): Stars => (score >= 900 ? 3 : score >= 780 ? 2 : 1);
+
 /** Read a save, keeping every part that makes sense and dropping the rest. */
-export function parseSave(raw: string | null): Save {
+export function parseSave(raw: string | null, day = today()): Save {
   const save = emptySave();
-  let v: Partial<Record<keyof Save, unknown>>;
+  let v: Partial<Record<keyof Save | 'compounds' | 'harborSeen', unknown>>;
   try {
     v = JSON.parse(raw ?? 'null');
   } catch {
@@ -65,21 +87,42 @@ export function parseSave(raw: string | null): Save {
   save.xp = count(v.xp);
   save.bestStreak = count(v.bestStreak);
   save.forms = knownIds(v.forms, ALL_FORMS.map(formId));
-  save.compounds = knownIds(v.compounds, ALL_COMPOUNDS.map((c) => c.id));
+  // Saves made before Reaction Ridge kept Ion Harbor's progress as `compounds` and `harborSeen`.
+  const found = { harbor: v.compounds, ...(v.found && typeof v.found === 'object' ? v.found : {}) } as Partial<Record<WorldId, unknown>>;
+  for (const w of WORLDS) {
+    const list = knownIds(found[w], REGISTRY[w].finds);
+    if (list.length) save.found[w] = list;
+  }
+  save.seen = WORLDS.filter((w) => (Array.isArray(v.seen) && v.seen.includes(w)) || (w === 'harbor' && v.harborSeen === true));
   if (COATS.some((c) => c.id === v.coat && levelFor(save.xp) >= c.level)) save.coat = v.coat as string;
   if (GOGGLES.some((g) => g.id === v.goggles && levelFor(save.xp) >= g.level)) save.goggles = v.goggles as string;
   if (v.lang === 'en' || v.lang === 'es') save.lang = v.lang;
   save.sound = v.sound === true;
   save.slow = v.slow === true;
-  if (v.world === 'harbor') save.world = v.world;
-  save.harborSeen = v.harborSeen === true;
+  save.world = WORLDS.find((w) => w === v.world) ?? 'atom';
   const best = v.best as Partial<Record<AnyStageId, Partial<Best>>> | undefined;
   if (best && typeof best === 'object') {
-    for (const { id, pools } of [...STAGES, ...HARBOR_STAGES]) {
+    for (const { id, pools } of WORLDS.flatMap((w): readonly { id: AnyStageId; pools: readonly unknown[] }[] => REGISTRY[w].stages)) {
       const b = best[id];
       if (!b || !Array.isArray(b.splits) || b.splits.length !== pools.length || !count(b.ticks)) continue;
       save.best[id] = { ticks: count(b.ticks), splits: b.splits.map(count), score: count(b.score) };
     }
+  }
+  const stages = WORLDS.flatMap((w): AnyStageId[] => REGISTRY[w].stages.map((x) => x.id));
+  save.stars = numbers(v.stars, stages, 3) as Save['stars'];
+  save.bosses = numbers(v.bosses, [...WORLDS, 'final'], 3) as Save['bosses'];
+  save.misses = numbers(v.misses, stages, 99);
+  save.played = numbers(v.played, stages, day);
+  for (const id of stages) {
+    const b = save.best[id];
+    if (b) save.stars[id] ??= starsFor(b.score);
+    if (save.stars[id]) save.played[id] ??= day;
+  }
+  save.scenes = knownIds(v.scenes, SCENES) as SceneId[];
+  // Someone who has already played does not need to be told how it began.
+  if (save.xp > 0) {
+    if (!save.scenes.includes('opening')) save.scenes.push('opening');
+    if (!save.seen.includes('atom')) save.seen.unshift('atom');
   }
   return save;
 }
@@ -123,9 +166,9 @@ export class Progress {
     return this.keep(this.data.forms, formId(t));
   }
 
-  /** Note an opened crate. True if its compound is new. */
-  open(c: Compound): boolean {
-    return this.keep(this.data.compounds, c.id);
+  /** Note something collected in another world. True if it is new. */
+  find(world: WorldId, id: string): boolean {
+    return this.keep((this.data.found[world] ??= []), id);
   }
 
   private keep(list: string[], id: string): boolean {
@@ -145,12 +188,49 @@ export class Progress {
   }
 
   /** Count a finished run. True if it is the new best time. A slowed run is not timed against full speed. */
-  finish(id: AnyStageId, run: Best, timed: boolean): boolean {
+  finish(id: AnyStageId, run: Best, timed: boolean, stars: Stars): boolean {
+    this.data.stars[id] = Math.max(stars, this.data.stars[id] ?? 0) as Stars;
+    this.data.played[id] = today();
+    if (stars === 3) this.forgive(id, Math.ceil((this.data.misses[id] ?? 0) / 2));
     const old = this.data.best[id];
     const better = timed && (!old || run.ticks < old.ticks);
     if (better) this.data.best[id] = run;
     this.save();
     return better;
+  }
+
+  /** Note mistakes made in a stage. */
+  slip(id: AnyStageId, n: number): void {
+    if (n > 0) this.data.misses[id] = Math.min(99, (this.data.misses[id] ?? 0) + n);
+    this.save();
+  }
+
+  /** Take mistakes off the list after right answers. */
+  forgive(id: AnyStageId, n: number): void {
+    const left = (this.data.misses[id] ?? 0) - n;
+    if (left > 0) this.data.misses[id] = left;
+    else delete this.data.misses[id];
+    this.save();
+  }
+
+  /** Note that a stage was practiced in a warm-up. */
+  practiced(id: AnyStageId): void {
+    this.data.played[id] = today();
+    this.save();
+  }
+
+  /** Keep the better result against a boss. True if it is the first win. */
+  beat(id: BossId, stars: Stars): boolean {
+    const old = this.data.bosses[id];
+    this.data.bosses[id] = Math.max(stars, old ?? 0) as Stars;
+    this.save();
+    return !old;
+  }
+
+  /** Note that a scene was shown. */
+  watch(...ids: SceneId[]): void {
+    for (const id of ids) if (!this.data.scenes.includes(id)) this.data.scenes.push(id);
+    this.save();
   }
 
   streak(n: number): void {

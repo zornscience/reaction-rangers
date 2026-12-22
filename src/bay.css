@@ -1,0 +1,27 @@
+/* Solution Bay: the graph and its button, and longer gate names than in Spark Station.
+   The class is the world's id. It is not `bay`, because Ion Harbor has one. */
+.solutions #target { justify-content: space-between; }
+.solutions #curve { flex: none; min-width: 84px; }
+.solutions.sorter ~ #arena #labels > .gate-sign { font-size: .94em; }
+.curve { display: block; width: 100%; max-width: 560px; max-height: 58vh; margin-inline: auto; background: var(--well); border: 3px solid var(--ink); font: 400 13px/1 var(--pix); fill: var(--soft); }
+.curve .grid path { stroke: #4a4f91; stroke-width: 1; }
+.curve .grid .fine { stroke: #2c2f64; }
+.curve .lines polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.curve .name { font-size: 15px; paint-order: stroke; stroke: var(--well); stroke-width: 4px; }
+.curve circle { fill: var(--gold); stroke: var(--ink); stroke-width: 2; }
+.curve .dot { fill: var(--gold); font-size: 15px; paint-order: stroke; stroke: var(--well); stroke-width: 4px; }
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .solutions.sorter ~ #arena #labels > .gate-sign { font-size: .78em; }
+}
+/* A phone on its side. The graph also gets the room of its title. */
+@media (max-height: 480px) and (orientation: landscape) {
+  /* Wide enough for the longest gate name from the start, so the bar keeps its height while cards are sent. */
+  .solutions #curve { min-width: 0; padding-inline: 9px; font-size: 1.2rem; }
+  .solutions.sorter .slot { min-width: 95px; padding-inline: 4px; }
+  .solutions.sorter .slot-gate { font-size: .88rem; }
+  .solutions.sorter #counters { gap: 7px; }
+  #card:has(> .curve) { padding-top: 10px; gap: 8px; }
+  #card:has(> .curve) > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #card > .curve { max-height: 66vh; }
+}

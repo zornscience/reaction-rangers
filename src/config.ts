@@ -10,3 +10,6 @@ export const TEST_PAGE_MODE = 'testpage';
 export const STORAGE_PREFIX = 'reaction-rangers.';
 
 export const LICENSE_URL = 'https://creativecommons.org/licenses/by-nc-sa/4.0/';
+
+/** Mole Mines rounds atomic masses to whole numbers, so the math can be done in the head. Set to false for the two decimal places used in class. */
+export const WHOLE_MASSES = true;

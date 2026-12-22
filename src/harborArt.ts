@@ -136,7 +136,7 @@ function dock(w: number): HTMLCanvasElement {
 }
 
 let layers: { key: string; back: HTMLCanvasElement; ships: HTMLCanvasElement; yard: HTMLCanvasElement; dock: HTMLCanvasElement } | null = null;
-function drawHarbor(ctx: Ctx, w: number, h: number, lean: number): void {
+export function drawHarbor(ctx: Ctx, w: number, h: number, lean: number): void {
   const key = `${w}x${h}`;
   if (layers?.key !== key) layers = { key, back: skyAndSea(w, h), ships: ships(w, h), yard: yard(w, h), dock: dock(w) };
   ctx.drawImage(layers.back, 0, 0);

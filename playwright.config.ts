@@ -1,6 +1,9 @@
 import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
 
+// Most tests start past the two scenes of the first visit. story.spec.ts starts with nothing.
+const met = [{ name: 'reaction-rangers.save.v1', value: JSON.stringify({ scenes: ['opening'], seen: ['atom'] }) }];
+
 const local = '/opt/pw-browsers/chromium'; // a preinstalled browser, where there is one
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -9,6 +12,7 @@ export default defineConfig({
   workers: 3,
   use: {
     baseURL: 'http://127.0.0.1:4199/zornscience/reaction-rangers/',
+    storageState: { cookies: [], origins: ['http://127.0.0.1:4199', 'http://127.0.0.1:4198'].map((origin) => ({ origin, localStorage: met })) },
     launchOptions: existsSync(local) ? { executablePath: local } : {},
   },
   // Served from a nested path on purpose: the build must not depend on the site root.

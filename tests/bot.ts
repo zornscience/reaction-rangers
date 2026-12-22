@@ -2,9 +2,19 @@
 // ones it does not, jumps sparks (or runs into them when it has electrons to
 // lose), and puts back what it caught by accident.
 
+export { solution } from '../src/heightsSim.ts';
 import { solve, type Particle, type Target } from '../src/chem.ts';
+import type { Target as HeightsTarget } from '../src/electrons.ts';
+import type { Equation } from '../src/equations.ts';
+import type { ForestSim } from '../src/forestSim.ts';
 import type { HarborSim, Token } from '../src/harborSim.ts';
+import { solution, type HeightsSim } from '../src/heightsSim.ts';
 import { ratio, type Compound, type Ion } from '../src/ionic.ts';
+import type { MinerSim } from '../src/minerSim.ts';
+import { answerFor, type ForestTarget } from '../src/molecules.ts';
+import type { RidgeSim } from '../src/ridgeSim.ts';
+import type { Tray } from '../src/sorter.ts';
+import type { SorterSim } from '../src/sorterSim.ts';
 import { PLAYER, type Sim, type SimInput } from '../src/sim.ts';
 
 export function botInput(sim: Sim, target: Target): SimInput {
@@ -52,4 +62,101 @@ export function harborInput(sim: HarborSim, target: Compound): SimInput {
   const gap = at(best) - me;
   if (Math.abs(gap) < best.w / 2 - 6 && clear(best) && !sim.shot) return go(0, true);
   return go(gap > 4 ? 1 : gap < -4 ? -1 : 0);
+}
+
+/** A scripted player for the gorge. It lays only planks the answer needs. */
+export function ridgeInput(sim: RidgeSim, eq: Equation): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, lay = false): SimInput => ({ dir, jumpHeld: lay, jumpPressed: lay });
+  const danger = sim.rocks.find((r) => Math.abs(r.x - me) < 24 && r.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  const short = sim.piers.map((p, i) => ({ p, i })).filter(({ i }) => sim.stacks[i]! < eq.answer[i]!);
+  const best = short.sort((a, b) => Math.abs(a.p.x - me) - Math.abs(b.p.x - me))[0];
+  if (!best) return go(0);
+  const gap = best.p.x - me;
+  if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.laying === 0);
+  return go(gap > 0 ? 1 : -1);
+}
+
+/** Where the first pick is that the goal does not need, or -1. */
+export function minerExtra(picks: readonly number[], goal: readonly number[]): number {
+  const left = [...goal];
+  return picks.findIndex((p) => {
+    const at = left.indexOf(p);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+}
+
+/** A scripted player for Mole Miner. `goal` is the tunnels a right cart comes from. */
+export function minerInput(sim: MinerSim, goal: readonly number[]): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, dig = false): SimInput => ({ dir, jumpHeld: dig, jumpPressed: dig });
+  const danger = sim.rocks.find((r) => Math.abs(r.x - me) < 24 && r.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  const need = (i: number): number => goal.filter((g) => g === i).length - sim.counts[i]!;
+  const best = sim.tunnels.map((t, i) => ({ t, i })).filter(({ i }) => need(i) > 0).sort((a, b) => Math.abs(a.t.x - me) - Math.abs(b.t.x - me))[0];
+  if (!best) return go(0);
+  const gap = best.t.x - me;
+  if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.digging === 0);
+  return go(gap > 0 ? 1 : -1);
+}
+
+/** A scripted player for any world with Reaction Sorter. It sends each card to its own gate. */
+export function sorterInput(sim: SorterSim, tray: Tray): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, send = false): SimInput => ({ dir, jumpHeld: send, jumpPressed: send });
+  const danger = sim.sparks.find((s) => Math.abs(s.x - me) < 24 && s.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  if (sim.current === null) return go(0);
+  const goal = tray.gates.indexOf(tray.cards[sim.current]!.gate);
+  const gap = sim.gates[goal]!.x - me;
+  if (Math.abs(gap) < 16 && sim.near === goal) return go(0, !sim.sending);
+  return go(gap > 0 ? 1 : -1);
+}
+
+/** The station of an electron too many, which a late key press can send, or -1. */
+export function heightsExtra(sim: HeightsSim, t: HeightsTarget): number {
+  const goal = solution(sim, t);
+  const slot = goal.findIndex((n, i) => sim.slots[i]! > n);
+  return slot < 0 ? -1 : (sim.rooms[slot]?.col ?? slot);
+}
+
+export function heightsInput(sim: HeightsSim, t: HeightsTarget): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, press = false): SimInput => ({ dir, jumpHeld: press, jumpPressed: press });
+  const danger = sim.bolts.find((b) => Math.abs(b.x - me) < 24 && b.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  const extra = heightsExtra(sim, t);
+  let to: number;
+  if (extra >= 0) to = extra;
+  else if (sim.mode === 'trends') {
+    const wrong = sim.order.findIndex((s, i) => s !== t.atoms[i]);
+    if (wrong < 0) return go(0, sim.held !== null);
+    // Pick up the first atom that is out of place and swap it into its own.
+    to = sim.held === null ? wrong : t.atoms.indexOf(sim.order[sim.held]!);
+  } else {
+    const goal = solution(sim, t);
+    const short = goal.flatMap((n, i) => (sim.slots[i]! < n ? [sim.rooms[i]?.col ?? i] : []));
+    if (!short.length) return go(0);
+    to = short.sort((a, b) => Math.abs(sim.stations[a]!.x - me) - Math.abs(sim.stations[b]!.x - me))[0]!;
+  }
+  const gap = sim.stations[to]!.x - me;
+  if (Math.abs(gap) >= 8 || sim.near !== to) return go(gap > 0 ? 1 : -1);
+  return go(0, extra < 0 && sim.sending === 0); // at an extra electron he waits for it to be taken back
+}
+
+/** A scripted player for the clearing. It places only what the answer needs. */
+export function forestInput(sim: ForestSim, target: ForestTarget): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, put = false): SimInput => ({ dir, jumpHeld: put, jumpPressed: put });
+  const danger = sim.burrs.find((b) => Math.abs(b.x - me) < 24 && b.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  const goal = answerFor(target);
+  const open = sim.stumps.map((x, i) => ({ x, i })).filter(({ i }) => sim.vals[i] !== goal[i]);
+  const best = open.sort((a, b) => Math.abs(a.x - me) - Math.abs(b.x - me))[0];
+  if (!best) return go(0);
+  const gap = best.x - me;
+  if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.placing === 0);
+  return go(gap > 0 ? 1 : -1);
 }
