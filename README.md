@@ -7,6 +7,7 @@ It looks like a 16-bit console game: layered pixel art, a small palette and a pi
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
 This is a prototype with six worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Mole Mines** (Mole Miner), **Spark Station** (Reaction Sorter) and **Solution Bay** (both of those modes). XP, coats and goggles are shared.
+This is a prototype with five worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Spark Station** (Reaction Sorter) and **Energy Volcano** (Reaction Sorter). XP, coats and goggles are shared.
 
 ## Play it on your computer
 
@@ -18,6 +19,7 @@ npm run play
 ```
 
 Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge`, `?world=mines`, `?world=spark` or `?world=solutions` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor`, `?world=ridge`, `?world=spark` or `?world=volcano` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
 ## Test page
 
@@ -187,6 +189,21 @@ The Gremlin has been pouring the tide pools into each other. The first two stage
 | 4 Acids, bases and pH | 0.001 M HCl has a pH of 3 | 8.6 Classifying Acids & Bases, 8.7 pH Calculations |
 
 `src/bay.ts` shows how one world can run two modes. Each half gets every stage and hands over the ones that belong to the other, and `BayGame` passes the page's calls to the half that is playing. The world's id is `solutions`, because Ion Harbor's styles already use the class `bay`.
+## Energy Volcano: Reaction Sorter
+
+The Gremlin's own workshop, where heat flows the wrong way through the machines. It plays like Spark Station. Students compare and count, and never calculate.
+
+| Stage | Skill | Trays |
+| --- | --- | --- |
+| Heat in or out | Exothermic or endothermic | Everyday changes, the sign of ΔH, heat written in the equation, bonds broken and formed, reactions run backward |
+| Energy hills | Read a potential energy diagram | The curve alone, an arrow for E<sub>a</sub> or ΔH, arrows that show neither, what a catalyst changes |
+| Faster or slower | Collision theory | Changes in the lab and at home, single collisions, numbers, particles |
+| Shift the balance | Le Châtelier's principle | Add or remove, heat or cool, volume, changes with no shift, Q against K |
+
+- The question on the screen follows the tray, because one stage asks more than one thing.
+- The first miss asks a question about one wrong card. The second miss on the same tray gives all the answers with reasons.
+- Heats of reaction are rounded table values. Bond energies are averages.
+- The rules follow lessons 8.1, 8.5 and 9.1 on zornscience.org.
 
 ## Reuse Reaction Sorter
 
@@ -229,6 +246,8 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/redox.ts`: charges, oxidation numbers, what is oxidized or reduced, and the cards. No display code.
 - `src/spark.ts`, `src/sparkArt.ts`, `src/sparkStrings.ts`: Spark Station's screen, pictures and words.
 - `src/solutions.ts`: molarity and dilution questions, solubility curves, acids, bases and pH. `src/bay.ts`, `src/bayArt.ts`, `src/bayStrings.ts`, `src/bay.css`: Solution Bay's screen, pictures, words and styles.
+- `src/energy.ts`: the reactions, diagrams and equilibria of Energy Volcano, and its stages.
+- `src/volcano.ts`, `src/volcanoArt.ts`, `src/volcanoStrings.ts`, `src/volcano.css`: Energy Volcano's screen, pictures and words.
 - `src/world.ts`: what every world after Atom City shares. `src/registry.ts`: the list of worlds, their stages and what can be collected.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.

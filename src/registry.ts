@@ -3,6 +3,7 @@
 // can use it. The game class of each world is listed in main.ts.
 
 import { STAGES } from './chem.ts';
+import { ALL_ENERGY, ENERGY_STAGES } from './energy.ts';
 import { ALL_EQUATIONS, RIDGE_STAGES } from './equations.ts';
 import { ALL_COMPOUNDS, HARBOR_STAGES } from './ionic.ts';
 import { ALL_FINDS, MINE_STAGES } from './moles.ts';
@@ -18,6 +19,7 @@ export const REGISTRY = {
   mines: { stages: MINE_STAGES, finds: ids(ALL_FINDS) },
   spark: { stages: REDOX_STAGES, finds: ids(ALL_REDOX) },
   solutions: { stages: BAY_STAGES, finds: ids(ALL_BAY_FINDS) },
+  volcano: { stages: ENERGY_STAGES, finds: ids(ALL_ENERGY) },
 } as const;
 
 export type WorldId = keyof typeof REGISTRY;
