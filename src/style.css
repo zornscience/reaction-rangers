@@ -334,7 +334,7 @@ footer a { color: #fff; }
 .talk .who-louie dt { color: #ffb98a; }
 .talk .who-gremlin dt { color: #d7a6ff; }
 .groups { border-collapse: collapse; font: 400 1.25rem/1.15 var(--pix); }
-.harbor ~ #arena #plan { bottom: 2%; max-width: 98%; }
+.guest ~ #arena #plan { bottom: 2%; max-width: 98%; }
 .groups th { font-weight: 400; text-align: left; color: var(--gold); }
 .groups th, .groups td { padding: 7px 10px 7px 0; border-bottom: 3px solid var(--ink); }
 .ions { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 14px; background: var(--well); border: 3px solid var(--ink); padding: 10px 14px; line-height: 1.35; }
@@ -364,4 +364,50 @@ footer a { color: #fff; }
   .bay-ion, .bay-n { font-size: 1.35rem; }
   .bay:disabled .bay-ion { font-size: 1.1rem; }
   .harbor #chart { font-size: 1.2rem; padding-inline: 10px; }
+}
+
+/* Reaction Ridge ----------------------------------------------------------- */
+#labels > .pier-sign { color: #241503; text-shadow: none; pointer-events: auto; cursor: help; padding: .1em .2em; }
+#labels > .mark { font-size: 1.15em; text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink); }
+.atoms { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; font: 400 1.35rem/1 var(--pix); }
+.atoms li { padding: 3px 8px 5px; background: var(--well); border: 2px solid var(--ink); white-space: nowrap; }
+.atoms b { font-weight: 400; color: var(--gold); }
+/* Room for two digits, so the bar keeps its size while the counts change. */
+.atoms u { display: inline-block; min-width: 1.05em; text-align: center; text-decoration: none; }
+.atoms i { font-style: normal; color: var(--soft); }
+.pier { grid-template-columns: auto auto; min-width: 92px; --face: #6b4226; --hi: #c98d58; --lo: #3f2514; }
+.pier:not(:disabled):hover { --face: #7f5130; }
+.pier .formula { font-size: 1.3rem; line-height: 1.1; }
+.pier b { font-size: 1.8rem; }
+.ridge .counter .minus, .ridge .counter kbd { color: #fff; }
+.atoms-tally { grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 11px; }
+.atoms-tally b { font-size: 1.7rem; white-space: nowrap; }
+#card .formula { white-space: normal; }
+.types .btn { min-height: 54px; font-size: 1.35rem; white-space: normal; }
+.ecard.bridge { --face: #8a5630; --hi: #d29a5e; --lo: #54301a; }
+.ecard.bridge .formula { font-size: 1.9rem; line-height: 1.2; }
+.manifest.equations { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); font-size: 1.25rem; }
+.manifest.equations .formula { white-space: normal; }
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .ridge #counters { display: grid; grid-template-columns: repeat(var(--piers), minmax(0, 1fr)); }
+  .ridge #check { grid-column: 1 / -1; min-height: 44px; padding-block: 4px 5px; }
+  .pier { min-width: 0; padding-inline: 2px; gap: 0 4px; }
+  .pier .formula { grid-column: 1 / -1; font-size: clamp(1rem, 4.6vw, 1.3rem); }
+  .pier b { font-size: 1.5rem; }
+  .pier .minus { order: 1; }
+  .atoms { font-size: 1.2rem; }
+  .atoms li { padding-inline: 5px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .pier { min-width: 58px; }
+  .ridge ~ #arena #plan { max-width: 54%; font-size: 1.15rem; }
+  .types { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .atoms-tally li { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: 6px; padding: 4px; }
+  .pier .formula { display: none; }
+  .atoms { font-size: 1.05rem; gap: 2px 4px; margin-top: 2px; }
+  .atoms li { padding: 1px 4px 2px; border-width: 1px; }
+}
+@media (max-width: 345px) and (orientation: portrait) {
+  #card .types .btn { font-size: 1.12rem; padding-inline: 4px; }
 }

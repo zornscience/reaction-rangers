@@ -178,15 +178,15 @@ describe('words and saving', () => {
     for (const lang of ['en', 'es'] as const) for (const key of ['busyPop', 'fullPop', 'lostPop'] as const) for (const ch of HARBOR[lang][key]) expect(FONT_CHARS, ch).toContain(ch);
   });
   it('keeps a save made before Ion Harbor existed, and saves opened crates', () => {
-    const { compounds: _c, world: _w, harborSeen: _h, ...old } = { ...emptySave(), xp: 320, forms: ['6-12-0'], lang: 'es' };
+    const { found: _f, world: _w, seen: _s, ...old } = { ...emptySave(), xp: 320, forms: ['6-12-0'], lang: 'es' };
     const save = parseSave(JSON.stringify(old));
-    expect([save.xp, save.forms, save.lang, save.world, save.compounds]).toEqual([320, ['6-12-0'], 'es', 'atom', []]);
+    expect([save.xp, save.forms, save.lang, save.world, save.found]).toEqual([320, ['6-12-0'], 'es', 'atom', {}]);
     expect(ALL_FORMS).toHaveLength(36);
     const box = new Map<string, string>();
     const storage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
     const p = new Progress(storage);
-    expect([p.open(get('Na:Cl')), p.open(get('Na:Cl'))]).toEqual([true, false]);
-    expect(new Progress(storage).data.compounds).toEqual(['Na:Cl']);
-    expect(parseSave('{"compounds":["Na:Cl","x",3],"world":"moon"}')).toMatchObject({ compounds: ['Na:Cl'], world: 'atom' });
+    expect([p.find('harbor', 'Na:Cl'), p.find('harbor', 'Na:Cl')]).toEqual([true, false]);
+    expect(new Progress(storage).data.found.harbor).toEqual(['Na:Cl']);
+    expect(parseSave('{"compounds":["Na:Cl","x",3],"world":"moon"}')).toMatchObject({ found: { harbor: ['Na:Cl'] }, world: 'atom' });
   });
 });

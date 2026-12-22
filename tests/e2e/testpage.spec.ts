@@ -1,6 +1,7 @@
 // The build that goes on GitHub Pages, served at the path it has there.
 
 import { expect, test } from '@playwright/test';
+import { WORLDS } from '../../src/registry.ts';
 
 const PAGE = 'http://127.0.0.1:4198/reaction-rangers/';
 
@@ -15,7 +16,7 @@ test('test page keeps out of search and says it is a test', async ({ page, reque
   }
 });
 
-test('test page installs under its own path and both worlds open offline', async ({ page, context }) => {
+test('test page installs under its own path and every world opens offline', async ({ page, context }) => {
   await page.goto(PAGE);
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
   expect(scope).toBe(PAGE);
@@ -25,7 +26,7 @@ test('test page installs under its own path and both worlds open offline', async
   expect(manifest.name).toContain('(test)');
   expect([manifest.start_url, manifest.scope, manifest.id].map((p: string) => new URL(p, url).href)).toEqual([PAGE, PAGE, PAGE]);
   await context.setOffline(true);
-  for (const world of ['atom', 'harbor']) {
+  for (const world of WORLDS) {
     await page.goto(`${PAGE}?world=${world}`);
     await expect(page.locator(`#world-${world}`)).toHaveAttribute('aria-pressed', 'true');
     await page.click('#stage-0');

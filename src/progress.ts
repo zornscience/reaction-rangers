@@ -3,14 +3,11 @@
 // sent anywhere, and no name is asked for. With storage blocked the game plays
 // the same and keeps progress for this visit only.
 
-import { STAGES, formId, type Lang, type StageId, type Target } from './chem.ts';
+import { STAGES, formId, type Lang, type Target } from './chem.ts';
 import { STORAGE_PREFIX } from './config.ts';
-import { ALL_COMPOUNDS, HARBOR_STAGES, type Compound, type HarborStageId } from './ionic.ts';
+import { REGISTRY, WORLDS, type AnyStageId, type WorldId } from './registry.ts';
 
 const KEY = `${STORAGE_PREFIX}save.v1`;
-
-export type WorldId = 'atom' | 'harbor';
-export type AnyStageId = StageId | HarborStageId;
 
 export interface Best {
   ticks: number;
@@ -22,8 +19,8 @@ export interface Save {
   xp: number;
   /** Ids of every form built, such as "6-14-0" for carbon-14. */
   forms: string[];
-  /** Ids of every compound whose crate was opened, such as "Na:Cl". */
-  compounds: string[];
+  /** What was collected in the other worlds, by id: "Na:Cl" in Ion Harbor, "2H2+O2>2H2O" on Reaction Ridge. */
+  found: Partial<Record<WorldId, string[]>>;
   best: Partial<Record<AnyStageId, Best>>;
   bestStreak: number;
   coat: string;
@@ -33,13 +30,13 @@ export interface Save {
   slow: boolean;
   /** The world last chosen on the menu. */
   world: WorldId;
-  /** The Ion Harbor opening has been shown. */
-  harborSeen: boolean;
+  /** The worlds whose opening scene has been shown. */
+  seen: WorldId[];
 }
 
 export const emptySave = (): Save => ({
-  xp: 0, forms: [], compounds: [], best: {}, bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, slow: false,
-  world: 'atom', harborSeen: false,
+  xp: 0, forms: [], found: {}, best: {}, bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, slow: false,
+  world: 'atom', seen: [],
 });
 
 export interface StorageLike {
@@ -55,7 +52,7 @@ const knownIds = (list: unknown, known: readonly string[]): string[] =>
 /** Read a save, keeping every part that makes sense and dropping the rest. */
 export function parseSave(raw: string | null): Save {
   const save = emptySave();
-  let v: Partial<Record<keyof Save, unknown>>;
+  let v: Partial<Record<keyof Save | 'compounds' | 'harborSeen', unknown>>;
   try {
     v = JSON.parse(raw ?? 'null');
   } catch {
@@ -65,17 +62,22 @@ export function parseSave(raw: string | null): Save {
   save.xp = count(v.xp);
   save.bestStreak = count(v.bestStreak);
   save.forms = knownIds(v.forms, ALL_FORMS.map(formId));
-  save.compounds = knownIds(v.compounds, ALL_COMPOUNDS.map((c) => c.id));
+  // Saves made before Reaction Ridge kept Ion Harbor's progress as `compounds` and `harborSeen`.
+  const found = { harbor: v.compounds, ...(v.found && typeof v.found === 'object' ? v.found : {}) } as Partial<Record<WorldId, unknown>>;
+  for (const w of WORLDS) {
+    const list = knownIds(found[w], REGISTRY[w].finds);
+    if (list.length) save.found[w] = list;
+  }
+  save.seen = WORLDS.filter((w) => (Array.isArray(v.seen) && v.seen.includes(w)) || (w === 'harbor' && v.harborSeen === true));
   if (COATS.some((c) => c.id === v.coat && levelFor(save.xp) >= c.level)) save.coat = v.coat as string;
   if (GOGGLES.some((g) => g.id === v.goggles && levelFor(save.xp) >= g.level)) save.goggles = v.goggles as string;
   if (v.lang === 'en' || v.lang === 'es') save.lang = v.lang;
   save.sound = v.sound === true;
   save.slow = v.slow === true;
-  if (v.world === 'harbor') save.world = v.world;
-  save.harborSeen = v.harborSeen === true;
+  save.world = WORLDS.find((w) => w === v.world) ?? 'atom';
   const best = v.best as Partial<Record<AnyStageId, Partial<Best>>> | undefined;
   if (best && typeof best === 'object') {
-    for (const { id, pools } of [...STAGES, ...HARBOR_STAGES]) {
+    for (const { id, pools } of WORLDS.flatMap((w): readonly { id: AnyStageId; pools: readonly unknown[] }[] => REGISTRY[w].stages)) {
       const b = best[id];
       if (!b || !Array.isArray(b.splits) || b.splits.length !== pools.length || !count(b.ticks)) continue;
       save.best[id] = { ticks: count(b.ticks), splits: b.splits.map(count), score: count(b.score) };
@@ -123,9 +125,9 @@ export class Progress {
     return this.keep(this.data.forms, formId(t));
   }
 
-  /** Note an opened crate. True if its compound is new. */
-  open(c: Compound): boolean {
-    return this.keep(this.data.compounds, c.id);
+  /** Note something collected in another world. True if it is new. */
+  find(world: WorldId, id: string): boolean {
+    return this.keep((this.data.found[world] ??= []), id);
   }
 
   private keep(list: string[], id: string): boolean {

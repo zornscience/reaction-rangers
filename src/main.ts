@@ -7,18 +7,18 @@ import {
   type Lang, type Particle, type StageId, type Target,
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
-import { HarborGame, type Shell } from './harbor.ts';
-import { drawHarborScene } from './harborArt.ts';
-import { HARBOR } from './harborStrings.ts';
+import { HarborGame } from './harbor.ts';
 import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
-import { ALL_COMPOUNDS, HARBOR_STAGES, IONS, compoundName, formulaOf, ionHtml, type HarborStageId } from './ionic.ts';
 import { DT, FixedStepClock } from './loop.ts';
 import { Louie } from './louie.ts';
-import { ALL_FORMS, COATS, GOGGLES, Progress, levelFor, xpFor, type AnyStageId, type Gear, type WorldId } from './progress.ts';
+import { ALL_FORMS, COATS, GOGGLES, Progress, levelFor, xpFor, type Gear } from './progress.ts';
+import { REGISTRY, WORLDS, type AnyStageId, type WorldId } from './registry.ts';
+import { RidgeGame } from './ridge.ts';
 import { HEARTS, Run, type Attempt } from './run.ts';
 import { PLAYER, Sim, type SimEvent } from './sim.ts';
 import { STRINGS, capital, explain, fill, formName, recipe } from './strings.ts';
+import type { Shell, World } from './world.ts';
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector<T>(sel)!;
 const home = $('#home');
@@ -33,10 +33,7 @@ const live = $('#live');
 const ctx = canvas.getContext('2d')!;
 
 const PARTICLES = ['p', 'n', 'e'] as const;
-const LESSONS: Record<WorldId, { unit: string; pages: string[] }> = {
-  atom: { unit: 'unit-1-atomic-structure', pages: ['atomic-structure', 'ions', 'average-atomic-mass'] },
-  harbor: { unit: 'unit-3-ionic-bonding', pages: ['valence-electrons-and-predicting-charge', 'binary-compounds', 'ternary-compounds', 'transition-metals'] },
-};
+const ATOM_LESSONS = { unit: 'unit-1-atomic-structure', pages: ['atomic-structure', 'ions', 'average-atomic-mass'] };
 const query = new URLSearchParams(location.search);
 const calmQuery = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -55,9 +52,8 @@ const clock = new FixedStepClock();
 
 const asked = query.get('lang');
 let lang: Lang = asked === 'es' || asked === 'en' ? asked : progress.data.lang ?? (navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en');
-// A link can open a world directly: ?world=harbor
-const askedWorld = query.get('world');
-if (askedWorld === 'atom' || askedWorld === 'harbor') progress.data.world = askedWorld;
+// A link can open a world directly: ?world=ridge
+progress.data.world = WORLDS.find((w) => w === query.get('world')) ?? progress.data.world;
 const s = (): (typeof STRINGS)['en'] => STRINGS[lang];
 
 let sim: Sim | null = null;
@@ -99,28 +95,33 @@ function say(text: string): void {
   requestAnimationFrame(() => (live.textContent = text));
 }
 
+/** The world being played, or null for Atom City, which this file runs itself. */
+const visiting = (): World | null => Object.values(guests).find((g) => g.sim) ?? null;
+const wordsOf = (w: WorldId) => (w === 'atom' ? s() : guests[w].h);
+
 // Menu ----------------------------------------------------------------------
 
 function showHome(focus?: string): void {
   mode = 'home';
   sim = null;
   run = null;
-  harbor.leave();
-  hud.classList.remove('harbor');
+  for (const g of Object.values(guests)) g.leave();
+  hud.className = '';
   hideCard();
   play.hidden = true;
   home.hidden = false;
   const { world } = progress.data;
-  const isHarbor = world === 'harbor';
-  const words = isHarbor ? HARBOR[lang] : s();
+  const words = wordsOf(world);
+  const guest = world === 'atom' ? null : guests[world];
   document.title = `${words.mode} | ${GAME_TITLE}`;
   document.documentElement.lang = lang === 'es' ? 'es-MX' : 'en';
   const d = progress.data;
   const level = levelFor(d.xp);
   const [from, to] = [xpFor(level), xpFor(level + 1)];
-  const base = `https://zornscience.org${lang === 'es' ? '/es' : ''}/science/chemistry/${LESSONS[world].unit}/`;
-  const stages: readonly { id: AnyStageId }[] = isHarbor ? HARBOR_STAGES : STAGES;
-  const stageName = (id: AnyStageId): string => (isHarbor ? HARBOR[lang].stageInfo[id as HarborStageId] : s().stageInfo[id as StageId]).name;
+  const lessons = guest?.lessons ?? ATOM_LESSONS;
+  const base = `https://zornscience.org${lang === 'es' ? '/es' : ''}/science/chemistry/${lessons.unit}/`;
+  const stages: readonly { id: AnyStageId }[] = REGISTRY[world].stages;
+  const stageInfo: Partial<Record<AnyStageId, { name: string }>> = words.stageInfo;
 
   home.innerHTML = `
     <header class="bar">
@@ -136,17 +137,17 @@ function showHome(focus?: string): void {
       <div class="scene"><canvas id="scene" aria-hidden="true"></canvas></div>
       <div class="hero-text"><p class="game-title">${GAME_TITLE}</p><h1>${words.mode}</h1><p>${words.story}</p></div>
     </section>
-    <nav class="worlds" aria-label="${s().worlds}">${(['atom', 'harbor'] as const).map((w) =>
-      `<button type="button" class="btn world" id="world-${w}" aria-pressed="${w === world}"><b>${w === 'atom' ? s().world : HARBOR[lang].world}</b><span>${w === 'atom' ? s().mode : HARBOR[lang].mode}</span></button>`).join('')}${isHarbor ? button('story', HARBOR[lang].opening, 'quiet') : ''}</nav>
+    <nav class="worlds" aria-label="${s().worlds}">${WORLDS.map((w) =>
+      `<button type="button" class="btn world" id="world-${w}" aria-pressed="${w === world}"><b>${wordsOf(w).world}</b><span>${wordsOf(w).mode}</span></button>`).join('')}${guest ? button('story', guest.h.opening, 'quiet') : ''}</nav>
     <section class="stages" aria-labelledby="stages-h">
       <h2 id="stages-h">${s().stages}</h2>
       <ol>${stages.map((st, i) => {
         const best = d.best[st.id];
-        return `<li><button type="button" class="stage stage-${i + 1}" id="stage-${i}"><span class="stage-pic">${stagePicture(st.id)}</span><span class="stage-name"><small>${fill(s().stage, { n: i + 1 })}</small><b>${stageName(st.id)}</b><span>${best ? fill(s().best, { t: time(best.ticks) }) : s().bestNone}</span></span></button></li>`;
+        return `<li><button type="button" class="stage stage-${i + 1}" id="stage-${i}"><span class="stage-pic"><span aria-hidden="true">${guest ? guest.picture(st.id) : atomPicture(st.id as StageId)}</span></span><span class="stage-name"><small>${fill(s().stage, { n: i + 1 })}</small><b>${stageInfo[st.id]!.name}</b><span>${best ? fill(s().best, { t: time(best.ticks) }) : s().bestNone}</span></span></button></li>`;
       }).join('')}</ol>
     </section>
     <div class="lower">
-      ${isHarbor ? manifestPanel() : tablePanel()}
+      ${guest ? foundPanel(guest) : tablePanel()}
       <section class="locker" aria-labelledby="locker-h">
         <h2 id="locker-h">${s().locker}</h2>
         <div class="xp"><b>${fill(s().level, { n: level })}</b><span>${fill(s().xpToGo, { n: to - d.xp, m: level + 1 })}</span>
@@ -162,12 +163,12 @@ function showHome(focus?: string): void {
     <section class="settings">
       <div class="row">${button('sound', d.sound ? s().soundOn : s().soundOff, 'quiet')}${button('slow', d.slow ? s().slowOn : s().slowOff, 'quiet')}${button('reset', s().reset, 'quiet')}</div>
       <p>${s().slowNote} ${progress.persistent ? s().savedHere : s().notSaved}</p>
-      <p class="lessons"><b>${s().lessons}:</b> ${LESSONS[world].pages.map((l, i) => `<a href="${base}${l}/">${words.lessonNames[i]}</a>`).join(' ')}</p>
+      <p class="lessons"><b>${s().lessons}:</b> ${lessons.pages.map((l, i) => `<a href="${base}${l}/">${words.lessonNames[i]}</a>`).join(' ')}</p>
     </section>
     <footer>ZornScience | <a href="${LICENSE_URL}">CC BY-NC-SA 4.0</a> | <a href="https://zornscience.org">zornscience.org</a></footer>`;
 
   for (const l of ['en', 'es'] as const) $(`#lang-${l}`).onclick = () => setLang(l, `#lang-${l}`);
-  for (const w of ['atom', 'harbor'] as const) {
+  for (const w of WORLDS) {
     $(`#world-${w}`).onclick = () => {
       progress.data.world = w;
       progress.save();
@@ -175,8 +176,8 @@ function showHome(focus?: string): void {
       showHome(`#world-${w}`);
     };
   }
-  stages.forEach((_, i) => ($(`#stage-${i}`).onclick = () => (isHarbor ? harbor.enter(i) : brief(i))));
-  if (isHarbor) $('#story').onclick = () => harbor.scene(() => showHome('#story'), '#story');
+  stages.forEach((_, i) => ($(`#stage-${i}`).onclick = () => (guest ? guest.enter(i) : brief(i))));
+  if (guest) $('#story').onclick = () => guest.scene(() => showHome('#story'), '#story');
   else for (const e of ELEMENTS) $(`#el-${e.z}`).onclick = () => showCards(e.z);
   for (const g of [...COATS, ...GOGGLES]) {
     $(`#${g.kind}-${g.id}`).onclick = () => {
@@ -214,32 +215,19 @@ function tablePanel(): string {
   </section>`;
 }
 
-/** Every compound whose crate has been opened. */
-function manifestPanel(): string {
-  const h = HARBOR[lang];
-  const got = ALL_COMPOUNDS.filter((c) => progress.data.compounds.includes(c.id));
-  return `<section class="table" aria-labelledby="table-h">
-    <h2 id="table-h">${h.manifest}</h2>
-    <p>${fill(h.manifestNote, { n: got.length, m: ALL_COMPOUNDS.length })} ${got.length ? '' : h.manifestNone}</p>
-    <ul class="manifest">${got.map((c) => `<li><b class="formula">${formulaOf(c)}</b><span>${compoundName(c, lang)}</span></li>`).join('')}</ul>
-  </section>`;
+function foundPanel(world: World): string {
+  const { title, note, list } = world.collection();
+  return `<section class="table" aria-labelledby="table-h"><h2 id="table-h">${title}</h2><p>${note}</p>${list}</section>`;
 }
 
-function stagePicture(id: AnyStageId): string {
-  const T = (z: number, a: number, charge: number): Target => ({ z, a, charge });
-  const e = (t: Target): string => elementFor(t.z)!.symbol;
-  const ions = (...ids: string[]): string => ids.map((i) => `<b>${ionHtml(IONS.get(i)!)}</b>`).join('&nbsp;');
-  const pictures: Record<AnyStageId, string> = {
+/** The pictures on Atom City's stage buttons. */
+function atomPicture(id: StageId): string {
+  return {
     neutral: `${glyph('p')}${glyph('n')}${glyph('e')}`,
-    isotopes: `<b>${e(T(6, 14, 0))}-14</b>`,
-    ions: `<b>Na<sup>+</sup></b>`,
-    symbols: `<span class="nums"><sup>27</sup><sub>13</sub></span><b>Al<sup>3+</sup></b>`,
-    equal: ions('Na', 'Cl'),
-    ratio: '<b>MgCl<sub>2</sub></b>',
-    poly: ions('NO3'),
-    metals: ions('Fe3'),
-  };
-  return `<span aria-hidden="true">${pictures[id]}</span>`;
+    isotopes: '<b>C-14</b>',
+    ions: '<b>Na<sup>+</sup></b>',
+    symbols: '<span class="nums"><sup>27</sup><sub>13</sub></span><b>Al<sup>3+</sup></b>',
+  }[id];
 }
 
 function drawHomeArt(): void {
@@ -253,7 +241,8 @@ function drawHomeArt(): void {
   scene.height = Math.ceil((h * devicePixelRatio) / k);
   scene.style.width = `${(scene.width * k) / devicePixelRatio}px`;
   scene.style.height = `${(scene.height * k) / devicePixelRatio}px`;
-  (progress.data.world === 'harbor' ? drawHarborScene : drawMenuScene)(scene.getContext('2d')!, scene.width, scene.height, progress.data);
+  const { world } = progress.data;
+  (world === 'atom' ? drawMenuScene : guests[world].drawMenu)(scene.getContext('2d')!, scene.width, scene.height, progress.data);
   drawPortrait($<HTMLCanvasElement>('#portrait').getContext('2d')!, progress.data);
 }
 
@@ -421,7 +410,8 @@ function showTarget(): void {
 }
 
 function updateHud(): void {
-  if (harbor.sim) return harbor.updateHud();
+  const guest = visiting();
+  if (guest) return guest.updateHud();
   if (!sim || !run) return;
   for (const k of PARTICLES) {
     const n = sim.counts[k];
@@ -508,7 +498,8 @@ const soundAction = {
 };
 
 function pause(): void {
-  if (harbor.sim) return harbor.pause();
+  const guest = visiting();
+  if (guest) return guest.pause();
   if (mode !== 'play' || !run) return;
   mode = 'card';
   const t = run.target;
@@ -639,12 +630,12 @@ function stageClear(r: Attempt<{ id: AnyStageId }, unknown>, ticks: number, name
 /** Wide screens get a 480 x 270 arena. Upright phones get a narrower, taller one, so nothing shrinks. */
 function arenaSize(): { w: number; h: number } {
   const { clientWidth: w, clientHeight: h } = arena;
-  if (!w || !h || w / h > 1.25) return { w: 480, h: 270 };
+  if (!w || !h || w / h > (w < 480 ? 1.5 : 1.25)) return { w: 480, h: 270 };
   return { w: 300, h: Math.round(Math.max(230, Math.min(340, (300 * h) / w))) };
 }
 
 function layout(): void {
-  if (play.hidden || !(sim || harbor.sim)) return drawHomeArt();
+  if (play.hidden || !(sim || visiting())) return drawHomeArt();
   const size = arenaSize();
   if (sim && (size.w !== sim.w || size.h !== sim.h)) sim.resize(size.w, size.h);
   const fit = Math.min(arena.clientWidth / size.w, arena.clientHeight / size.h);
@@ -652,12 +643,13 @@ function layout(): void {
   canvas.height = size.h;
   canvas.style.width = `${Math.floor(size.w * fit)}px`;
   canvas.style.height = `${Math.floor(size.h * fit)}px`;
-  harbor.resize(size, fit);
+  visiting()?.resize(size, fit);
   draw();
 }
 
 function draw(): void {
-  if (harbor.sim) return harbor.draw();
+  const guest = visiting();
+  if (guest) return guest.draw();
   if (!sim) return;
   const d = progress.data;
   drawArena(ctx as Ctx, sim, { coat: d.coat, goggles: d.goggles, time: calmQuery.matches ? 0 : seconds, calm: calmQuery.matches, pops, cheer, louie });
@@ -665,20 +657,22 @@ function draw(): void {
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
-  if (!(sim || harbor.sim) || play.hidden) return;
+  const guest = visiting();
+  if (!(sim || guest) || play.hidden) return;
   if (mode === 'play') {
     const steps = clock.advance(now);
     for (let i = 0; i < steps; i++) step();
     if (steps === 0) return;
     updateHud();
-  } else if (harbor.sim ? !harbor.animating : !cheer) return;
+  } else if (guest ? !guest.animating : !cheer) return;
   else if (!calmQuery.matches) seconds += 1 / 60;
   else return;
   draw();
 }
 
 function step(): void {
-  if (harbor.sim) return harbor.step(input.sample());
+  const guest = visiting();
+  if (guest) return guest.step(input.sample());
   if (!sim) return;
   const before = sim.ticks;
   sim.step(input.sample());
@@ -715,9 +709,10 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.repeat) return;
-  if (harbor.sim) {
+  const guest = visiting();
+  if (guest) {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') e.preventDefault(); // as below
-    harbor.key(e.code);
+    guest.key(e.code);
     return;
   }
   const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code.replace('Numpad', 'Digit'));
@@ -808,7 +803,8 @@ const shell: Shell = {
   setMode: (m) => (mode = m),
   resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, gainHtml, stageClear,
 };
-const harbor = new HarborGame(shell, $('#labels'));
+// A new world is added here and in registry.ts.
+const guests: Record<Exclude<WorldId, 'atom'>, World> = { harbor: new HarborGame(shell, $('#labels')), ridge: new RidgeGame(shell, $('#labels')) };
 
 void loadArt().then(() => {
   for (const k of PARTICLES) document.documentElement.style.setProperty(`--${k}`, `url(${particleImage(k)})`);
@@ -822,7 +818,7 @@ if (import.meta.env.PROD) navigator.serviceWorker?.register('./sw.js').catch(() 
 
 // The browser check's own build (npm run build:check) can see the arena. The published build cannot.
 if (import.meta.env.MODE === 'check') {
-  void import('../tests/bot.ts').then(({ botInput, harborInput }) => {
-    Object.assign(window, { rangers: { botInput, harborInput, get sim() { return sim; }, get run() { return run; }, get harbor() { return harbor; }, get mode() { return mode; } } });
+  void import('../tests/bot.ts').then((bots) => {
+    Object.assign(window, { rangers: { ...bots, ...guests, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; } } });
   });
 }

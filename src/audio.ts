@@ -2,7 +2,7 @@
 // the player turns the sound on, so the game starts silent and still works
 // where audio is blocked.
 
-export type Sound = 'p' | 'n' | 'e' | 'jump' | 'spark' | 'toss' | 'locked' | 'right' | 'wrong' | 'level' | 'click' | 'bark' | 'hook';
+export type Sound = 'p' | 'n' | 'e' | 'jump' | 'spark' | 'toss' | 'locked' | 'right' | 'wrong' | 'level' | 'click' | 'bark' | 'hook' | 'plank' | 'whistle';
 
 /** Each note: frequency, start time, length, wave, and an optional frequency to slide to. */
 type Note = [number, number, number, OscillatorType, number?];
@@ -20,6 +20,8 @@ const SOUNDS: Record<Sound, Note[]> = {
   level: [[392, 0, 0.1, 'square'], [523, 0.1, 0.1, 'square'], [659, 0.2, 0.1, 'square'], [1047, 0.3, 0.35, 'square']],
   bark: [[330, 0, 0.09, 'sawtooth', 170], [250, 0.02, 0.08, 'square', 120], [360, 0.17, 0.1, 'sawtooth', 160], [270, 0.19, 0.09, 'square', 110]],
   hook: [[190, 0, 0.12, 'square', 520]],
+  plank: [[210, 0, 0.05, 'square', 130], [140, 0.05, 0.07, 'triangle']],
+  whistle: [[740, 0, 0.16, 'square'], [932, 0, 0.16, 'square'], [740, 0.22, 0.3, 'square'], [932, 0.22, 0.3, 'square']],
   click: [[600, 0, 0.04, 'sine']],
 };
 

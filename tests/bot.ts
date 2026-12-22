@@ -3,8 +3,10 @@
 // lose), and puts back what it caught by accident.
 
 import { solve, type Particle, type Target } from '../src/chem.ts';
+import type { Equation } from '../src/equations.ts';
 import type { HarborSim, Token } from '../src/harborSim.ts';
 import { ratio, type Compound, type Ion } from '../src/ionic.ts';
+import type { RidgeSim } from '../src/ridgeSim.ts';
 import { PLAYER, type Sim, type SimInput } from '../src/sim.ts';
 
 export function botInput(sim: Sim, target: Target): SimInput {
@@ -52,4 +54,18 @@ export function harborInput(sim: HarborSim, target: Compound): SimInput {
   const gap = at(best) - me;
   if (Math.abs(gap) < best.w / 2 - 6 && clear(best) && !sim.shot) return go(0, true);
   return go(gap > 4 ? 1 : gap < -4 ? -1 : 0);
+}
+
+/** A scripted player for the gorge. It lays only planks the answer needs. */
+export function ridgeInput(sim: RidgeSim, eq: Equation): SimInput {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, lay = false): SimInput => ({ dir, jumpHeld: lay, jumpPressed: lay });
+  const danger = sim.rocks.find((r) => Math.abs(r.x - me) < 24 && r.y > sim.floorY - PLAYER.h - 70);
+  if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
+  const short = sim.piers.map((p, i) => ({ p, i })).filter(({ i }) => sim.stacks[i]! < eq.answer[i]!);
+  const best = short.sort((a, b) => Math.abs(a.p.x - me) - Math.abs(b.p.x - me))[0];
+  if (!best) return go(0);
+  const gap = best.p.x - me;
+  if (Math.abs(gap) < 9 && sim.near === best.i) return go(0, sim.laying === 0);
+  return go(gap > 0 ? 1 : -1);
 }

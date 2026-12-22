@@ -6,7 +6,7 @@ It looks like a 16-bit console game: layered pixel art, a small palette and a pi
 
 The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
 
-This is a prototype with two worlds, chosen on the menu: **Atom City** (Atom Builder Arcade) and **Ion Harbor** (Formula Blaster). XP, coats and goggles are shared.
+This is a prototype with three worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Ion Harbor** (Formula Blaster) and **Reaction Ridge** (Balance Bridge). XP, coats and goggles are shared.
 
 ## Play it on your computer
 
@@ -17,7 +17,7 @@ npm install
 npm run play
 ```
 
-Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor` to open Ion Harbor directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
+Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=harbor` or `?world=ridge` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
 ## Test page
 
@@ -80,6 +80,48 @@ The Gremlin has locked every crate in the harbor. Each crate shows the name of a
 | Take out a cation or an anion | 1, 2 | Tap its bay |
 | Ion chart | C | Ions |
 
+## Reaction Ridge: Balance Bridge
+
+The Gremlin has broken every bridge on the mountain railway. Each bridge is an equation with one pier for each formula. Lay planks on a pier to raise its coefficient, and press Check when every atom matches.
+
+- Every pier starts with one plank, because a formula alone means 1 of it, and holds up to six. Some bridges are balanced as they stand.
+- Subscripts are locked. Pressing a formula's sign says why.
+- The atom table counts for the student in stages 1 and 2. In stages 3 and 4 it shows only what to count, and fills in after a wrong check on that bridge.
+- A polyatomic ion that is the same on both sides is counted as one unit. If it changes, its atoms are counted.
+- A wrong check costs a heart, and the bridge sags on each side that is short of an atom. The first miss names the mistake and counts one element. A second miss gives the answer and counts it out. The planks stay.
+- Coefficients that balance but are not the lowest whole numbers are a wrong check with its own hint.
+- After each bridge the student names the reaction type for 10 bonus XP. A wrong answer costs nothing and is explained.
+- The cart sets off with the first plank and takes 60 to 100 seconds. Finishing first earns 10 bonus XP. If the cart arrives early it waits, and only the bonus is lost.
+- From stage 2 on the Gremlin drops rocks. Each hit knocks one plank off the nearest pier.
+
+| Stage | Equations | Lesson |
+| --- | --- | --- |
+| 1 Synthesis and decomposition | 2H<sub>2</sub> + O<sub>2</sub> → 2H<sub>2</sub>O | 3.8 Balancing and Classifying |
+| 2 Replacement | single and double, with metals in water | 3.8, single and double replacement |
+| 3 Combustion | hydrocarbons, mixed with other reactions of O<sub>2</sub> | 3.8 |
+| 4 Polyatomic ions | Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub> + 3BaCl<sub>2</sub> → 2AlCl<sub>3</sub> + 3BaSO<sub>4</sub> | 3.8 |
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | Arrow keys, or A and D | Arrow buttons |
+| Lay a plank | Space, W or Up | Yellow button |
+| Check the bridge | Enter | Check |
+| Take off a plank | 1 to 4 | Tap the formula at the top |
+
+## Add a world
+
+Reaction Ridge is the example to follow. A world is five files and three short entries.
+
+1. Rules and data, such as `src/equations.ts`: stages with ids no other world uses, each with five `pools`, plus the check and its mistakes. No drawing and no sentences.
+2. The simulation, such as `src/ridgeSim.ts`: fixed steps, `started`, `events`, `resize`.
+3. The words, such as `src/ridgeStrings.ts`: both languages, with every key in `WorldWords` (`src/world.ts`).
+4. The pictures, such as `src/ridgeArt.ts`: an arena and a menu picture.
+5. The screen, such as `src/ridge.ts`: a class that extends `WorldGame`, which already does the opening scene, stage card, pause, pop-ups, out of hearts and stage clear.
+6. Add the world to `REGISTRY` in `src/registry.ts` and to `guests` in `src/main.ts`. The menu, saves, `?world=` and the offline test pick it up from there. Its display gets the CSS classes `guest` and the world's id.
+7. Add a scripted player to `tests/bot.ts`, unit tests, and a browser test like `tests/e2e/ridge.spec.ts`. In the check build the page has `rangers.<world id>` and every function in `tests/bot.ts`.
+
+Save what a student collects with `progress.find(worldId, itemId)`. The ids must be listed under `finds` in the registry, or they are dropped when the save is read.
+
 ## Where things are
 
 - `src/config.ts`: the game's name, in one place.
@@ -87,6 +129,9 @@ The Gremlin has locked every crate in the harbor. Each crate shows the name of a
 - `src/sim.ts`: the arena in fixed 1/60 s steps. `src/run.ts`: one attempt at a stage.
 - `src/ionic.ts`: ions, compounds, formulas, look-alikes and the launch check. No display code.
 - `src/harborSim.ts`: the dock in fixed steps. `src/harbor.ts`: its screen and cards. `src/harborArt.ts`: its pictures. `src/harborStrings.ts`: its words, in both languages.
+- `src/equations.ts`: equations, atom counts, reaction types and the bridge check. No display code.
+- `src/ridgeSim.ts`, `src/ridge.ts`, `src/ridgeArt.ts`, `src/ridgeStrings.ts`: the same four parts for Reaction Ridge.
+- `src/world.ts`: what every world after Atom City shares. `src/registry.ts`: the list of worlds, their stages and what can be collected.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
 - `src/art.ts`, `src/louie.ts`, `src/backdrop.ts`, `src/icons.ts`: characters and particles, Louie, the layered lab, and the small icons.
@@ -98,7 +143,7 @@ The Gremlin has locked every crate in the harbor. Each crate shows the name of a
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target and opens every crate at each arena size |
+| `npm test` | Chemistry, strings, saves, and a scripted player that builds every target, opens every crate and finishes every bridge at each arena size |
 | `npm run e2e` | Plays the built game in Chromium with real key presses and emulated touches (about 3 minutes). Needs `npx playwright install chromium` once |
 
 The clock, input and font code, the preview server and Mr. Zorn's body sprites come from [ZornScience: The Video Game](https://github.com/zornscience/zornscience-the-video-game).
