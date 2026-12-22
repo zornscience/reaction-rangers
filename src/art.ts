@@ -7,6 +7,7 @@ import sheetUrl from './assets/zorn-sheet-60.png';
 import { drawBackdrop, drawFloor, drawPedestal, pixelDisc, pixelRing } from './backdrop.ts';
 import { levels, type Counts, type Particle } from './chem.ts';
 import { drawTextCentred, textWidth } from './font.ts';
+import { drawLouie, louieSprite, type Louie, type LouiePose } from './louie.ts';
 import { COATS, GOGGLES } from './progress.ts';
 import { FLOOR, PLAYER, dropRadius, seeded, type Sim } from './sim.ts';
 
@@ -362,6 +363,7 @@ export interface Look {
   pops: readonly Pop[];
   /** The pose after a correct check. */
   cheer: boolean;
+  louie: Louie;
 }
 
 export function drawArena(ctx: Ctx, sim: Sim, look: Look): void {
@@ -376,6 +378,10 @@ export function drawArena(ctx: Ctx, sim: Sim, look: Look): void {
   const flap = Math.floor(look.time * 5) % 2;
   const g = gremlin(flap, sim.sinceDrop < 0.22);
   ctx.drawImage(g, Math.round(sim.gremlinX - 24), Math.round(2 + (look.calm ? 0 : Math.sin(look.time * 4) * 2)));
+
+  // Louie stays behind everything that can be caught or touched.
+  const hop = look.cheer && !look.calm ? Math.abs(Math.sin(look.time * 9)) * 7 : 0;
+  drawLouie(ctx, look.louie.x, sim.floorY + 1 - hop, look.louie.facing, look.cheer ? 'bark' : look.louie.pose(look.time));
 
   for (const d of sim.drops) drawParticle(ctx, d.type, d.n, d.x, d.y);
   for (const s of sim.sparks) ctx.drawImage(spark(look.calm ? 0 : Math.floor(look.time * 12) % 4), Math.round(s.x - 10), Math.round(s.y - 10));
@@ -416,11 +422,15 @@ export function drawMenuScene(ctx: Ctx, w: number, h: number, look: Pick<Look, '
   ctx.drawImage(gremlin(0, true), Math.round(half - 49), 8);
   const bits: [Particle, number, number, number][] = [['n', 1, 0.75, 0.62], ['p', 1, 0.84, 0.8], ['e', 1, 0.94, 0.62]];
   for (const [type, n, x, y] of bits) drawParticle(ctx, type, n, x * half, y * floor);
-  drawZorn(ctx, half * 0.15, floor + 2, 1, 'thumb', look.coat, look.goggles);
+  drawZorn(ctx, half * 0.13, floor + 2, 1, 'thumb', look.coat, look.goggles);
+  drawLouie(ctx, half * 0.13 + 32, floor + 3, 1, 'bark');
 }
 
 /** A particle as an image address, so the page shows the same picture as the arena. */
 export const particleImage = (type: Particle): string => particle(type, 11).toDataURL();
+
+/** Louie as an image address, for the cards. */
+export const louieImage = (pose: LouiePose): string => louieSprite(pose).toDataURL();
 
 /** Mr. Zorn alone, for the locker. */
 export function drawPortrait(ctx: Ctx, look: Pick<Look, 'coat' | 'goggles'>): void {

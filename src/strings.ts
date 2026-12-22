@@ -6,7 +6,7 @@ import { chargeText, elementFor, solve, type Counts, type Lang, type Mistake, ty
 
 const en = {
   mode: 'Atom Builder Arcade',
-  story: 'The Entropy Gremlin has scrambled the periodic table. Help Mr. Zorn rebuild it, one atom at a time.',
+  story: 'The Entropy Gremlin has scrambled the periodic table. Help Mr. Zorn and Louie rebuild it, one atom at a time.',
   language: 'Language',
   soundOn: 'Sound: on',
   soundOff: 'Sound: off',
@@ -94,7 +94,10 @@ const en = {
   unlocked: 'Unlocked: {x}. Put it on in the lab locker.',
   cardsNone: 'Build it in a stage to restore it.',
   cardsTitle: '{name} cards',
-  rotate: 'Mr. Zorn catching particles in the lab',
+  rotate: 'Mr. Zorn catching particles in the lab, with Louie the dog alongside',
+  woof: 'Woof!',
+  louieHint: 'Louie brought a hint',
+  louieHappy: 'Louie is barking happily',
   keys: 'Arrow keys or A and D to move, Space to jump. Enter checks the atom. 1, 2 and 3 remove a proton, neutron or electron. P pauses.',
   touch: 'Use the arrow and jump buttons. Tap a counter to remove one particle.',
   stageInfo: {
@@ -129,7 +132,7 @@ type Strings = typeof en;
 
 const es: Strings = {
   mode: 'Constructor de átomos',
-  story: 'El Gremlin de la Entropía revolvió la tabla periódica. Ayuda a Mr. Zorn a reconstruirla, átomo por átomo.',
+  story: 'El Gremlin de la Entropía revolvió la tabla periódica. Ayuda a Mr. Zorn y a Louie a reconstruirla, átomo por átomo.',
   language: 'Idioma',
   soundOn: 'Sonido: sí',
   soundOff: 'Sonido: no',
@@ -217,7 +220,10 @@ const es: Strings = {
   unlocked: 'Desbloqueaste: {x}. Póntelo en el casillero del laboratorio.',
   cardsNone: 'Constrúyelo en una etapa para restaurarlo.',
   cardsTitle: 'Tarjetas de {name}',
-  rotate: 'Mr. Zorn atrapa partículas en el laboratorio',
+  rotate: 'Mr. Zorn atrapa partículas en el laboratorio con Louie a su lado',
+  woof: '¡Guau!',
+  louieHint: 'Louie te trajo una pista',
+  louieHappy: 'Louie ladra de alegría',
   keys: 'Flechas o A y D para moverte, Espacio para saltar. Enter revisa el átomo. 1, 2 y 3 quitan un protón, un neutrón o un electrón. P pone pausa.',
   touch: 'Usa los botones de flechas y de salto. Toca un contador para quitar una partícula.',
   stageInfo: {

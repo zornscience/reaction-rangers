@@ -26,6 +26,7 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 - The game never shows the counts a target needs. The student works them out and decides when the atom is done.
 - A wrong check costs one of three hearts and explains the most likely mistake. The first miss gives the rule with this target's numbers. A second miss works it out.
 - Extra catches can be put back at no cost.
+- Louie, Mr. Zorn's dog, follows along, brings the hint after a wrong check and barks at a streak. Louie never touches a particle or a spark.
 - Sparks knock off one electron. In the ion stage that is how a cation forms.
 - Planning time is not counted. The clock starts at the first move, and it only matters for the personal best. Slow speed earns XP but no best time.
 
@@ -51,7 +52,7 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 - `src/sim.ts`: the arena in fixed 1/60 s steps. `src/run.ts`: one attempt at a stage.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
-- `src/art.ts`, `src/backdrop.ts`, `src/icons.ts`: characters and particles, the layered lab, and the small icons.
+- `src/art.ts`, `src/louie.ts`, `src/backdrop.ts`, `src/icons.ts`: characters and particles, Louie, the layered lab, and the small icons.
 - `src/audio.ts`: synthesized sound.
 - `src/sw.js`, `vite.config.ts`: the offline copy and the app manifest.
 - `src/main.ts`: menu, cards, input.

@@ -125,6 +125,7 @@ test.describe('laptop, keyboard, English', () => {
     for (const left of [2, 1]) {
       await page.keyboard.press('Enter');
       await expect(page.locator('.why')).toContainText('this atom is neutral');
+      await expect(page.getByAltText('Louie brought a hint')).toBeVisible();
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
       await page.waitForTimeout(420);
       await page.keyboard.press('Enter');
@@ -168,6 +169,7 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
       await page.goto(`?lang=${lang}`);
       await expect(page.locator('#stage-3')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => [...document.querySelectorAll('.bar *')].filter((n) => n.scrollWidth > n.clientWidth + 1 && n.clientWidth > 0).length)).toBe(0);
       for (const i of [0, 1, 2, 3]) {
         await page.click(`#stage-${i}`);
         await page.waitForTimeout(400);

@@ -2,7 +2,7 @@
 // the player turns the sound on, so the game starts silent and still works
 // where audio is blocked.
 
-export type Sound = 'p' | 'n' | 'e' | 'jump' | 'spark' | 'toss' | 'locked' | 'right' | 'wrong' | 'level' | 'click';
+export type Sound = 'p' | 'n' | 'e' | 'jump' | 'spark' | 'toss' | 'locked' | 'right' | 'wrong' | 'level' | 'click' | 'bark';
 
 /** Each note: frequency, start time, length, wave, and an optional frequency to slide to. */
 type Note = [number, number, number, OscillatorType, number?];
@@ -18,6 +18,7 @@ const SOUNDS: Record<Sound, Note[]> = {
   right: [[523, 0, 0.12, 'triangle'], [659, 0.1, 0.12, 'triangle'], [784, 0.2, 0.12, 'triangle'], [1047, 0.3, 0.28, 'triangle']],
   wrong: [[300, 0, 0.16, 'triangle', 240], [220, 0.16, 0.26, 'triangle', 165]],
   level: [[392, 0, 0.1, 'square'], [523, 0.1, 0.1, 'square'], [659, 0.2, 0.1, 'square'], [1047, 0.3, 0.35, 'square']],
+  bark: [[330, 0, 0.09, 'sawtooth', 170], [250, 0.02, 0.08, 'square', 120], [360, 0.17, 0.1, 'sawtooth', 160], [270, 0.19, 0.09, 'square', 110]],
   click: [[600, 0, 0.04, 'sine']],
 };
 
@@ -40,11 +41,12 @@ export class Sfx {
     }
   }
 
-  play(name: Sound): void {
+  /** `wait` holds the sound back by some seconds, to follow another one. */
+  play(name: Sound, wait = 0): void {
     const ctx = this.ctx;
     if (!this.on || !ctx || ctx.state !== 'running') return;
     for (const [freq, at, len, type, to] of SOUNDS[name]) {
-      const t = ctx.currentTime + at;
+      const t = ctx.currentTime + wait + at;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = type;

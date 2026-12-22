@@ -1,6 +1,6 @@
 // The page: menu, heads-up display, cards, input and the frame loop.
 
-import { PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait, loadArt, particleImage, type Ctx, type Pop } from './art.ts';
+import { PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait, loadArt, louieImage, particleImage, type Ctx, type Pop } from './art.ts';
 import { Sfx } from './audio.ts';
 import {
   ELEMENTS, STAGES, chargeOnSymbol, chargeText, elementFor, formId, isRadioactive, pickTargets, solve,
@@ -10,9 +10,10 @@ import { GAME_TITLE, LICENSE_URL } from './config.ts';
 import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
 import { DT, FixedStepClock } from './loop.ts';
+import { Louie } from './louie.ts';
 import { ALL_FORMS, COATS, GOGGLES, Progress, levelFor, xpFor, type Gear } from './progress.ts';
 import { HEARTS, Run } from './run.ts';
-import { Sim, type SimEvent } from './sim.ts';
+import { PLAYER, Sim, type SimEvent } from './sim.ts';
 import { STRINGS, capital, explain, fill, formName, recipe } from './strings.ts';
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector<T>(sel)!;
@@ -53,6 +54,7 @@ let sim: Sim | null = null;
 let run: Run | null = null;
 let stageIndex = 0;
 let ticks = 0; // play time of this attempt, over all its targets
+let louie = new Louie(0);
 let pops: Pop[] = [];
 let mode: 'home' | 'play' | 'card' = 'home';
 let cheer = false;
@@ -309,6 +311,7 @@ function startStage(i: number): void {
   buildHud();
   const size = arenaSize();
   sim = new Sim(stage, run.target, size.w, size.h, rng, progress.data.slow ? 0.6 : 1);
+  louie = new Louie(sim.x + PLAYER.w / 2 - sim.facing * 34);
   scrollTo(0, 0);
   beginTarget();
 }
@@ -467,12 +470,13 @@ function checkAtom(): void {
 
   if (!result.ok) {
     sfx.play('wrong');
+    sfx.play('bark', 0.45);
     const why = explain(t, have, result.mistake!, lang, run.misses > 1);
     if (run.over) return stageOver(why, table(result.wrong));
     updateHud();
     showCard(
-      `<h2 id="card-title">${s().notYet}</h2>${table(result.wrong)}
-       <div class="why">${why.map((p) => `<p>${p}</p>`).join('')}</div>
+      `${withLouie(s().notYet, 'hint', true)}${table(result.wrong)}
+       <div class="why"><p class="over">${s().louieHint}</p>${why.map(line).join('')}</div>
        <p>${fill(s().heartLost, { n: run.hearts })}</p>
        <div class="row">${button('fix', s().fix, 'main')}</div>`,
       { fix: resume }, { tone: 'bad', escape: resume },
@@ -482,6 +486,7 @@ function checkAtom(): void {
 
   cheer = true;
   sfx.play('right');
+  if (run.streak > 1) sfx.play('bark', 0.6);
   updateHud();
   const fresh = progress.collect(t);
   progress.streak(run.bestStreak);
@@ -500,13 +505,20 @@ function checkAtom(): void {
     beginTarget();
   };
   showCard(
-    `<h2 id="card-title">${t.charge ? s().builtIon : s().built}</h2>
+    `${withLouie(t.charge ? s().builtIon : s().built, 'bark', run.streak > 1)}
      <div class="ecard big g${e.col}">${fresh ? `<strong>${s().newCard}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}${kind}</b><span>${recipe(have, lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</div>
      <p class="gain">${fill(s().xpGained, { n: result.xp })}${run.streak > 1 ? ` · ${fill(s().streak, { n: run.streak })}` : ''}</p>${versus}${levelUp(gained)}
      <div class="row">${button('next', run.last ? s().results : s().next, 'main')}</div>`,
     { next: go }, { tone: 'good' },
   );
 }
+
+/** One line of a hint. A sum such as 16 + 2 = 18 is kept on one line of the screen. */
+const line = (text: string): string => `<p>${text.replace(/(\d) ([−+=]) (?=\d)/g, '$1\u00a0$2\u00a0')}</p>`;
+
+/** A card's title with Louie next to it. */
+const withLouie = (title: string, pose: 'hint' | 'bark', bark: boolean): string =>
+  `<div class="top"><h2 id="card-title">${title}</h2><span class="louie">${bark ? `<span class="woof" aria-hidden="true">${s().woof}</span>` : ''}<img src="${louieImage(pose)}" width="84" height="54" alt="${pose === 'hint' ? s().louieHint : s().louieHappy}"></span></div>`;
 
 function levelUp(g: { from: number; to: number; unlocked: Gear[] }): string {
   if (g.to === g.from) return '';
@@ -518,8 +530,8 @@ function stageOver(why: string[], table: string): void {
   const t = run!.target;
   const again = (): void => startStage(stageIndex);
   showCard(
-    `<h2 id="card-title">${s().stageOver}</h2>${table}
-     <div class="why">${why.map((p) => `<p>${p}</p>`).join('')}</div>
+    `${withLouie(s().stageOver, 'hint', false)}${table}
+     <div class="why">${why.map(line).join('')}</div>
      <p>${fill(s().stageOverNote, { x: recipe(solve(t), lang) })}</p>
      <div class="row">${button('again', s().again, 'main')}${button('quit', s().home)}</div>`,
     { again, quit: () => showHome(`#stage-${stageIndex}`) }, { tone: 'bad' },
@@ -572,7 +584,7 @@ function layout(): void {
 function draw(): void {
   if (!sim) return;
   const d = progress.data;
-  drawArena(ctx as Ctx, sim, { coat: d.coat, goggles: d.goggles, time: calmQuery.matches ? 0 : seconds, calm: calmQuery.matches, pops, cheer });
+  drawArena(ctx as Ctx, sim, { coat: d.coat, goggles: d.goggles, time: calmQuery.matches ? 0 : seconds, calm: calmQuery.matches, pops, cheer, louie });
 }
 
 function frame(now: number): void {
@@ -594,6 +606,7 @@ function step(): void {
   sim.step(input.sample());
   ticks += sim.ticks - before;
   seconds += DT;
+  louie.step(sim.x + PLAYER.w / 2, sim.facing, sim.w, DT);
   for (const p of pops) p.age += DT;
   pops = pops.filter((p) => p.age < 1.1);
   for (const e of sim.events.splice(0)) onEvent(e);

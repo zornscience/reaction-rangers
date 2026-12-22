@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES, check, pickTargets, solve } from '../src/chem.ts';
 import { DT } from '../src/loop.ts';
+import { Louie } from '../src/louie.ts';
 import { ALL_FORMS, Progress, emptySave, levelFor, parseSave, xpFor } from '../src/progress.ts';
 import { Run } from '../src/run.ts';
 import { PLAYER, Sim, seeded, type SimInput } from '../src/sim.ts';
@@ -130,5 +131,17 @@ describe('progress', () => {
     const p = new Progress(blocked);
     p.addXp(30);
     expect([p.data.xp, p.persistent]).toEqual([30, false]);
+  });
+});
+
+describe('Louie', () => {
+  it('follows Mr. Zorn, stops a step behind and stays inside the arena', () => {
+    const louie = new Louie(100);
+    for (let i = 0; i < 240; i++) louie.step(300, 1, 480, DT);
+    expect([louie.x, louie.running, louie.facing]).toEqual([266, false, 1]);
+    for (let i = 0; i < 240; i++) louie.step(10, 1, 480, DT);
+    expect(louie.x).toBe(22);
+    louie.step(20, 1, 480, DT); // a small step does not set Louie off
+    expect(louie.running).toBe(false);
   });
 });
