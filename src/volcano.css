@@ -1,0 +1,22 @@
+/* Energy Volcano: energy diagrams and equations with states */
+.hill { display: inline-block; vertical-align: middle; line-height: 0; }
+.hill svg { height: 1.62em; aspect-ratio: 64 / 26; overflow: visible; fill: none; stroke-linejoin: round; }
+/* On the board the diagram gets a bigger screen than words do. */
+.sort-board .hill { background: #10243a; padding: .3em 1.1em .35em; box-shadow: 0 0 0 .13em #8f97d6, 0 0 0 .2em var(--ink); }
+.sort-board .hill svg { height: 2.9em; }
+.hill-axis { stroke: #6f79b5; stroke-width: 1; }
+.hill-guide { stroke: #8f97d6; stroke-width: 1; stroke-dasharray: 2 2; }
+.hill-line { stroke: #eafcff; stroke-width: 2; }
+.hill-arrow { stroke: var(--gold); stroke-width: 2; }
+.sorted .hill svg, .manifest .hill svg { height: 2.6em; }
+.why .hill { display: block; margin-bottom: .5em; }
+.why .hill svg { height: 4.2em; }
+.why .heat-eq { font-size: 1.15em; }
+.words sub, .words sup { line-height: 0; }
+.heat-eq i { font-style: normal; font-size: .78em; opacity: .8; }
+.heat-eq b { font-weight: 400; color: #ffb16b; }
+#labels > .sort-board .hill { align-self: center; }
+.sorted .heat-eq, .why .heat-eq, .manifest .heat-eq { white-space: normal; }
+.manifest.energy li { background: #6b2c33; box-shadow: inset 0 3px 0 #d0705a; }
+/* "Endothermic" on four buttons side by side */
+@media (max-width: 340px) { .slot { padding-inline: 1px; } .slot-gate { font-size: .8rem; justify-self: center; } }
