@@ -11,7 +11,6 @@ interface Hook {
   heights: { sim: HeightsSim | null; run: { target: Target; index: number } | null };
   mode: string;
   heightsInput(sim: HeightsSim, t: Target): { dir: number; jumpPressed: boolean };
-  heightsExtra(sim: HeightsSim, t: Target): number;
   solution(sim: HeightsSim, t: Target): number[];
 }
 declare const rangers: Hook;
@@ -22,7 +21,7 @@ const look = (page: Page) => page.evaluate(() => {
   const t = run.target;
   const done = t.trend ? sim.held === null && sim.order.join() === t.atoms.join() : rangers.solution(sim, t).join() === sim.slots.join();
   const input = rangers.heightsInput(sim, t);
-  return { done, index: run.index, take: input.dir === 0 && rangers.heightsExtra(sim, t) === sim.near, slots: sim.slots, order: sim.order, held: sim.held, ...input };
+  return { done, index: run.index, slots: sim.slots, order: sim.order, held: sim.held, ...input };
 });
 const ready = (page: Page) => page.waitForTimeout(420); // a new card ignores presses for a moment
 
@@ -34,11 +33,16 @@ async function openStage(page: Page, i: number, tap: (sel: string) => Promise<vo
   await tap('#go');
 }
 
-async function clearStage(page: Page, hands: Hands, take: () => Promise<void>): Promise<void> {
+async function clearStage(page: Page, hands: Hands, checked: boolean): Promise<void> {
   const end = Date.now() + STAGE_SECONDS * 1000;
   while (Date.now() < end) {
     const see = await look(page);
-    if (see?.done) {
+    if (!checked && await page.locator('#next').isVisible()) {
+      // It got here by itself. The last card is followed by the results, by itself too.
+      await hands.move(0, false);
+      await expect(page.locator('#next')).toBeHidden({ timeout: 8000 });
+      if (await page.locator('#card').getByText(/Stage clear|Etapa completada/).isVisible()) return;
+    } else if (see?.done) {
       await hands.move(0, false);
       if (!(await look(page))?.done) continue;
       await hands.check();
@@ -46,10 +50,6 @@ async function clearStage(page: Page, hands: Hands, take: () => Promise<void>): 
       await ready(page);
       await hands.next();
       if (see.index === 4) return;
-    } else if (see?.take) {
-      // A late press can send one electron too many. Taking it back is free.
-      await hands.move(0, false);
-      await take();
     } else if (see) await hands.move(see.dir, see.jumpPressed);
     await page.waitForTimeout(8);
   }
@@ -66,9 +66,9 @@ test.describe('Electron Heights on a laptop, keyboard, English', () => {
       await page.goto('?lang=en');
       await page.click('#world-heights');
       await openStage(page, i, (sel) => page.locator(sel).press('Enter'));
-      await clearStage(page, keys(page), () => page.keyboard.press('1'));
+      await clearStage(page, keys(page), i === 3);
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText('5 of 5 right on the first check');
+      await expect(page.locator('#card')).toContainText(i === 3 ? '5 of 5 right on the first check' : '5 of 5 built with no mistakes');
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Electron Stacker');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
@@ -77,42 +77,54 @@ test.describe('Electron Heights on a laptop, keyboard, English', () => {
     });
   }
 
-  test('a wrong check explains itself, a second one answers, and three end the stage', async ({ page }) => {
+  test('one electron too many costs a heart and explains itself, a second one answers, and three end the stage', async ({ page }) => {
     await page.goto('?lang=en&world=heights');
-    await openStage(page, 0, (sel) => page.click(sel));
+    await openStage(page, 1, (sel) => page.click(sel));
+    // Beryllium with 1s full, and he stands under it.
+    await page.evaluate(() => {
+      const { sim, run } = rangers.heights;
+      run!.target.atoms = ['Be'];
+      sim!.slots = [2, 0, 0, 0, 0, 0, 0];
+      sim!.x = sim!.stations[0]!.x - 10;
+    });
     for (const left of [2, 1]) {
-      await page.keyboard.press('Enter');
-      await expect(page.locator('.why')).toContainText('too few');
+      await page.keyboard.press('Space');
+      await expect(page.locator('#card-title')).toHaveText('One too many');
+      await expect(page.locator('.why')).toContainText('1s holds 2 electrons at most');
       if (left === 1) await expect(page.locator('.why')).toContainText('The answer is');
       else await expect(page.locator('.why')).not.toContainText('The answer is');
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
       await ready(page);
       await page.keyboard.press('Enter');
       await expect(page.locator('#overlay')).toBeHidden();
+      expect((await look(page))!.slots[0]).toBe(2); // the extra one is gone, the rest is not
     }
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
     await expect(page.locator('#card-title')).toHaveText('Out of hearts');
   });
 
-  test('pairing too early is named, 1 takes an electron back, and T opens the table', async ({ page }) => {
+  test('pairing a dot too early is named, T opens the table, and Enter checks the trends', async ({ page }) => {
     await page.goto('?lang=en&world=heights');
     await openStage(page, 2, (sel) => page.click(sel));
-    await page.keyboard.press('Space');
-    await expect.poll(async () => (await look(page))!.slots.reduce((a, b) => a + b)).toBe(1);
-    await page.keyboard.press('1');
-    expect((await look(page))!.slots).toEqual([0, 0, 0, 0]);
     await page.keyboard.press('KeyT');
     await expect(page.locator('#card-title')).toHaveText('Periodic table');
     await page.keyboard.press('Escape');
     await expect(page.locator('#overlay')).toBeHidden();
-    // Right number of dots, but in pairs. This shows the Hund message through the real card.
     await page.evaluate(() => {
       const { sim, run } = rangers.heights;
       run!.target.atoms = ['C'];
-      sim!.slots = [2, 2, 0, 0];
+      sim!.slots = [1, 0, 0, 0];
+      sim!.x = sim!.stations[0]!.x - 10;
     });
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
     await expect(page.locator('.why')).toContainText('one dot on each side before you pair');
+
+    await page.goto('?lang=en&world=heights');
+    await page.click('#stage-3');
+    await ready(page);
+    await page.click('#go');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#card')).toContainText('That check cost a heart. You have 2 left');
   });
 });
 
@@ -123,7 +135,7 @@ test.describe('Electron Heights on a phone, emulated touch, Spanish', () => {
       test.setTimeout((STAGE_SECONDS + 40) * 1000);
       await page.goto('?lang=es&world=heights');
       await openStage(page, i, (sel) => page.tap(sel));
-      await clearStage(page, await thumbs(page), () => page.tap('#take'));
+      await clearStage(page, await thumbs(page), i === 3);
       await expect(page.locator('#card')).toContainText('Etapa completada');
     });
   }

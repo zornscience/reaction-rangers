@@ -3,7 +3,7 @@
 // and knows nothing about the page.
 
 import {
-  SIDES, atom, fillUp, housed, placeDots, roomsFor, scramble, valence, type Config, type HeightsStage, type HeightsStageId, type Room, type Sub, type Target,
+  SIDES, atom, fillUp, holds, housed, placeDots, roomsFor, scramble, valence, type Config, type HeightsStage, type HeightsStageId, type Room, type Sub, type Target,
 } from './electrons.ts';
 import { DT } from './loop.ts';
 import { FLOOR, PLAYER, clamp, type SimInput } from './sim.ts';
@@ -11,10 +11,8 @@ import { FLOOR, PLAYER, clamp, type SimInput } from './sim.ts';
 const GREMLIN_Y = 30;
 /** Seconds one electron takes to go up. */
 export const SEND = 0.14;
-/** Holding the button sends more after this many seconds, in the shorthand stage. */
+/** Holding the button sends one more each time this many seconds pass, in the shorthand stage. Slow enough to let go in time. */
 const HOLD = 0.3;
-/** Most electrons one tube can hold. More than any sublevel takes, so seven in 2p is a mistake the student can make. */
-export const TUBE_MAX = 12;
 /** The tubes of the shorthand stage by energy level. Which one fills first is for the student to know. */
 export const TUBES: readonly Sub[] = ['1s', '2s', '2p', '3s', '3p', '3d', '4s'];
 
@@ -150,26 +148,13 @@ export class HeightsSim {
       const i = this.rooms.findIndex((r, k) => r.col === station && this.slots[k]! < 2);
       return i < 0 ? null : i;
     }
-    return this.slots[station]! < (this.mode === 'shorthand' ? TUBE_MAX : 2) ? station : null;
+    return this.mode === 'shorthand' || this.slots[station]! < 2 ? station : null; // a tube takes too many, so 2p with seven is a mistake the student can make
   }
 
-  /** The electron that comes back from a station: the last one up. */
-  private lastAt(station: number): number {
-    if (this.mode !== 'orbitals') return this.slots[station]! > this.base[station]! ? station : -1;
-    return this.rooms.reduce((last, r, k) => (r.col === station && this.slots[k]! > this.base[k]! ? k : last), -1);
-  }
-
-  get canTake(): boolean {
-    return this.mode !== 'trends' && this.lastAt(this.near) >= 0;
-  }
-
-  /** Bring one electron back from the station he is at. Costs nothing. */
-  take(): boolean {
-    if (this.mode === 'trends') return false;
-    const i = this.lastAt(this.near);
-    if (i < 0) return false;
-    this.slots[i]! -= 1;
-    return true;
+  /** Send the last electron back to the street. */
+  undo(slot: number): void {
+    this.slots[slot]! -= 1;
+    this.sending = 0;
   }
 
   step(input: SimInput): void {
@@ -189,7 +174,8 @@ export class HeightsSim {
     this.safe = Math.max(0, this.safe - DT);
     this.sending = Math.max(0, this.sending - DT);
     this.heldFor = input.jumpHeld ? this.heldFor + DT : 0;
-    const again = this.mode === 'shorthand' && this.heldFor > HOLD && input.dir === 0;
+    // Holding never goes past what a sublevel can take. That mistake needs a press of its own.
+    const again = this.mode === 'shorthand' && this.heldFor > HOLD && input.dir === 0 && this.slots[this.near]! < holds(TUBES[this.near]!);
     if ((input.jumpPressed || again) && this.sending === 0 && this.hurt === 0) this.act();
     const dir = this.hurt > 0 || this.sending > 0 ? 0 : input.dir;
     this.running = dir !== 0;
@@ -198,6 +184,7 @@ export class HeightsSim {
   }
 
   private act(): void {
+    this.heldFor = 0;
     const { near } = this;
     const { x } = this.stations[near]!;
     const y = this.floorY - 60;
@@ -215,7 +202,7 @@ export class HeightsSim {
     }
     const slot = this.slotFor(near);
     if (slot === null) {
-      if (this.heldFor <= HOLD) this.events.push({ kind: 'full', x, y });
+      this.events.push({ kind: 'full', x, y });
       return;
     }
     this.slots[slot]! += 1;
@@ -257,7 +244,11 @@ export class HeightsSim {
   }
 
   private jolt(): boolean {
-    if (this.mode !== 'trends') return this.take();
+    if (this.mode !== 'trends') {
+      if (this.slots[this.near] === 0) return false;
+      this.slots[this.near]! -= 1;
+      return true;
+    }
     this.held = null;
     const { near, order } = this;
     const other = near === 0 ? 1 : near - 1;
@@ -274,4 +265,16 @@ export function solution(sim: HeightsSim, t: Target): number[] {
   if (sim.mode === 'valence') return placeDots(valence(a));
   const config = fillUp(a.z);
   return TUBES.map((s) => config[s] ?? 0);
+}
+
+/** What the last electron did, sent to `slot`: one too many for that sublevel, orbital or side, the last one needed, or neither. */
+export function judge(sim: HeightsSim, t: Target, slot: number): 'over' | 'built' | null {
+  const { mode, slots, rooms } = sim;
+  const goal = solution(sim, t);
+  const sum = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0);
+  /** The places that fill one by one before any of them takes a pair. */
+  const group = slots.flatMap((_, i) => (mode === 'shorthand' ? i === slot : mode === 'valence' || rooms[i]!.sub === rooms[slot]!.sub) ? [i] : []);
+  const early = mode !== 'shorthand' && slots[slot] === 2 && group.some((i) => slots[i] === 0);
+  if (early || sum(group.map((i) => slots[i]!)) > sum(group.map((i) => goal[i]!))) return 'over';
+  return sum(slots) === sum(goal) ? 'built' : null;
 }

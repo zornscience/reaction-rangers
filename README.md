@@ -77,14 +77,14 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 
 ## Electron Heights: Electron Stacker
 
-Each tower is an atom. Floors are energy levels and rooms are orbitals. The Gremlin has thrown the electrons out, and the student sends them home and presses Check.
+Each tower is an atom. Floors are energy levels and rooms are orbitals. The Gremlin has thrown the electrons out, and the student sends them home. In stages 1 to 3 a finished atom moves on by itself, and one electron too many costs a heart at once: more than the atom has in that sublevel or side, or a pair while another orbital or side is still empty. The card names the mistake and the electron goes back to the street. Stage 4 keeps the Check button, because swapping atoms until the game moved on would be a way around the question.
 
-- Stage 1: an electron takes the lowest free place in the column Mr. Zorn stands under. The game catches pairing too early (Hund), skipping a lower sublevel (Aufbau) and a wrong total. From sodium on, the noble gas core is already in place.
-- Stage 2: tubes stand for sublevels and take more electrons than they should, so 2p<sup>7</sup> and 3d before 4s are mistakes the student can make and have explained. Holding the button sends many.
+- Stage 1: an electron takes the lowest free place in the column Mr. Zorn stands under. The game catches pairing too early (Hund) and going up too soon (Aufbau). From sodium on, the noble gas core is already in place.
+- Stage 2: tubes stand for sublevels and take more electrons than they should, so 2p<sup>7</sup> and 3d before 4s are mistakes the student can make and have explained. Holding the button sends about three a second and stops when the sublevel is full.
 - Stage 3: one switch for each side of a Lewis symbol. The clue is the configuration or the group number.
 - Stage 4: put three or four atoms from one group or one period in order of atomic radius, ionization energy or reactivity.
 - Chromium and copper are never asked for, and neither are ionization energy sets that meet an exception (Be and B, N and O, Mg and Al, P and S). A test checks this.
-- A wrong check costs a heart. The first miss names the mistake, a second one gives the answer. Everything stays in place, and taking an electron back is free.
+- The first miss on an atom names the mistake, a second one gives the answer. Everything else stays in place.
 - From stage 2 on the Gremlin drops sparks. A hit brings one electron back, or swaps two atoms in stage 4.
 - The Table button shows a periodic table and stops the clock.
 
@@ -99,8 +99,7 @@ Each tower is an atom. Floors are energy levels and rooms are orbitals. The Grem
 | --- | --- | --- |
 | Move | Arrow keys, or A and D | Arrow buttons |
 | Send an electron, or pick up and set down an atom | Space, W or Up | Yellow button |
-| Check | Enter | Check |
-| Take an electron back | 1 or Backspace | Take back |
+| Check (stage 4) | Enter | Check |
 | Periodic table | T or C | Table |
 
 ## Ion Harbor: Formula Blaster

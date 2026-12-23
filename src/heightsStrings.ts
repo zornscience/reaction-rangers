@@ -29,8 +29,6 @@ const en = {
   send: { orbitals: 'Send an electron up', shorthand: 'Send an electron up', valence: 'Light a dot', trends: 'Pick up or set down an atom' } as Record<HeightsStageId, string>,
   left: 'Left',
   right: 'Right',
-  take: 'Take back',
-  takeLabel: 'Take back one electron from where you stand',
   table: 'Table',
   tableLabel: 'Open the periodic table. The clock stops.',
   tableTitle: 'Periodic table',
@@ -47,30 +45,32 @@ const en = {
   missPop: 'WATCH OUT!',
   arena: 'Mr. Zorn at the foot of an apartment tower at dusk, sending electrons up to their rooms, with Louie the dog alongside',
   heartLost: 'That check cost a heart. You have {n} left. Everything is still in place, so you can fix it.',
+  overTitle: 'One too many',
+  overCost: 'That electron cost a heart. You have {n} left. It is back on the street, and the rest is still in place.',
   fix: 'Fix it',
   done: { orbitals: 'Everyone is home', shorthand: 'Notation complete', valence: 'The sign lights up', trends: 'In order' } as Record<HeightsStageId, string>,
   newCard: 'New element housed',
   next: 'Next tower',
   yours: 'Yours: {x}',
   stageOverNote: 'The Gremlin wins this round. The answer was {x}. You keep the XP and elements you earned.',
-  keys: 'Arrow keys or A and D to move, Space for the yellow button. Enter checks. 1 takes an electron back. T opens the periodic table. P pauses.',
-  touch: 'Use the arrows to move and the yellow button to act. Take back removes one electron from where you stand. Table opens the periodic table.',
+  keys: 'Arrow keys or A and D to move, Space for the yellow button. T opens the periodic table. P pauses.',
+  touch: 'Use the arrows to move and the yellow button to act. Table opens the periodic table.',
   stageInfo: {
     orbitals: {
       name: 'Orbital diagrams',
-      goal: 'Stand under a column and send electrons up. Each one takes the lowest free place in that column.',
+      goal: 'Stand under a column and send electrons up. Each one takes the lowest free place in that column. A finished atom moves on by itself, and one electron too many costs a heart.',
       rules: ['Fill the lowest energy first: 1s 2s 2p 3s 3p 4s 3d', 'One electron in each orbital of a sublevel, then pair', 'A pair has one arrow up and one down'],
       tip: 'Electrons = atomic number. From sodium on, the inner electrons are already home.',
     },
     shorthand: {
       name: 'Shorthand notation',
-      goal: 'Each tube is a sublevel. The small raised number counts its electrons. Hold the yellow button to send many.',
+      goal: 'Each tube is a sublevel. The small raised number counts its electrons. Hold the yellow button to send many, and let go in time: one too many costs a heart.',
       rules: ['Most electrons: s 2, p 6, d 10', '4s fills before 3d', 'The raised numbers add up to the atomic number'],
       tip: 'Step away from falling sparks. One that hits you brings an electron back from the tube you are at.',
     },
     valence: {
       name: 'Valence electrons',
-      goal: 'Light one dot for each valence electron. Each switch is wired to one side of the symbol.',
+      goal: 'Light one dot for each valence electron. Each switch is wired to one side of the symbol. One too many costs a heart.',
       rules: ['Valence electrons are in the highest energy level', 'Groups 1 and 2: the group number. Groups 13 to 18: drop the 1', 'One dot on each side, then pair'],
       tip: 'A filled 3d is not in the highest level once there is a 4s. Helium is the exception to the group rule: it has 2.',
     },
@@ -79,8 +79,10 @@ const en = {
       goal: 'Put the atoms in order. Press to pick one up, walk, and press again to swap it with another.',
       rules: ['Down a group: more energy levels', 'Across a period: stronger pull, same levels', 'Read the sign: small to large, left to right'],
       tip: 'Open the table to see where each atom is. It stops the clock and costs nothing.',
+      keys: 'Arrow keys or A and D to move, Space to pick up or set down. Enter checks. T opens the periodic table. P pauses.',
+      touch: 'Use the arrows to move and the yellow button to pick up or set down. Then press Check. Table opens the periodic table.',
     },
-  } as Record<HeightsStageId, { name: string; goal: string; rules: string[]; tip: string }>,
+  } as Record<HeightsStageId, { name: string; goal: string; rules: string[]; tip: string; keys?: string; touch?: string }>,
 };
 
 export type HeightsStrings = typeof en;
@@ -105,8 +107,6 @@ const es: HeightsStrings = {
   send: { orbitals: 'Subir un electrón', shorthand: 'Subir un electrón', valence: 'Encender un punto', trends: 'Levantar o dejar un átomo' },
   left: 'Izquierda',
   right: 'Derecha',
-  take: 'Bajar',
-  takeLabel: 'Bajar un electrón de donde estás',
   table: 'Tabla',
   tableLabel: 'Abrir la tabla periódica. El reloj se detiene.',
   tableTitle: 'Tabla periódica',
@@ -123,30 +123,32 @@ const es: HeightsStrings = {
   missPop: '¡CUIDADO!',
   arena: 'Mr. Zorn al pie de una torre de departamentos al anochecer, subiendo electrones a sus cuartos, con Louie a su lado',
   heartLost: 'Esa revisión te costó un corazón. Te quedan {n}. Todo sigue en su lugar para que lo corrijas.',
+  overTitle: 'Uno de más',
+  overCost: 'Ese electrón te costó un corazón. Te quedan {n}. Ya volvió a la calle, y lo demás sigue en su lugar.',
   fix: 'Corregir',
   done: { orbitals: 'Todos están en casa', shorthand: 'Notación completa', valence: 'El letrero se enciende', trends: 'En orden' },
   newCard: 'Nuevo elemento en casa',
   next: 'Siguiente torre',
   yours: 'El tuyo: {x}',
   stageOverNote: 'El Gremlin gana esta ronda. La respuesta era {x}. Conservas los XP y los elementos que ganaste.',
-  keys: 'Flechas o A y D para moverte, Espacio para el botón amarillo. Enter revisa. 1 baja un electrón. T abre la tabla periódica. P pone pausa.',
-  touch: 'Usa las flechas para moverte y el botón amarillo para actuar. Bajar quita un electrón de donde estás. Tabla abre la tabla periódica.',
+  keys: 'Flechas o A y D para moverte, Espacio para el botón amarillo. T abre la tabla periódica. P pone pausa.',
+  touch: 'Usa las flechas para moverte y el botón amarillo para actuar. Tabla abre la tabla periódica.',
   stageInfo: {
     orbitals: {
       name: 'Diagramas de orbitales',
-      goal: 'Párate debajo de una columna y sube electrones. Cada uno toma el lugar libre más bajo de esa columna.',
+      goal: 'Párate debajo de una columna y sube electrones. Cada uno toma el lugar libre más bajo de esa columna. Un átomo terminado avanza solo, y un electrón de más cuesta un corazón.',
       rules: ['Llena primero la menor energía: 1s 2s 2p 3s 3p 4s 3d', 'Un electrón en cada orbital del subnivel y luego se aparean', 'Un par tiene una flecha hacia arriba y otra hacia abajo'],
       tip: 'Electrones = número atómico. A partir del sodio, los electrones internos ya están en casa.',
     },
     shorthand: {
       name: 'Notación abreviada',
-      goal: 'Cada tubo es un subnivel. El superíndice cuenta sus electrones. Mantén presionado el botón amarillo para subir muchos.',
+      goal: 'Cada tubo es un subnivel. El superíndice cuenta sus electrones. Mantén presionado el botón amarillo para subir muchos y suéltalo a tiempo: uno de más cuesta un corazón.',
       rules: ['Máximo de electrones: s 2, p 6, d 10', '4s se llena antes que 3d', 'Los superíndices suman el número atómico'],
       tip: 'Aléjate de las chispas que caen. Si una te pega, baja un electrón del tubo donde estás.',
     },
     valence: {
       name: 'Electrones de valencia',
-      goal: 'Enciende un punto por cada electrón de valencia. Cada interruptor va a un lado del símbolo.',
+      goal: 'Enciende un punto por cada electrón de valencia. Cada interruptor va a un lado del símbolo. Uno de más cuesta un corazón.',
       rules: ['Los electrones de valencia están en el nivel de energía más alto', 'Grupos 1 y 2: el número del grupo. Grupos 13 a 18: quítale el 1', 'Un punto en cada lado y luego se aparean'],
       tip: 'Un 3d lleno no está en el nivel más alto cuando ya hay 4s. El helio es la excepción a la regla de los grupos: tiene 2.',
     },
@@ -155,6 +157,8 @@ const es: HeightsStrings = {
       goal: 'Ordena los átomos. Presiona para levantar uno, camina y presiona otra vez para cambiarlo por otro.',
       rules: ['Al bajar por un grupo: más niveles de energía', 'A lo largo de un periodo: más jalón, mismos niveles', 'Lee el letrero: de menor a mayor, de izquierda a derecha'],
       tip: 'Abre la tabla para ver dónde está cada átomo. Detiene el reloj y no cuesta nada.',
+      keys: 'Flechas o A y D para moverte, Espacio para levantar o dejar. Enter revisa. T abre la tabla periódica. P pone pausa.',
+      touch: 'Usa las flechas para moverte y el botón amarillo para levantar o dejar. Luego presiona Revisar. Tabla abre la tabla periódica.',
     },
   },
 };
@@ -223,14 +227,13 @@ export function explainDots(t: Target, result: DotMistake, lang: Lang, again: bo
   const top = byGroup ? {} : outer(a.z);
   const subs = Object.keys(top) as Sub[];
   const first = ((): string => {
-    if (result.mistake === 'pairs') return es ? 'El número está bien, pero hay un par junto a un lado vacío. Pon un punto en cada lado antes de aparear.' : 'The number is right, but there is a pair while another side is empty. Put one dot on each side before you pair.';
+    if (result.mistake === 'pairs') return es ? 'Hay un par y todavía queda un lado vacío. Pon un punto en cada lado antes de aparear.' : 'There is a pair while another side is still empty. Put one dot on each side before you pair.';
     if (byGroup) {
       return a.group > 12
         ? (es ? `Encendiste ${result.have}. ${a.symbol} está en el grupo ${a.group}. En los grupos 13 a 18, quítale el 1 al número del grupo.` : `You lit ${result.have}. ${a.symbol} is in group ${a.group}. For groups 13 to 18, drop the 1 from the group number.`)
         : (es ? `Encendiste ${result.have}. ${a.symbol} está en el grupo ${a.group}. En los grupos 1 y 2, usa el número del grupo.` : `You lit ${result.have}. ${a.symbol} is in group ${a.group}. In groups 1 and 2, use the group number.`);
     }
     const where = es ? `El nivel de energía más alto es el nivel ${level(subs[0]!)}` : `The highest energy level is level ${level(subs[0]!)}`;
-    if (result.mistake === 'part') return es ? `Encendiste ${result.have}, solo una parte. ${where}: suma sus electrones s y p.` : `You lit ${result.have}, only part of them. ${where}: add its s and p electrons.`;
     return es ? `Encendiste ${result.have}. ${where}. Cuenta solo los electrones de ese nivel.` : `You lit ${result.have}. ${where}. Count only the electrons in that level.`;
   })();
   if (!again) return [first];

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ATOMS, HEIGHTS_STAGES, ORDER, SIDES, TENANTS, atom, atomOf, checkConfig, checkDots, checkOrder, checkRooms, configHtml, diagramHtml, dotsHtml, fillUp, holds, housed, measured, outer, pickTargets, placeDots,
-  roomsFor, scramble, spread, stageTargets, valence, type Config, type HeightsStage, type Sub, type Target,
+  ATOMS, HEIGHTS_STAGES, ORDER, SIDES, TENANTS, atom, atomOf, checkConfig, checkDots, checkOrder, checkRooms, configHtml, diagramHtml, dotsHtml, fillUp, housed, measured, outer, pickTargets, placeDots,
+  roomsFor, scramble, spread, stageTargets, valence, type Config, type HeightsStage, type Target,
 } from '../src/electrons.ts';
 import { FONT_CHARS } from '../src/font.ts';
-import { HeightsSim, TUBES, TUBE_MAX, solution } from '../src/heightsSim.ts';
+import { HeightsSim, judge, solution } from '../src/heightsSim.ts';
 import { HEIGHTS, answerHtml, askText, explainDots, explainFill, explainOrder, learned } from '../src/heightsStrings.ts';
 import { Progress, parseSave, emptySave } from '../src/progress.ts';
 import { REGISTRY, WORLDS } from '../src/registry.ts';
@@ -96,8 +96,7 @@ describe('the checks', () => {
   });
   it('checks dots', () => {
     expect(checkDots(atom('N'), [1, 2, 1, 1]).ok).toBe(true);
-    expect(checkDots(atom('N'), [2, 2, 1, 0])).toMatchObject({ mistake: 'pairs' });
-    expect(checkDots(atom('Br'), [2, 1, 1, 1])).toMatchObject({ mistake: 'part', have: 5 });
+    for (const dots of [[2, 2, 1, 0], [2, 0, 0, 0]]) expect(checkDots(atom('N'), dots)).toMatchObject({ mistake: 'pairs' });
     expect(checkDots(atom('Ca'), [1, 0, 0, 0])).toMatchObject({ mistake: 'few' });
     expect(checkDots(atom('Ca'), [1, 1, 1, 0])).toMatchObject({ mistake: 'many' });
     for (let n = 1; n <= 8; n++) expect(placeDots(n).reduce((a, b) => a + b)).toBe(n);
@@ -210,7 +209,7 @@ describe('the tower', () => {
         });
         while (!done(st, t, sim) && sim.ticks < 60 * 90) {
           sim.step(heightsInput(sim, t));
-          sim.events.length = 0;
+          for (const e of sim.events.splice(0)) if (e.kind === 'send') expect(judge(sim, t, e.slot), t.id).not.toBe('over');
         }
         expect(done(st, t, sim), `${st.id} ${t.id}`).toBe(true);
       }
@@ -223,15 +222,12 @@ describe('the tower', () => {
     sim.step(press);
     expect(sim.ticks).toBe(1);
   });
-  it('sends an electron to the lowest free place in the column, and takes back the last one but never the core', () => {
+  it('sends an electron to the lowest free place in the column, above the core', () => {
     const sim = new HeightsSim(orbitals, target(orbitals, 'Na'), 480, 270, seeded(1));
     expect(sim.slots.reduce((a, b) => a + b)).toBe(10);
     sim.x = sim.stations[1]!.x - 10;
-    expect(sim.canTake).toBe(false);
-    expect(sim.take()).toBe(false);
     sim.step(press);
     expect(sim.rooms[sim.sentTo]).toEqual({ sub: '3p', col: 1 });
-    expect([sim.take(), sim.take()]).toEqual([true, false]);
   });
   it('sends many while the button is held in the shorthand stage only', () => {
     const count = (st: HeightsStage, id: string): number => {
@@ -240,11 +236,46 @@ describe('the tower', () => {
       for (let i = 0; i < 60; i++) sim.step({ ...still, jumpHeld: true });
       return sim.slots.reduce((a, b) => a + b, 0);
     };
-    expect(count(shorthand, 'O')).toBeGreaterThan(4);
+    expect(count(shorthand, 'O')).toBe(2); // starts under 3s, and holding stops when it is full
     expect(count(orbitals, 'O')).toBe(1);
   });
-  it('lets a tube go over its limit, so the student can make that mistake', () => {
-    for (const s of TUBES) expect(TUBE_MAX).toBeGreaterThan(holds(s as Sub));
+  it('calls one too many at once, and a finished atom at once, whatever the order of building', () => {
+    const put = (st: HeightsStage, id: string, ...slots: number[]): (string | null)[] => {
+      const t = target(st, id);
+      const sim = new HeightsSim(st, t, 480, 270, seeded(1));
+      return slots.map((i) => {
+        sim.slots[i]! += 1;
+        return judge(sim, t, i);
+      });
+    };
+    // Rooms are 1s, 2s, 2p x3. Tubes are 1s 2s 2p 3s 3p 3d 4s. Sides are left, top, bottom, right.
+    expect(put(orbitals, 'N', 2, 3, 4, 0, 0, 1, 1)).toEqual([null, null, null, null, null, null, 'built']);
+    expect(put(orbitals, 'O', 2, 2)).toEqual([null, 'over']); // pairs while 2p has an empty room
+    expect(put(orbitals, 'C', 2, 3, 4)).toEqual([null, null, 'over']);
+    expect(put(shorthand, 'Be', 1, 1, 0, 0)).toEqual([null, null, null, 'built']);
+    expect(put(shorthand, 'Be', 0, 0, 0)).toEqual([null, null, 'over']);
+    expect(put(shorthand, 'Ca', 5)).toEqual(['over']);
+    expect(put(valenceStage, 'N', 0, 1, 2, 3, 3)).toEqual([null, null, null, null, 'built']);
+    expect(put(valenceStage, 'C', 0, 0)).toEqual([null, 'over']);
+  });
+  it('has a reason for every electron too many', () => {
+    for (const st of [orbitals, shorthand, valenceStage]) for (const t of stageTargets(st)) for (let seed = 0; seed < 12; seed++) {
+      const a = atom(t.atoms[0]!);
+      const rng = seeded(seed + a.z * 50);
+      const sim = new HeightsSim(st, t, 480, 270, rng);
+      for (;;) {
+        const i = Math.floor(rng() * sim.slots.length);
+        if (st !== shorthand && sim.slots[i] === 2) continue;
+        sim.slots[i]! += 1;
+        const verdict = judge(sim, t, i);
+        expect(verdict === 'built').toBe(done(st, t, sim));
+        if (verdict === 'built') break;
+        if (verdict !== 'over') continue;
+        const r = st === orbitals ? checkRooms(a.z, sim.rooms, sim.slots) : st === shorthand ? checkConfig(a.z, sim.config) : checkDots(a, sim.slots);
+        expect(!r.ok && r.mistake !== 'few', t.id).toBe(true);
+        sim.slots[i]! -= 1;
+      }
+    }
   });
   it('swaps two atoms, and a spark drops the one he holds', () => {
     const sim = new HeightsSim(trends, target(trends, 'radius:Li<Na<K'), 480, 270, seeded(1));

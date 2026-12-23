@@ -421,14 +421,15 @@ function toggleSound(): void {
 
 // Cards ---------------------------------------------------------------------
 
-/** The timer that leaves a built atom's card by itself. */
+/** The timer that leaves the card of a finished build by itself. */
 let moveOn: ReturnType<typeof setTimeout> | undefined;
 
-function showCard(html: string, buttons: Record<string, () => void>, options: { tone?: string; escape?: () => void } = {}): void {
+function showCard(html: string, buttons: Record<string, () => void>, options: { tone?: string; escape?: () => void; auto?: () => void } = {}): void {
   clearTimeout(moveOn);
   input.clearAll();
   card.className = options.tone ?? '';
   card.innerHTML = html;
+  if (options.auto) moveOn = setTimeout(options.auto, card.querySelector('.levelup') ? 5000 : 3000);
   overlay.hidden = false;
   home.inert = play.inert = true;
   closeCard = options.escape ?? null;
@@ -756,7 +757,6 @@ function atomBuilt(): void {
   if (run.streak > 1) sfx.play('bark', 0.6);
   updateHud();
   const fresh = progress.collect(t);
-  const level = levelFor(progress.data.xp);
   const e = elementFor(t.z)!;
   const kind = t.charge > 0 ? ` (${s().cation})` : t.charge < 0 ? ` (${s().anion})` : '';
   const go = (): void => {
@@ -772,9 +772,8 @@ function atomBuilt(): void {
      <div class="ecard big g${e.col}">${fresh ? `<strong>${s().newCard}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}${kind}</b><span>${recipe(sim.counts, lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</div>
      ${gainHtml(run, ticks, xp)}
      <div class="row">${button('next', run.last ? s().results : s().next, 'main')}</div>`,
-    { next: go }, { tone: 'good' },
+    { next: go }, { tone: 'good', auto: go },
   );
-  moveOn = setTimeout(go, levelFor(progress.data.xp) > level ? 5000 : 3000);
 }
 
 /** Save a right answer's XP, and say what it brought. */
@@ -828,7 +827,7 @@ function stageClear(r: Attempt<{ id: AnyStageId }, unknown>, ticks: number, name
     `<h2 id="card-title">${s().stageClear}</h2><p class="lead">${name}</p>
      ${starsHtml(r.stars)}<p class="bigtime">${time(ticks)}</p>
      <p class="${isBest ? 'ahead' : ''}">${!timed ? s().slowRun : isBest ? s().newBest : fill(s().rivalTime, { t: time(old!.ticks) })}</p>
-     <ul class="facts"><li>${fill(r instanceof Run ? s().firstBuild : s().firstTry, { n: r.firstTry, m: r.targets.length })}</li><li>${fill(s().bestStreak, { n: r.bestStreak })}</li><li>${fill(s().score, { n: r.score })}</li><li>${fill(s().xpGained, { n: r.xp })}</li></ul>
+     <ul class="facts"><li>${fill(r.checked ? s().firstTry : s().firstBuild, { n: r.firstTry, m: r.targets.length })}</li><li>${fill(s().bestStreak, { n: r.bestStreak })}</li><li>${fill(s().score, { n: r.score })}</li><li>${fill(s().xpGained, { n: r.xp })}</li></ul>
      <div class="row">${next ? button('onward', s().nextStage, 'main') : ''}${button('again', s().again, next ? '' : 'main')}${button('quit', s().home)}</div>`,
     {
       ...(next ? { onward: next } : {}),
@@ -1012,7 +1011,7 @@ const shell: Shell = {
   calm: () => calmQuery.matches,
   mode: () => mode,
   setMode: (m) => (mode = m),
-  resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, gainHtml, stageClear, stageFailed,
+  resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, gainHtml, heartsHtml, stageClear, stageFailed,
   levelUp, starsHtml, showScene,
   stageName: (id) => (wordsOf(worldOf(id)).stageInfo as Record<string, { name: string }>)[id]!.name,
   worldName: (w) => wordsOf(w).world,

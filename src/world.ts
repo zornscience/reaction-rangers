@@ -41,7 +41,8 @@ export interface Shell {
   openPlay(): { w: number; h: number };
   layout(): void;
   showHome(focus?: string): void;
-  showCard(html: string, buttons: CardButtons, options?: { tone?: string; escape?: () => void }): void;
+  /** `auto` runs by itself after a few seconds, unless a button is pressed first. */
+  showCard(html: string, buttons: CardButtons, options?: { tone?: string; escape?: () => void; auto?: () => void }): void;
   hideCard(): void;
   button(id: string, label: string, kind?: string): string;
   withLouie(title: string, pose: 'hint' | 'bark', bark: boolean): string;
@@ -52,6 +53,8 @@ export interface Shell {
   statusHtml(): string;
   updateStatus(run: Standing, ticks: number, started: boolean, plan: string): void;
   gainHtml(run: Attempt<{ id: AnyStageId }, unknown>, ticks: number, xp: number): string;
+  /** The hearts on a card, with the one just lost going out. */
+  heartsHtml(left: number): string;
   stageClear(run: Attempt<{ id: AnyStageId }, unknown>, ticks: number, name: string, next: (() => void) | null, again: () => void, focus: string): void;
   /** Remember the mistakes of a run that ended early. */
   stageFailed(run: Attempt<{ id: AnyStageId }, unknown>): void;
@@ -78,7 +81,7 @@ export interface WorldWords {
   keys: string;
   touch: string;
   stageOverNote: string;
-  stageInfo: Record<string, { name: string; goal: string; rules: string[]; tip: string }>;
+  stageInfo: Record<string, { name: string; goal: string; rules: string[]; tip: string; /** For a stage with controls of its own. */ keys?: string; touch?: string }>;
 }
 
 /** The parts of a world's simulation that do not depend on its topic. */
@@ -265,7 +268,7 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
       `<p class="over">${fill(shell.s().stage, { n: i + 1 })}</p><h2 id="card-title">${info.name}</h2>
        <p class="lead">${info.goal}</p>
        <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
-       <p>${info.tip}</p><p class="how how-keys">${h.keys}</p><p class="how how-touch">${h.touch}</p>
+       <p>${info.tip}</p><p class="how how-keys">${info.keys ?? h.keys}</p><p class="how how-touch">${info.touch ?? h.touch}</p>
        <div class="row">${shell.button('go', shell.s().start, 'main')}${shell.button('back', shell.s().home)}</div>`,
       { go: () => this.start(i), back }, { escape: back },
     );

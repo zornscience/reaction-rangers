@@ -128,35 +128,28 @@ export function sorterInput(sim: SorterSim, tray: Tray): SimInput {
   return go(gap > 0 ? 1 : -1);
 }
 
-/** The station of an electron too many, which a late key press can send, or -1. */
-export function heightsExtra(sim: HeightsSim, t: HeightsTarget): number {
-  const goal = solution(sim, t);
-  const slot = goal.findIndex((n, i) => sim.slots[i]! > n);
-  return slot < 0 ? -1 : (sim.rooms[slot]?.col ?? slot);
-}
-
 export function heightsInput(sim: HeightsSim, t: HeightsTarget): SimInput {
   const me = sim.x + PLAYER.w / 2;
   const go = (dir: -1 | 0 | 1, press = false): SimInput => ({ dir, jumpHeld: press, jumpPressed: press });
   const danger = sim.bolts.find((b) => Math.abs(b.x - me) < 24 && b.y > sim.floorY - PLAYER.h - 70);
   if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
-  const extra = heightsExtra(sim, t);
   let to: number;
-  if (extra >= 0) to = extra;
-  else if (sim.mode === 'trends') {
+  if (sim.mode === 'trends') {
     const wrong = sim.order.findIndex((s, i) => s !== t.atoms[i]);
     if (wrong < 0) return go(0, sim.held !== null);
     // Pick up the first atom that is out of place and swap it into its own.
     to = sim.held === null ? wrong : t.atoms.indexOf(sim.order[sim.held]!);
   } else {
     const goal = solution(sim, t);
-    const short = goal.flatMap((n, i) => (sim.slots[i]! < n ? [sim.rooms[i]?.col ?? i] : []));
+    // A pair waits until every place beside it has one.
+    const early = (i: number): boolean => sim.mode !== 'shorthand' && sim.slots[i] === 1 && sim.slots.some((n, k) => n === 0 && sim.rooms[k]?.sub === sim.rooms[i]?.sub);
+    const short = goal.flatMap((n, i) => (sim.slots[i]! < n && !early(i) ? [sim.rooms[i]?.col ?? i] : []));
     if (!short.length) return go(0);
     to = short.sort((a, b) => Math.abs(sim.stations[a]!.x - me) - Math.abs(sim.stations[b]!.x - me))[0]!;
   }
   const gap = sim.stations[to]!.x - me;
   if (Math.abs(gap) >= 8 || sim.near !== to) return go(gap > 0 ? 1 : -1);
-  return go(0, extra < 0 && sim.sending === 0); // at an extra electron he waits for it to be taken back
+  return go(0, sim.sending === 0);
 }
 
 /** A scripted player for the clearing. It places only what the answer needs. */

@@ -5,7 +5,7 @@ import {
   type HeightsStage, type HeightsStageId, type Target,
 } from './electrons.ts';
 import { drawHeightsArena, drawHeightsScene, plateY, signY, subLabels, tileAt } from './heightsArt.ts';
-import { HeightsSim, TUBES, type HeightsEvent } from './heightsSim.ts';
+import { HeightsSim, TUBES, judge, type HeightsEvent } from './heightsSim.ts';
 import { HEIGHTS, answerHtml, askText, explainDots, explainFill, explainOrder, learned, type HeightsStrings } from './heightsStrings.ts';
 import { DT } from './loop.ts';
 import type { AnyStageId } from './registry.ts';
@@ -73,19 +73,18 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim, Hei
   protected open(stage: HeightsStage, size: { w: number; h: number }, speed: number): void {
     const { shell, h } = this;
     this.run = new Attempt(stage, pickTargets(stage, Math.random));
+    this.run.checked = stage.id === 'trends';
     shell.canvas.setAttribute('aria-label', h.arena);
     $('[data-pad=jump]').setAttribute('aria-label', h.send[stage.id]);
     for (const side of ['left', 'right'] as const) $(`[data-pad=${side}]`).setAttribute('aria-label', h[side]);
     this.sim = new HeightsSim(stage, this.run.target, size.w, size.h, Math.random, speed);
     shell.hud.innerHTML = `
       <div id="target"></div>
-      <div id="counters">${stage.id === 'trends' ? '' : `<button type="button" class="counter take" id="take" aria-label="${h.takeLabel}"><span>${h.take}</span><b></b><kbd aria-hidden="true">1</kbd></button>`}
-        <button type="button" class="btn" id="table" aria-label="${h.tableLabel}">${h.table}</button>
-        <button type="button" class="btn go" id="check">${shell.s().check}</button></div>
+      <div id="counters"><button type="button" class="btn" id="table" aria-label="${h.tableLabel}">${h.table}</button>
+        ${this.run.checked ? `<button type="button" class="btn go" id="check">${shell.s().check}</button>` : ''}</div>
       ${shell.statusHtml()}`;
-    if (stage.id !== 'trends') $('#take').onclick = () => this.take();
     $('#table').onclick = () => this.openTable();
-    $('#check').onclick = () => this.check();
+    if (this.run.checked) $('#check').onclick = () => this.check();
     $('#pause').onclick = () => this.pause();
   }
 
@@ -132,14 +131,6 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim, Hei
   updateHud(): void {
     const { sim, run, h, shell, stage } = this;
     if (!sim || !run) return;
-    if (stage !== 'trends') {
-      const take = $<HTMLButtonElement>('#take');
-      take.disabled = !sim.canTake;
-      // The tower is counted for the student in the first stage, and after a miss in the others.
-      const n = stage === 'orbitals' || run.misses > 0 ? String(sim.slots.reduce((x, y) => x + y, 0)) : '';
-      const b = $('b', take);
-      if (b.textContent !== n) b.textContent = n;
-    }
     const write = (node: HTMLElement, html: string): void => {
       if (node.dataset.html === html) return;
       node.dataset.html = html;
@@ -153,16 +144,9 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim, Hei
   // Play ----------------------------------------------------------------------
 
   key(code: string): void {
-    if (code === 'Digit1' || code === 'Numpad1' || code === 'Backspace') this.take();
-    else if (code === 'KeyT' || code === 'KeyC') this.openTable();
+    if (code === 'KeyT' || code === 'KeyC') this.openTable();
     else if (code === 'Enter' || code === 'NumpadEnter') this.check();
     else if (code === 'KeyP' || code === 'Escape') this.pause();
-  }
-
-  private take(): void {
-    if (this.shell.mode() !== 'play' || !this.sim?.take()) return;
-    this.shell.sfx.play('toss');
-    this.updateHud();
   }
 
   private openTable(): void {
@@ -179,7 +163,15 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim, Hei
   protected onEvent(e: HeightsEvent): void {
     const { sfx } = this.shell;
     const { h } = this;
-    if (e.kind === 'send') sfx.play('e');
+    if (e.kind === 'send') {
+      sfx.play('e');
+      const verdict = judge(this.sim!, this.run!.target, e.slot);
+      if (verdict === 'over') this.tooMany(e.slot);
+      else if (verdict === 'built') {
+        this.shell.setMode('card');
+        this.right();
+      }
+    }
     else if (e.kind === 'full') {
       sfx.play('locked');
       this.pop(h.fullPop, '#ffe14d', e.x, e.y);
@@ -198,6 +190,32 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim, Hei
     if (stage === 'shorthand') return `<span class="config">${ORDER.map((s) => [s, slots[TUBES.indexOf(s)] ?? 0] as const).filter(([, n]) => n).map(([s, n]) => subHtml(s, n)).join(' ') || '0'}</span>`;
     const rows = ORDER.map((s) => [s, rooms.flatMap((r, i) => (r.sub === s ? [i] : []))] as const).filter(([, at]) => at.some((i) => slots[i]! > base[i]!));
     return rows.length ? boxesHtml(rows.map(([s, at]) => [s, at.map((i) => slots[i]!)] as const)) : '0';
+  }
+
+  /** One electron too many: it costs a heart at once and goes back to the street. The rest stays in place. */
+  private tooMany(slot: number): void {
+    const { shell, sim, run, h, stage } = this;
+    shell.setMode('card');
+    const t = run!.target;
+    run!.miss();
+    shell.sfx.play('wrong');
+    shell.sfx.play('bark', 0.45);
+    this.updateHud();
+    const why = this.wrong()!(run!.misses > 1);
+    const table = `<p class="lead">${fill(h.yours, { x: this.yours() })}</p>`;
+    this.after(() => {
+      if (run!.over) return this.stageOver(why, shell.heartsHtml(0) + table, answerHtml(stage, t));
+      const fix = (): void => {
+        sim!.undo(slot);
+        shell.resume();
+      };
+      shell.showCard(
+        `${shell.withLouie(h.overTitle, 'hint', true)}${shell.heartsHtml(run!.hearts)}<p>${fill(h.overCost, { n: run!.hearts })}</p>${table}
+         <div class="why"><p class="over">${shell.s().louieHint}</p>${why.map(shell.line).join('')}</div>
+         <div class="row">${shell.button('fix', h.fix, 'main')}</div>`,
+        { fix }, { tone: 'bad', escape: fix },
+      );
+    });
   }
 
   /** Null when it is right, or the reasons why not. */
@@ -220,7 +238,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim, Hei
 
   private check(): void {
     const { shell, sim, run, h } = this;
-    if (shell.mode() !== 'play' || !sim || !run) return;
+    if (shell.mode() !== 'play' || !sim || !run?.checked) return;
     shell.setMode('card');
     sim.held = null;
     const wrong = this.wrong();
@@ -264,7 +282,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim, Hei
        <p>${learned(stage, t, shell.lang())}</p>
        ${shell.gainHtml(run!, this.ticks, xp)}
        <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
-      { next: go }, { tone: 'good' },
+      { next: go }, { tone: 'good', ...(run!.checked ? {} : { auto: go }) },
     ));
   }
 

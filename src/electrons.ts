@@ -130,17 +130,14 @@ export function outer(z: number): Config {
   return Object.fromEntries(Object.entries(config).filter(([s]) => level(s as Sub) === top));
 }
 
-export type DotMistake = { mistake: 'part' | 'many' | 'few' | 'pairs'; have: number };
+export type DotMistake = { mistake: 'many' | 'few' | 'pairs'; have: number };
 
 export function checkDots(a: Atom, dots: readonly number[]): Checked<DotMistake> {
   const have = dots.reduce((x, y) => x + y, 0);
   const want = valence(a);
-  if (have !== want) {
-    // Two s electrons and the rest p: stopping at either one is counting part of the level.
-    const mistake = want > 2 && (have === want - 2 || have === 2) ? 'part' : have > want ? 'many' : 'few';
-    return { ok: false, mistake, have };
-  }
-  return dots.includes(2) && dots.includes(0) ? { ok: false, mistake: 'pairs', have } : { ok: true };
+  if (have > want) return { ok: false, mistake: 'many', have };
+  if (dots.includes(2) && dots.includes(0)) return { ok: false, mistake: 'pairs', have };
+  return have === want ? { ok: true } : { ok: false, mistake: 'few', have };
 }
 
 // Trends ----------------------------------------------------------------------

@@ -487,12 +487,6 @@ footer a { color: #fff; }
 #labels > .plate sup { font-size: .8em; line-height: 0; }
 #labels > .symbol { font-size: 2.1em; }
 #labels > .atom { font-size: 1.35em; }
-.take { grid-template-columns: auto auto; --face: #1c4f8f; --hi: #8fd0ff; --lo: #113056; }
-.take span { font-size: 1.3rem; }
-.take b { min-width: 1.1em; font-size: 1.8rem; }
-.take b:empty { min-width: 0; }
-.take:not(:disabled):hover { --face: #2560a8; }
-.heights .counter kbd { color: #fff; }
 .heights #target .config { font-size: 1.35rem; }
 .config, .order { font-family: var(--pix); }
 .config { word-spacing: .15em; }
@@ -529,14 +523,10 @@ footer a { color: #fff; }
 @media (max-width: 900px) and (orientation: portrait) {
   .heights #counters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .heights #check, .heights #table { min-width: 0; padding-inline: 2px; font-size: clamp(1.1rem, 5vw, 1.5rem); }
-  .take { min-width: 0; padding-inline: 4px; }
-  .take span { font-size: clamp(1rem, 4.6vw, 1.3rem); }
-  .take b { font-size: 1.5rem; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .heights #target .config { font-size: 1.05rem; }
   .heights #table { font-size: 1.2rem; padding-inline: 10px; }
-  .take span { font-size: 1.1rem; }
   .mini { gap: 2px; font-size: 1.05rem; }
   .mini li { min-height: 21px; grid-auto-flow: column; gap: 5px; border-width: 1px; }
   .mini li.on { border-width: 1px; }
