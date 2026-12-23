@@ -175,7 +175,7 @@ describe('words and saving', () => {
     const blanks = (s: string): string[] => (s.match(/\{\w+\}/g) ?? []).sort();
     for (const [k, v] of en) expect(blanks(es.get(k)!), k).toEqual(blanks(v));
     for (const line of [...en.values(), ...es.values()]) expect(line).not.toMatch(/—|\bión\b|\busted\b/i);
-    for (const lang of ['en', 'es'] as const) for (const key of ['busyPop', 'fullPop', 'lostPop'] as const) for (const ch of HARBOR[lang][key]) expect(FONT_CHARS, ch).toContain(ch);
+    for (const lang of ['en', 'es'] as const) for (const key of ['lostPop'] as const) for (const ch of HARBOR[lang][key]) expect(FONT_CHARS, ch).toContain(ch);
   });
   it('keeps a save made before Ion Harbor existed, and saves opened crates', () => {
     const { found: _f, world: _w, seen: _s, ...old } = { ...emptySave(), xp: 320, forms: ['6-12-0'], lang: 'es' };

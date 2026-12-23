@@ -9,7 +9,7 @@ import {
   ALL_BAY_CARDS, ALL_BAY_FINDS, ALL_SOLUTION_TASKS, CURVES, EVERYDAY, MINE_BAY_STAGES, SOLUTES, SORT_BAY_STAGES, diagnosePh, isAcid, isStrong, numberCard, pickBayTrays, pickSolutions, solubility, solutionTask,
   type CurveCard, type NumberCard,
 } from '../src/solutions.ts';
-import { TRAY_MAX, checkTray } from '../src/sorter.ts';
+import { TRAY_MAX } from '../src/sorter.ts';
 import { SorterSim } from '../src/sorterSim.ts';
 import { minerExtra, minerInput, sorterInput } from './bot.ts';
 
@@ -66,8 +66,8 @@ describe('molarity and dilution', () => {
       const job = chainJob(c, c.path.length, lang, bayUnit, seeded(1), (f) => explainSlip(t, f, lang));
       const carts = [[], ...c.factors.map((_, i) => [i]), ...(c.path.length > 1 ? c.factors.flatMap((_, i) => c.factors.map((_x, k) => [i, k])) : [])];
       for (const picks of carts) for (const again of [false, true]) {
-        const why = job.check(picks, again);
-        if (!why) continue;
+        if (job.state(picks) === 'right') continue;
+        const why = job.explain(picks, again, 0);
         for (const line of [...why, askHtml(t, lang), ...job.choices.map((o) => o.why)]) expect(line, `${t.id} ${picks}`).not.toMatch(/undefined|NaN|—|mol\/L/);
         expect(why.every(Boolean), `${t.id} ${picks}`).toBe(true);
       }
@@ -150,10 +150,10 @@ describe('trays', () => {
       const sim = new SorterSim(stage.spark, w, h, seeded(seed));
       for (const tray of pickBayTrays(stage, seeded(seed + 50))) {
         sim.setTray(tray.cards.length, tray.gates.length);
-        const sent = (): (string | null)[] => sim.placed.map((g) => (g === null ? null : tray.gates[g]!));
+        const sorted = (): boolean => tray.cards.every((c, i) => tray.gates[sim.placed[i]!] === c.gate);
         let steps = 0;
-        while (!checkTray(tray, sent()).ok && steps++ < 60 * 60) sim.step(sorterInput(sim, tray));
-        expect(checkTray(tray, sent()).ok, `${stage.id} at ${w}x${h}`).toBe(true);
+        while (!sorted() && steps++ < 60 * 60) sim.step(sorterInput(sim, tray));
+        expect(sorted(), `${stage.id} at ${w}x${h}`).toBe(true);
       }
     }
   });

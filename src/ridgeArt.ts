@@ -3,7 +3,7 @@ import { drawScenery } from './scenery.ts';
 // broken railway bridge with its stacks of planks, the cart and the rocks. One
 // art pixel per arena pixel. The formulas on the signs are HTML, laid over them.
 
-import { drawPops, drawZorn, gremlin, sprite, type Ctx, type Look, type Pose } from './art.ts';
+import { drawPad, drawPops, drawSurge, drawZorn, gremlin, sprite, type Ctx, type Look, type Pose } from './art.ts';
 import { INK, blank, ditherSky, pixelDisc } from './backdrop.ts';
 import { drawTextCentred } from './font.ts';
 import { LOUIE_FOLLOW_GAP, drawLouie } from './louie.ts';
@@ -269,6 +269,7 @@ export function drawRidgeArena(ctx: Ctx, sim: RidgeSim, look: RidgeLook): void {
   drawLouie(ctx, look.louie.x, floorY + 1 - hop, look.louie.facing, look.cheer ? 'bark' : look.louie.pose(look.time));
   for (const r of sim.rocks) ctx.drawImage(rock(), Math.round(r.x - 6), Math.round(r.y - 6));
 
+  if (sim.judge.overload) drawPad(ctx, sim.judge.overload.x, floorY, look.time);
   const pose: Pose = look.cheer ? 'thumb'
     : sim.hurt > 0 ? 'hit'
     : sim.laying > 0 ? 'rise'
@@ -279,6 +280,7 @@ export function drawRidgeArena(ctx: Ctx, sim: RidgeSim, look: RidgeLook): void {
   ctx.globalAlpha = sim.safe > 0 && sim.hurt === 0 ? 0.6 : 1;
   drawZorn(ctx, me, floorY - lift, sim.facing, pose, look.coat, look.goggles);
   ctx.globalAlpha = 1;
+  if (sim.judge.overload) drawSurge(ctx, me, floorY, w, sim.judge.overload, look.time);
   drawPops(ctx, look, w);
 }
 

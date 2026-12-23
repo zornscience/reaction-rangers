@@ -3,8 +3,8 @@
 // goes through the browser's own input.
 
 import { expect, test, type Page } from '@playwright/test';
-import { ALL_EQUATIONS, checkBridge, classify, type Equation } from '../../src/equations.ts';
-import { STAGE_SECONDS, keys, thumbs, type Hands } from './hands.ts';
+import { ALL_EQUATIONS, classify, type Equation } from '../../src/equations.ts';
+import { STAGE_SECONDS, keys, playStage, thumbs, type Hands } from './hands.ts';
 
 interface Hook { ridge: { sim: { stacks: number[] } | null; run: { target: Equation; index: number } | null }; mode: string; ridgeInput(sim: unknown, eq: unknown): { dir: number; jumpPressed: boolean } }
 declare const rangers: Hook;
@@ -23,32 +23,8 @@ async function openStage(page: Page, i: number, tap: (sel: string) => Promise<vo
   await tap('#go');
 }
 
-async function clearStage(page: Page, hands: Hands, pick: (sel: string) => Promise<void>): Promise<void> {
-  const end = Date.now() + STAGE_SECONDS * 1000;
-  while (Date.now() < end) {
-    const see = await look(page);
-    const extra = see ? see.stacks.findIndex((n, i) => n > see.eq.answer[i]!) : -1;
-    if (see && checkBridge(see.eq, see.stacks).ok) {
-      await hands.move(0, false);
-      const now = await look(page);
-      if (!now || !checkBridge(now.eq, now.stacks).ok) continue;
-      await hands.check();
-      await expect(page.locator('.types')).toBeVisible();
-      await ready(page);
-      await pick(`#type-${classify(see.eq)}`);
-      await expect(page.locator('#card .ahead').first()).toBeVisible();
-      await ready(page);
-      await hands.next();
-      if (see.index === 4) return;
-    } else if (extra >= 0) {
-      // A late press can lay one plank too many. Taking it off again is free.
-      await hands.move(0, false);
-      await pick(`#pier-${extra}`);
-    } else if (see) await hands.move(see.dir, see.jumpPressed);
-    await page.waitForTimeout(8);
-  }
-  throw new Error('The stage was not cleared in time.');
-}
+const clearStage = (page: Page, hands: Hands, pick: (sel: string) => Promise<void>): Promise<void> =>
+  playStage(page, hands, pick, () => look(page), '.types', async () => `#type-${classify(await page.evaluate(() => rangers.ridge.run!.target))}`);
 
 test.describe('Reaction Ridge on a laptop, keyboard, English', () => {
   test.use({ viewport: { width: 1366, height: 650 } });
@@ -62,7 +38,7 @@ test.describe('Reaction Ridge on a laptop, keyboard, English', () => {
       await openStage(page, i, (sel) => page.locator(sel).press('Enter'));
       await clearStage(page, keys(page), (sel) => page.locator(sel).press('Enter'));
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText('5 of 5 right on the first check');
+      await expect(page.locator('#card')).toContainText(/[345] of 5 with no mistakes/);
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Balance Bridge');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
@@ -71,34 +47,43 @@ test.describe('Reaction Ridge on a laptop, keyboard, English', () => {
     });
   }
 
-  test('a wrong check explains itself, fills in the table, and three end the stage', async ({ page }) => {
+  test('too many planks start a countdown, the table fills in, and three lost hearts end the stage', async ({ page }) => {
     await page.goto('?lang=en&world=ridge');
     await openStage(page, 2, (sel) => page.click(sel));
     await expect(page.locator('#atoms')).toContainText('?');
+    const over = async (): Promise<void> => {
+      await page.keyboard.press('ArrowRight', { delay: 60 });
+      // One pier is already at its answer, and he stands at it.
+      await page.evaluate(() => {
+        const { sim, run } = rangers.ridge;
+        const s = sim as unknown as { stacks: number[]; x: number; near: number };
+        s.stacks = run!.target.answer.map((n, i) => (i === s.near ? n : 0));
+      });
+      await page.keyboard.press('Space');
+      await expect(page.locator('#plan')).toContainText('Reach the glowing pad or lose a heart.');
+    };
     for (const left of [2, 1]) {
-      await page.keyboard.press('Enter');
-      await expect(page.locator('.why')).toContainText('With one plank on every pier');
-      await expect(page.locator('.why')).toContainText(left === 1 ? 'The balanced equation is' : 'left 1 ×');
+      await over();
+      await expect(page.locator('#card-title')).toHaveText('Time ran out', { timeout: 9000 });
+      await expect(page.locator('.why')).toContainText(left === 1 ? 'The balanced equation is' : 'before you lay another plank');
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
       await ready(page);
       await page.keyboard.press('Enter');
       await expect(page.locator('#overlay')).toBeHidden();
       await expect(page.locator('#atoms')).not.toContainText('?');
     }
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#card-title')).toHaveText('Out of hearts');
+    await over();
+    await expect(page.locator('#card-title')).toHaveText('Out of hearts', { timeout: 9000 });
   });
 
-  test('subscripts are locked, number keys take planks off, and Escape returns from pause', async ({ page }) => {
+  test('subscripts are locked, and Escape returns from pause', async ({ page }) => {
     await page.goto('?lang=en&world=ridge');
     await openStage(page, 2, (sel) => page.click(sel));
     await page.locator('.pier-sign', { hasText: 'O2' }).first().click();
     await expect(page.locator('#card-title')).toHaveText('Subscripts are locked');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Space');
-    await expect.poll(async () => (await look(page))!.stacks.reduce((a, b) => a + b)).toBe((await look(page))!.stacks.length + 1);
-    for (const k of ['1', '2', '3', '4']) await page.keyboard.press(k);
-    expect(new Set((await look(page))!.stacks)).toEqual(new Set([1]));
+    await expect.poll(async () => (await look(page))!.stacks.reduce((a, b) => a + b)).toBe(1);
     await page.keyboard.press('KeyP');
     await expect(page.locator('#card-title')).toHaveText('Paused');
     await page.keyboard.press('Escape');

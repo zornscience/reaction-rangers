@@ -3,7 +3,7 @@
 // move goes through the browser's own input.
 
 import { expect, test, type Page } from '@playwright/test';
-import { STAGE_SECONDS, keys, thumbs, type Hands } from './hands.ts';
+import { STAGE_SECONDS, breather, keys, thumbs, type Hands } from './hands.ts';
 
 interface Hook { sim: never; run: { target: unknown; index: number } | null; mode: string; botInput(sim: never, target: unknown): { dir: number; jumpHeld: boolean } }
 declare const rangers: Hook;
@@ -16,7 +16,9 @@ const look = (page: Page) => page.evaluate(() => {
 /** Plays a stage with movement alone: every built atom has to move on by itself. */
 async function clearStage(page: Page, hands: Hands): Promise<void> {
   const end = Date.now() + STAGE_SECONDS * 1000;
+  const breathe = breather(hands);
   while (Date.now() < end) {
+    await breathe();
     const see = await look(page);
     if (see) await hands.move(see.dir, see.jumpHeld);
     else {
@@ -47,7 +49,7 @@ test.describe('laptop, keyboard, English', () => {
       await page.keyboard.press('Enter');
       await clearStage(page, keys(page));
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText(/[345] of 5 built with no mistakes/);
+      await expect(page.locator('#card')).toContainText(/[345] of 5 with no mistakes/);
       await expect(page.locator('#card')).toContainText('New personal best');
       await page.reload();
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
@@ -77,7 +79,7 @@ test.describe('laptop, keyboard, English', () => {
     await tooMany();
     const key = await page.evaluate(() => { const sim = rangers.sim as { x: number; overload: { x: number } }; return sim.overload.x > sim.x ? 'ArrowRight' : 'ArrowLeft'; });
     await page.keyboard.down(key);
-    await expect(page.locator('#plan')).toContainText('Atom cleared. Protons decide the element');
+    await expect(page.locator('#plan')).toContainText('Cleared. Protons decide the element');
     await page.waitForTimeout(300);
     await expect(page.locator('#plan')).toBeVisible();
     await page.keyboard.up(key);

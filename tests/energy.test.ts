@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_ENERGY, ENERGY_STAGES, gasMoles, pickEnergy, shiftOf, term, type EnergyCard, type Reaction } from '../src/energy.ts';
 import { contents } from '../src/equations.ts';
-import { TRAY_MAX, checkTray } from '../src/sorter.ts';
+import { TRAY_MAX } from '../src/sorter.ts';
 import { SorterSim } from '../src/sorterSim.ts';
 import { TEXT, VOLCANO, WHY, because, cardHtml, explainCard, gateLabel } from '../src/volcanoStrings.ts';
 import { sorterInput } from './bot.ts';
@@ -88,10 +88,10 @@ describe('trays', () => {
       const sim = new SorterSim(stage.spark, w, h, seeded(seed));
       for (const tray of pickEnergy(stage, seeded(seed + 50))) {
         sim.setTray(tray.cards.length, tray.gates.length);
-        const sent = (): (string | null)[] => sim.placed.map((g) => (g === null ? null : tray.gates[g]!));
+        const sorted = (): boolean => tray.cards.every((c, i) => tray.gates[sim.placed[i]!] === c.gate);
         let steps = 0;
-        while (!checkTray(tray, sent()).ok && steps++ < 60 * 60) sim.step(sorterInput(sim, tray));
-        expect(checkTray(tray, sent()).ok, `${stage.id} at ${w}x${h}`).toBe(true);
+        while (!sorted() && steps++ < 60 * 60) sim.step(sorterInput(sim, tray));
+        expect(sorted(), `${stage.id} at ${w}x${h}`).toBe(true);
       }
     }
   });

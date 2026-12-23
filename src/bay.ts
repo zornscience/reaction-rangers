@@ -193,9 +193,8 @@ export class BaySorter extends SorterGame<SortBayStage, BayCard, BaySortWords> {
   protected explain(card: BayCard, gate: string, again: boolean): string[] {
     const { h, tray } = this;
     const why = explainCard(card, gate, this.shell.lang(), again);
-    // A second miss also puts the tray's cards on the graph, after the last explanation.
-    const last = tray.cards.filter((c, i) => tray.gates[this.sim!.placed[i]!] !== c.gate).pop();
-    return again && tray.solute && card === last ? [...why, curveSvg(this.shownCurves(), h.axisT, h.axisG, tray.cards as CurveCard[])] : why;
+    // A second miss also puts the card on the graph.
+    return again && tray.solute ? [...why, curveSvg(this.shownCurves(), h.axisT, h.axisG, [card as CurveCard])] : why;
   }
 
   protected because(card: BayCard): string {
@@ -214,12 +213,13 @@ function shelf(shell: Shell): ReturnType<World['collection']> {
   const lang = shell.lang();
   const h = BAY_MINE[lang];
   const found = shell.progress.data.found.solutions ?? [];
+  const gilt = (id: string): string => (shell.progress.isGold('solutions', id) ? ' class="gold"' : '');
   const solutes = BAY_SOLUTES.filter((f) => found.includes(f));
   const things = BAY_THINGS.filter((f) => found.includes(f));
   return {
     title: h.finds,
     note: `${fill(h.findsNote, { n: solutes.length, m: BAY_SOLUTES.length, a: things.length, b: BAY_THINGS.length })} ${found.length ? '' : h.findsNone}`,
-    list: `<ul class="manifest">${solutes.map((f) => `<li><b>${formulaHtml(f)}</b><span>${SOLUTES.get(f)![lang]}</span></li>`).join('')}${things.map((f) => `<li><b>pH ${EVERYDAY.get(f)!.ph}</b><span>${EVERYDAY.get(f)![lang]}</span></li>`).join('')}</ul>`,
+    list: `<ul class="manifest">${solutes.map((f) => `<li${gilt(f)}><b>${formulaHtml(f)}</b><span>${SOLUTES.get(f)![lang]}</span></li>`).join('')}${things.map((f) => `<li${gilt(f)}><b>pH ${EVERYDAY.get(f)!.ph}</b><span>${EVERYDAY.get(f)![lang]}</span></li>`).join('')}</ul>`,
   };
 }
 

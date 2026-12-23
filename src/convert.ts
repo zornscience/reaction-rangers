@@ -120,6 +120,12 @@ export function checkChain(c: Conversion, picks: readonly Factor[]): ChainResult
   return { ok: false, mistake: 'unfinished', left };
 }
 
+/** Can these picks still become a right setup of at most `steps` factors? */
+export function canFinish(c: Conversion, picks: readonly number[], steps: number): boolean {
+  if (checkChain(c, picks.map((i) => c.factors[i]!)).ok) return true;
+  return picks.length < steps && c.factors.some((_, i) => canFinish(c, [...picks, i], steps));
+}
+
 // The value ------------------------------------------------------------------
 
 export type ValueMistake =

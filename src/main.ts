@@ -1,10 +1,10 @@
 // The page: menu, heads-up display, cards, input and the frame loop.
 
-import { PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait, loadArt, louieImage, particleImage, type Ctx, type Pop } from './art.ts';
+import { BURST_SECONDS, PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait, loadArt, louieImage, particleImage, type Burst, type Ctx, type Pop } from './art.ts';
 import { Sfx } from './audio.ts';
-import { ALL_STAGES, isRestored, needsTuneUp, restoredWorlds, worldOf } from './battle.ts';
+import { ALL_STAGES, isRestored, today, needsTuneUp, restoredWorlds, worldOf } from './battle.ts';
 import { MACHINE, drawMachine, drawStory } from './battleArt.ts';
-import { BattleGame } from './battleGame.ts';
+import { BattleGame, DAILY_BONUS } from './battleGame.ts';
 import { BayGame } from './bay.ts';
 import {
   ELEMENTS, STAGES, chargeOnSymbol, chargeText, elementFor, formId, isRadioactive, pickTargets, solve,
@@ -12,13 +12,14 @@ import {
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
 import { ForestGame } from './forest.ts';
+import { GOALS } from './goals.ts';
 import { HarborGame } from './harbor.ts';
 import { HeightsGame } from './heights.ts';
 import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
 import { DT, FixedStepClock } from './loop.ts';
 import { LOUIE_FOLLOW_GAP, LOUIE_SIZE, Louie } from './louie.ts';
-import { ALL_FORMS, COATS, Progress, levelFor, xpFor, type Gear } from './progress.ts';
+import { ALL_FORMS, COATS_BY_LEVEL, Progress, levelFor, xpFor, type Gear } from './progress.ts';
 import { QUEST } from './questStrings.ts';
 import { REGISTRY, WORLDS, type AnyStageId, type WorldId } from './registry.ts';
 import { MinesGame } from './mines.ts';
@@ -30,7 +31,7 @@ import { SparkGame } from './spark.ts';
 import { SCENES, STORY, bossName, milestones, type SceneId } from './story.ts';
 import { STRINGS, capital, fill, formName, recipe, some, tooMany } from './strings.ts';
 import { VolcanoGame } from './volcano.ts';
-import { talkHtml, type Playable, type Shell, type Standing, type World } from './world.ts';
+import { controlsHtml, missionHtml, riskHtml, talkHtml, type Playable, type Shell, type Standing, type World } from './world.ts';
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector<T>(sel)!;
 const home = $('#home');
@@ -78,6 +79,11 @@ let padHint = '';
 let ticks = 0; // play time of this attempt, over all its targets
 let louie = new Louie(0);
 let pops: Pop[] = [];
+let bursts: Burst[] = [];
+/** Right catches in a row since the last mistake. */
+let combo = 0;
+/** Set by the first catch of a stage. Until then the strip shows the controls. */
+let played = false;
 let mode: 'home' | 'play' | 'card' = 'home';
 let cheer = false;
 let seconds = 0;
@@ -152,7 +158,7 @@ function showHome(focus?: string): void {
     ${import.meta.env.MODE === TEST_PAGE_MODE ? `<p class="test-note">${s().testPage}</p>` : ''}
     <section class="hero">
       <div class="scene"><canvas id="scene" aria-hidden="true"></canvas></div>
-      <div class="hero-text"><p class="game-title">${GAME_TITLE}</p><h1>${words.mode}</h1><p>${words.story}</p></div>
+      <div class="hero-text"><p class="game-title">${GAME_TITLE}</p><h1>${words.mode}</h1><p>${words.story}</p>${playButton(world)}</div>
     </section>
     <nav class="worlds" aria-label="${s().worlds}">${WORLDS.map((w) =>
       `<button type="button" class="btn world ${isRestored(d, w) ? 'done' : ''}" id="world-${w}" aria-pressed="${w === world}"><b>${wordsOf(w).world}</b><span>${wordsOf(w).mode}</span>${worldMark(w)}</button>`).join('')}${button('story', words.opening, 'quiet')}</nav>
@@ -172,7 +178,7 @@ function showHome(focus?: string): void {
         <div class="xp"><b>${fill(s().level, { n: level })}</b><span>${fill(s().xpToGo, { n: to - d.xp, m: level + 1 })}</span>
           <div class="meter"><i style="width:${((d.xp - from) / (to - from)) * 100}%"></i></div></div>
         <div class="fitting"><canvas id="portrait" width="176" height="272" aria-hidden="true"></canvas>
-          <div><fieldset><legend>${s().coats}</legend><div class="swatches">${COATS.map((g) => {
+          <div><fieldset><legend>${s().coats}</legend><div class="swatches">${COATS_BY_LEVEL.map((g) => {
               const open = level >= g.level;
               return `<button type="button" class="swatch" id="coat-${g.id}" ${open ? '' : 'disabled'} aria-pressed="${g.id === d.coat}"><i style="background:${g.colors[0]}"></i>${open ? s().gear[g.id]! : fill(s().locked, { n: g.level })}</button>`;
             }).join('')}</div></fieldset></div></div>
@@ -195,13 +201,20 @@ function showHome(focus?: string): void {
     };
   }
   stages.forEach((_, i) => ($(`#stage-${i}`).onclick = () => begin(() => (guest ? guest.enter(i) : enterAtom(i)), `#stage-${i}`)));
+  $('#play-next').onclick = () => {
+    const { world: w, stage } = upNext(world);
+    d.world = w;
+    progress.save();
+    const other = w === 'atom' ? null : guests[w];
+    begin(() => (other ? other.enter(stage) : enterAtom(stage)), '#play-next');
+  };
   const again = (): void => showHome('#story');
   $('#story').onclick = () => (guest ? guest.scene(again, '#story') : atomScene(again, '#story'));
   if (!guest) for (const e of ELEMENTS) $(`#el-${e.z}`).onclick = () => showCards(e.z);
   for (const [id, kind] of [['boss', world], ['final', 'final'], ['warmup', 'warmup']] as const) $(`#${id}`).onclick = () => begin(() => battle.enter(kind), `#${id}`);
   $('#scenes').onclick = showStory;
   $('#code').onclick = () => showCode();
-  for (const g of COATS) {
+  for (const g of COATS_BY_LEVEL) {
     $(`#${g.kind}-${g.id}`).onclick = () => {
       progress.data[g.kind] = g.id;
       progress.save();
@@ -229,6 +242,31 @@ function showHome(focus?: string): void {
   }
 }
 
+/**
+ * What the large button on the menu opens: the first stage of this world with no
+ * star yet, or of the next world once this one has them all. With a star on
+ * every stage it goes back to the one with the fewest.
+ */
+function upNext(from: WorldId): { world: WorldId; stage: number; done: boolean } {
+  const { stars } = progress.data;
+  const at = WORLDS.indexOf(from);
+  for (const w of [...WORLDS.slice(at), ...WORLDS.slice(0, at)]) {
+    const stage = REGISTRY[w].stages.findIndex((st) => !stars[st.id]);
+    if (stage >= 0) return { world: w, stage, done: false };
+  }
+  const own: readonly { id: AnyStageId }[] = REGISTRY[from].stages;
+  const least = Math.min(...own.map((st) => stars[st.id]!));
+  return { world: from, stage: own.findIndex((st) => stars[st.id] === least), done: true };
+}
+
+function playButton(from: WorldId): string {
+  const { world, stage, done } = upNext(from);
+  const id = REGISTRY[world].stages[stage]!.id;
+  const { name } = (wordsOf(world).stageInfo as Record<string, { name: string }>)[id]!;
+  const fresh = !Object.keys(progress.data.stars).length && !Object.keys(progress.data.played).length;
+  return button('play-next', fresh && world === 'atom' ? s().playFirst : fill(done ? s().playAgain : s().playNow, { x: world === from ? name : `${wordsOf(world).world}, ${name}` }), 'main play-next');
+}
+
 const starsHtml = (n: number): string =>
   `<span class="stars" role="img" aria-label="${fill(q().starsOf, { n })}">${[1, 2, 3].map((i) => icon('star', i <= n ? '' : 'gone')).join('')}</span>`;
 
@@ -251,7 +289,7 @@ function questPanel(): string {
   return `<section class="quest" aria-labelledby="quest-h"><h2 id="quest-h">${q().quest}</h2>
     <p>${fill(q().restored, { n })}. ${d.bosses.final ? q().helper : q().restoreHow}</p>
     <div class="trail" aria-hidden="true">${WORLDS.map((w) => `<i class="${isRestored(d, w) ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="quest-row">${wide('warmup', q().warmup, played ? q().warmupNote : q().warmupNew, 'main')}
+    <div class="quest-row">${wide('warmup', q().warmup, `${played ? q().warmupNote : q().warmupNew}${d.bonusDay < today() ? `. ${fill(q().dailyDue, { n: DAILY_BONUS })}` : ''}`, 'main')}
       ${wide('final', `${q().finalName}${d.bosses.final ? ` ${starsHtml(d.bosses.final)}` : ''}`, open ? q().finalOpen : q().finalLocked, open ? 'main' : '', !open)}
       ${wide('scenes', q().story, `${d.scenes.length + d.seen.length}/${SCENES.length + WORLDS.length}`)}${wide('code', q().saveCode, `${s().level.replace('{n}', String(levelFor(d.xp)))}, ${d.xp} XP`)}</div></section>`;
 }
@@ -362,7 +400,7 @@ function tablePanel(): string {
   const restored = new Set(ALL_FORMS.filter((t) => forms.has(formId(t))).map((t) => t.z));
   return `<section class="table" aria-labelledby="table-h">
     <h2 id="table-h">${s().table}</h2>
-    <p>${fill(s().tableNote, { n: restored.size, f: forms.size, g: ALL_FORMS.length })} ${s().tableHint}</p>
+    <p>${fill(s().tableNote, { n: restored.size, f: forms.size, g: ALL_FORMS.length })} ${s().tableHint} ${goldNote('atom')}</p>
     <div class="ptable">${ELEMENTS.map((e) => {
       const on = restored.has(e.z);
       const label = fill(on ? s().restored : s().scrambled, { name: capital(e.name[lang]) });
@@ -371,9 +409,11 @@ function tablePanel(): string {
   </section>`;
 }
 
+const goldNote = (w: WorldId): string => fill(s().goldNote, { n: progress.data.gold.filter((g) => g.startsWith(`${w}/`)).length });
+
 function foundPanel(world: World): string {
   const { title, note, list } = world.collection();
-  return `<section class="table" aria-labelledby="table-h"><h2 id="table-h">${title}</h2><p>${note}</p>${list}</section>`;
+  return `<section class="table" aria-labelledby="table-h"><h2 id="table-h">${title}</h2><p>${note} ${goldNote(world.id)}</p>${list}</section>`;
 }
 
 /** The pictures on Atom City's stage buttons. */
@@ -421,16 +461,31 @@ function toggleSound(): void {
 
 // Cards ---------------------------------------------------------------------
 
+/** Leave a card by itself after the time it takes to read, shown as the button filling up. A press anywhere else on the card keeps it open. */
+function leaveSoon(go: () => void): void {
+  const words = card.textContent!.trim().split(/\s+/).length;
+  const wait = Math.max(card.querySelector('.levelup') ? 5000 : 3000, Math.min(9000, 1200 + words * 160));
+  const main = card.querySelector<HTMLElement>('.main');
+  main?.style.setProperty('--wait', `${wait}ms`);
+  main?.classList.add('filling');
+  moveOn = setTimeout(go, wait);
+  card.onpointerdown = (e) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    clearTimeout(moveOn);
+    main?.classList.remove('filling');
+  };
+}
+
 /** The timer that leaves the card of a finished build by itself. */
 let moveOn: ReturnType<typeof setTimeout> | undefined;
 
 function showCard(html: string, buttons: Record<string, () => void>, options: { tone?: string; escape?: () => void; auto?: () => void } = {}): void {
   clearTimeout(moveOn);
-  if (options.auto) moveOn = setTimeout(options.auto, 3000);
   input.clearAll();
   card.className = options.tone ?? '';
+  card.onpointerdown = null;
   card.innerHTML = html;
-  if (options.auto) moveOn = setTimeout(options.auto, card.querySelector('.levelup') ? 5000 : 3000);
+  if (options.auto) leaveSoon(options.auto);
   overlay.hidden = false;
   home.inert = play.inert = true;
   closeCard = options.escape ?? null;
@@ -467,7 +522,7 @@ function showCards(z: number): void {
   showCard(
     `<h2 id="card-title">${fill(s().cardsTitle, { name })}</h2>
      <ul class="cards">${mine.map((t) => got.has(formId(t))
-       ? `<li class="ecard g${e.col}">${nuclide(t)}<b>${formName(t, lang)}</b><span>${recipe(solve(t), lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</li>`
+       ? `<li class="ecard g${e.col}${progress.isGold('atom', formId(t)) ? ' gold' : ''}">${progress.isGold('atom', formId(t)) ? `<strong>${s().gold}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}</b><span>${recipe(solve(t), lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</li>`
        : `<li class="ecard unknown"><span class="nuclide" aria-hidden="true">?</span><span>${s().cardsNone}</span></li>`).join('') || `<li>${s().cardsNone}</li>`}</ul>
      <div class="row">${button('close', s().close, 'main')}</div>`,
     { close: back }, { escape: back },
@@ -490,11 +545,12 @@ function askReset(): void {
 function brief(i: number): void {
   const stage = STAGES[i]!;
   const info = s().stageInfo[stage.id];
+  const goal = GOALS[lang][stage.id];
   showCard(
     `<p class="over">${fill(s().stage, { n: i + 1 })}</p><h2 id="card-title">${info.name}</h2>
      <p class="lead">${info.goal}</p>
      <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
-     <p>${info.tip}</p><p class="how how-keys">${s().keys}</p><p class="how how-touch">${s().touch}</p>
+     ${riskHtml(goal, s().risk)}${controlsHtml(goal, s().move)}
      <div class="row">${button('go', s().start, 'main')}${button('back', s().home)}</div>`,
     { go: () => startStage(i), back: () => showHome(`#stage-${i}`) },
     { escape: () => showHome(`#stage-${i}`) },
@@ -509,6 +565,9 @@ function startStage(i: number): void {
   const rng = Math.random;
   run = new Run(stage, pickTargets(stage, rng));
   ticks = 0;
+  combo = 0;
+  played = false;
+  bursts = [];
   hideCard();
   const size = openPlay();
   buildHud();
@@ -571,7 +630,7 @@ function showTarget(): void {
     ions: [tile, `${nuclide(t, false)}`, `${formName(t, lang)}. ${fill(s().charge, { c: chargeText(t.charge) })}.`],
     symbols: ['', nuclide(t), t.charge ? '' : `${s().neutral}.`],
   }[id] as [string, string, string];
-  $('#target').innerHTML = `${pic}<div><p class="over">${s().build} ${run!.index + 1}/${run!.targets.length}</p><h2>${name}</h2>${note ? `<p>${note}</p>` : ''}</div>`;
+  $('#target').innerHTML = `${pic}<div>${missionHtml(s().build, run!.index, run!.targets.length, GOALS[lang][id])}<h2>${name}</h2>${note ? `<p>${note}</p>` : ''}</div>`;
 }
 
 function updateHud(): void {
@@ -591,16 +650,20 @@ function updateHud(): void {
   }
   if (sim.overload) had = { ...sim.counts };
   else if (sim.started) padHint = '';
-  plan.classList.toggle('hint', padHint !== '');
-  plan.classList.toggle('alarm', !!sim.overload);
-  $('#hearts').classList.toggle('risk', !!sim.overload);
-  updateStatus(run, ticks, sim.started, padHint ? `${s().cleared} ${padHint}` : s().plan);
-  if (sim.overload) showCountdown(sim.overload);
+  if (padHint) updateStatus(run, ticks, `${s().cleared} ${padHint}`, 'hint');
+  else if (sim.overload) {
+    updateStatus(run, ticks, '');
+    showCountdown(sim.overload, overloadText(sim.overload.type));
+  } else if (!played) updateStatus(run, ticks, controlsHtml(GOALS[lang][run.stage.id], s().move, false));
+  else updateStatus(run, ticks, sim.started ? '' : s().plan);
 }
 
 /** The overload's own note: the seconds left, large, what to do and what is at stake. */
-function showCountdown(o: NonNullable<Sim['overload']>): void {
-  if (!plan.querySelector('#fuse')) plan.innerHTML = `<b id="fuse"></b><span>${overloadText(o.type)}</span><i></i>`;
+function showCountdown(o: { left: number; total: number }, text: string): void {
+  if (!plan.querySelector('#fuse')) plan.innerHTML = `<b id="fuse"></b><span>${text}</span><i></i>`;
+  plan.dataset.note = '';
+  plan.className = 'alarm';
+  $('#hearts').classList.add('risk');
   set($('#fuse'), String(Math.max(0, Math.ceil(o.left))));
   $('i', plan).style.width = `${(100 * Math.max(0, o.left)) / o.total}%`;
   plan.hidden = false;
@@ -610,7 +673,7 @@ function showCountdown(o: NonNullable<Sim['overload']>): void {
 const heartsHtml = (left: number): string => `<p class="hearts" role="img" aria-label="${fill(s().hearts, { n: left })}">${Array.from({ length: HEARTS }, (_, i) => icon('heart', i < left ? '' : i === left ? 'gone lost' : 'gone')).join('')}</p>`;
 
 /** Hearts, streak, clock and rival time, and the note shown before the first move. */
-function updateStatus(run: Standing, ticks: number, started: boolean, planText: string): void {
+function updateStatus(run: Standing, ticks: number, note: string, kind: 'plan' | 'hint' = 'plan'): void {
   const hearts = $('#hearts');
   const { hearts: left } = run;
   hearts.hidden = left === null;
@@ -624,8 +687,21 @@ function updateStatus(run: Standing, ticks: number, started: boolean, planText: 
   set($('#clock'), time(ticks).slice(0, -2));
   const best = run.stage && progress.data.best[run.stage.id];
   set($('#rival'), best && !progress.data.slow ? `${s().rival} ${time(best.splits[run.index]!).slice(0, -2)}` : '');
-  plan.hidden = started;
-  if (!started) set(plan, planText);
+  hearts.classList.remove('risk');
+  plan.hidden = !note;
+  if (!note) return;
+  plan.className = kind === 'hint' ? 'hint' : '';
+  if (plan.dataset.note === note) return;
+  plan.dataset.note = note;
+  plan.innerHTML = note;
+}
+
+/** A small jolt of the arena, for a mistake. */
+function jolt(): void {
+  if (calmQuery.matches) return;
+  arena.classList.remove('jolt');
+  void arena.offsetWidth;
+  arena.classList.add('jolt');
 }
 
 const set = (node: HTMLElement, text: string): void => {
@@ -648,7 +724,10 @@ function onEvent(e: SimEvent): void {
   switch (e.kind) {
     case 'catch':
       pop(`+${e.n}`, PARTICLE_COLORS[e.type].hi, e.x, e.y);
-      sfx.play(e.type);
+      combo += 1;
+      played = true;
+      sfx.play(e.type, 0, 2 ** (Math.min(7, combo - 1) / 12));
+      bursts.push({ x: e.x, y: e.y, color: PARTICLE_COLORS[e.type].hi, age: 0, n: 10 });
       bump(`#toss-${e.type}`);
       break;
     case 'locked':
@@ -668,6 +747,8 @@ function onEvent(e: SimEvent): void {
       break;
     case 'over':
       run!.slip();
+      combo = 0;
+      jolt();
       sfx.play('wrong');
       sfx.play('bark', 0.45);
       say(`${overloadText(e.type)} ${s().particles[e.type]}: ${sim!.counts[e.type]}.`);
@@ -711,6 +792,7 @@ function pause(): void {
   showCard(
     `<h2 id="card-title">${s().paused}</h2><p class="lead">${s().build}: ${run.stage.id === 'symbols' ? nuclide(t) : formName(t, lang)}</p>
      <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
+     ${riskHtml(GOALS[lang][run.stage.id], s().risk)}<p>${info.tip}</p><p class="how how-keys">${s().keys}</p><p class="how how-touch">${s().touch}</p>
      <div class="row">${button('resume', s().resume, 'main')}${button('restart', s().restart)}${soundButton()}${button('quit', s().home)}</div>`,
     {
       resume,
@@ -731,6 +813,7 @@ function ranOut(k: Particle): void {
   const have = sim.counts;
   run.hearts -= 1; // the mistake itself was counted when the overload began
   sfx.play('wrong');
+  jolt();
   const why = tooMany(run.target, have, k, lang, run.misses > 1);
   const table = `<ul class="tally">${PARTICLES.map((p) => `<li class="${p === k ? 'bad' : 'open'}">${glyph(p)}<b>${have[p]}</b><span>${have[p] === 1 ? s().one[p] : s().particles[p]}</span></li>`).join('')}</ul>`;
   updateHud();
@@ -757,7 +840,10 @@ function atomBuilt(): void {
   sfx.play('right');
   if (run.streak > 1) sfx.play('bark', 0.6);
   updateHud();
+  bursts.push({ x: sim.w / 2, y: sim.floorY / 2, color: '#ffe14d', age: 0, n: 30 });
+  const clean = run.misses === 0;
   const fresh = progress.collect(t);
+  if (clean) progress.gild('atom', formId(t));
   const e = elementFor(t.z)!;
   const kind = t.charge > 0 ? ` (${s().cation})` : t.charge < 0 ? ` (${s().anion})` : '';
   const go = (): void => {
@@ -770,7 +856,7 @@ function atomBuilt(): void {
   };
   showCard(
     `${withLouie(t.charge ? s().builtIon : s().built, 'bark', run.streak > 1)}
-     <div class="ecard big g${e.col}">${fresh ? `<strong>${s().newCard}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}${kind}</b><span>${recipe(sim.counts, lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</div>
+     <div class="ecard big g${e.col}${clean ? ' gold' : ''}">${clean ? `<strong>${s().gold}</strong>` : fresh ? `<strong>${s().newCard}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}${kind}</b><span>${recipe(sim.counts, lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</div>
      ${gainHtml(run, ticks, xp)}
      <div class="row">${button('next', run.last ? s().results : s().next, 'main')}</div>`,
     { next: go }, { tone: 'good', auto: go },
@@ -810,7 +896,7 @@ function stageOver(why: string[], table: string): void {
   const t = run!.target;
   const again = (): void => startStage(stageIndex);
   showCard(
-    `${withLouie(s().stageOver, 'hint', false)}${heartsHtml(0)}${table}
+    `${withLouie(s().stageOver, 'hint', false)}${heartsHtml(0)}<p class="lead">${fill(s().gotFar, { n: run!.index, m: run!.targets.length })}</p>${table}
      <div class="why">${why.map(line).join('')}</div>
      <p>${fill(s().stageOverNote, { x: recipe(solve(t), lang) })}</p>
      <div class="row">${button('again', s().again, 'main')}${button('quit', s().home)}</div>`,
@@ -861,12 +947,17 @@ function layout(): void {
   draw();
 }
 
+function flyBursts(): readonly Burst[] {
+  for (const b of bursts) b.age += DT;
+  return (bursts = calmQuery.matches ? [] : bursts.filter((b) => b.age < BURST_SECONDS));
+}
+
 function draw(): void {
   const guest = visiting();
   if (guest) return guest.draw();
   if (!sim) return;
   const d = progress.data;
-  drawArena(ctx as Ctx, sim, { coat: d.coat, goggles: d.goggles, time: calmQuery.matches ? 0 : seconds, calm: calmQuery.matches, pops, cheer, louie });
+  drawArena(ctx as Ctx, sim, { coat: d.coat, goggles: d.goggles, time: calmQuery.matches ? 0 : seconds, calm: calmQuery.matches, pops, bursts: flyBursts(), cheer, louie });
 }
 
 function frame(now: number): void {
@@ -1012,7 +1103,7 @@ const shell: Shell = {
   calm: () => calmQuery.matches,
   mode: () => mode,
   setMode: (m) => (mode = m),
-  resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, gainHtml, heartsHtml, stageClear, stageFailed,
+  resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, countdown: showCountdown, jolt, gainHtml, heartsHtml, stageClear, stageFailed,
   levelUp, starsHtml, showScene,
   stageName: (id) => (wordsOf(worldOf(id)).stageInfo as Record<string, { name: string }>)[id]!.name,
   worldName: (w) => wordsOf(w).world,

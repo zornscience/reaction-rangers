@@ -106,8 +106,8 @@ const mineEn = {
   meaning: 'M = mol/L',
   same: 'The moles stay the same.',
   cardMass: '1 mol is about {n} g',
-  keys: 'Arrow keys or A and D to move, Space to dig. Enter checks the cart. 1 and 2 take a factor back out. P pauses.',
-  touch: 'Use the arrows to move and the yellow button to dig. Tap a box at the top to take a factor back out.',
+  keys: 'Arrow keys or A and D to move, Space to dig. P pauses.',
+  touch: 'Use the arrows to move and the yellow button to dig.',
 };
 const mineEs: typeof mineEn = {
   dig: 'Excavar aquí',
@@ -117,8 +117,8 @@ const mineEs: typeof mineEn = {
   meaning: 'M = mol/L',
   same: 'Los moles se quedan igual.',
   cardMass: '1 mol son aprox. {n} g',
-  keys: 'Flechas o A y D para moverte, Espacio para excavar. Enter revisa la vagoneta. 1 y 2 sacan un factor. P pone pausa.',
-  touch: 'Usa las flechas para moverte y el botón amarillo para excavar. Toca un cuadro de arriba para sacar un factor.',
+  keys: 'Flechas o A y D para moverte, Espacio para excavar. P pone pausa.',
+  touch: 'Usa las flechas para moverte y el botón amarillo para excavar.',
 };
 
 const sortEn = {

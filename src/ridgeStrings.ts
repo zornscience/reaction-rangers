@@ -23,20 +23,16 @@ const en = {
   lessonNames: ['Balancing and Classifying', 'Single-Replacement Reactions', 'Double-Replacement Reactions'],
   target: 'Bridge',
   lay: 'Lay a plank',
-  checkLabel: 'Check the bridge',
-  takeOff: 'Take one plank off {f}. Its coefficient is {n}.',
-  atOne: '{f}, coefficient 1',
+  coefficient: '{f}: {n} planks',
+  overload: 'Too many {f}! Reach the glowing pad or lose a heart.',
   counts: 'Atoms, left and right',
   countRow: '{x}: {l} left, {r} right',
   countIt: '{x}: count it yourself',
   plan: 'Plan first. The cart sets off with your first plank.',
-  fullPop: 'STACK FULL',
   lostPop: '-1 PLANK',
   missPop: 'WATCH OUT!',
   cartPop: 'THE CART IS WAITING',
   arena: 'Mr. Zorn at the foot of a broken railway bridge, with one pier of planks for each formula and Louie the dog alongside',
-  heartLost: 'That check cost a heart. You have {n} left. Your planks are still there, so you can fix them.',
-  fix: 'Fix the bridge',
   left: 'Left',
   right: 'Right',
   lockedTitle: 'Subscripts are locked',
@@ -52,8 +48,8 @@ const en = {
   newCard: 'New equation',
   next: 'Next bridge',
   stageOverNote: 'The Gremlin wins this round. The answer was {x}. You keep the XP and equations you earned.',
-  keys: 'Arrow keys or A and D to move, Space to lay a plank. Enter checks the bridge. 1 to 4 take a plank off that pier. P pauses.',
-  touch: 'Use the arrows to move and the yellow button to lay a plank. Tap a formula at the top to take one plank off.',
+  keys: 'Arrow keys or A and D to move, Space to lay a plank. P pauses.',
+  touch: 'Use the arrows to move and the yellow button to lay a plank.',
   types: { synthesis: 'synthesis', decomposition: 'decomposition', single: 'single replacement', double: 'double replacement', combustion: 'combustion' } as Record<ReactionType, string>,
   typeWhy: {
     synthesis: 'Two or more reactants make one product.',
@@ -66,7 +62,7 @@ const en = {
   stageInfo: {
     joinSplit: {
       name: 'Synthesis and decomposition',
-      goal: 'Stand at a pier and lay planks. The number of planks is the coefficient. Check when every atom matches.',
+      goal: 'Stand at a pier and lay planks. The number of planks is the coefficient. Every formula needs at least one.',
       rules: ['Same atoms on both sides', 'Coefficient × subscript = atoms', 'Never change a subscript'],
       tip: 'Here the table counts the atoms for you. Some bridges are already balanced, so count before you build.',
     },
@@ -78,7 +74,7 @@ const en = {
     },
     burn: {
       name: 'Combustion',
-      goal: 'Now you count the atoms. The table fills in only after a wrong check.',
+      goal: 'Now you count the atoms. The table fills in only after a mistake.',
       rules: ['Balance C first, then H', 'Save O for last', 'Add the O in CO<sub>2</sub> and in H<sub>2</sub>O'],
       tip: 'Not every reaction with O<sub>2</sub> is combustion. Look at what comes out.',
     },
@@ -111,20 +107,16 @@ const es: RidgeStrings = {
   lessonNames: ['Balanceo y clasificación', 'Reacciones de sustitución simple', 'Reacciones de sustitución doble'],
   target: 'Puente',
   lay: 'Poner un tablón',
-  checkLabel: 'Revisar el puente',
-  takeOff: 'Quitar un tablón de {f}. Su coeficiente es {n}.',
-  atOne: '{f}, coeficiente 1',
+  coefficient: '{f}: {n} tablones',
+  overload: '¡Demasiados {f}! Llega a la plataforma brillante o pierdes un corazón.',
   counts: 'Átomos, izquierda y derecha',
   countRow: '{x}: {l} a la izquierda, {r} a la derecha',
   countIt: '{x}: cuéntalo tú',
   plan: 'Primero planea. El vagón sale con tu primer tablón.',
-  fullPop: 'PILA LLENA',
   lostPop: '-1 TABLÓN',
   missPop: '¡CUIDADO!',
   cartPop: 'EL VAGÓN ESPERA',
   arena: 'Mr. Zorn al pie de un puente de tren roto, con una pila de tablones para cada fórmula y Louie a su lado',
-  heartLost: 'Esa revisión te costó un corazón. Te quedan {n}. Tus tablones siguen ahí para que los corrijas.',
-  fix: 'Corregir el puente',
   left: 'Izquierda',
   right: 'Derecha',
   lockedTitle: 'Los subíndices no se tocan',
@@ -140,8 +132,8 @@ const es: RidgeStrings = {
   newCard: 'Nueva ecuación',
   next: 'Siguiente puente',
   stageOverNote: 'El Gremlin gana esta ronda. La respuesta era {x}. Conservas los XP y las ecuaciones que ganaste.',
-  keys: 'Flechas o A y D para moverte, Espacio para poner un tablón. Enter revisa el puente. Del 1 al 4 quitan un tablón de ese pilar. P pone pausa.',
-  touch: 'Usa las flechas para moverte y el botón amarillo para poner un tablón. Toca una fórmula de arriba para quitar un tablón.',
+  keys: 'Flechas o A y D para moverte, Espacio para poner un tablón. P pone pausa.',
+  touch: 'Usa las flechas para moverte y el botón amarillo para poner un tablón.',
   types: { synthesis: 'síntesis', decomposition: 'descomposición', single: 'sustitución simple', double: 'sustitución doble', combustion: 'combustión' },
   typeWhy: {
     synthesis: 'Dos o más reactivos forman un producto.',
@@ -154,7 +146,7 @@ const es: RidgeStrings = {
   stageInfo: {
     joinSplit: {
       name: 'Síntesis y descomposición',
-      goal: 'Párate junto a un pilar y pon tablones. El número de tablones es el coeficiente. Revisa cuando todos los átomos coincidan.',
+      goal: 'Párate junto a un pilar y pon tablones. El número de tablones es el coeficiente. Cada fórmula necesita al menos uno.',
       rules: ['Los mismos átomos en los dos lados', 'Coeficiente × subíndice = átomos', 'Nunca cambies un subíndice'],
       tip: 'Aquí la tabla cuenta los átomos por ti. Algunos puentes ya están balanceados, así que cuenta antes de construir.',
     },
@@ -166,7 +158,7 @@ const es: RidgeStrings = {
     },
     burn: {
       name: 'Combustión',
-      goal: 'Ahora tú cuentas los átomos. La tabla se llena solo después de una revisión incorrecta.',
+      goal: 'Ahora tú cuentas los átomos. La tabla se llena solo después de un error.',
       rules: ['Balancea primero C y luego H', 'Deja el O para el final', 'Suma el O del CO<sub>2</sub> y el del H<sub>2</sub>O'],
       tip: 'No toda reacción con O<sub>2</sub> es combustión. Fíjate en lo que sale.',
     },
@@ -194,7 +186,7 @@ const sides = (eq: Equation, have: readonly number[], unit: string, lang: Lang):
 };
 
 /**
- * Explain a wrong check. The first miss names the mistake and counts one unit
+ * Explain a wrong set of coefficients. The first miss names the mistake and counts one unit
  * that does not match. A second miss on the same bridge gives the answer and
  * counts it out.
  */
@@ -221,6 +213,20 @@ export function explainBridge(eq: Equation, have: readonly number[], result: Bri
   })();
   if (again) return [first, ...solved];
   return result.mistake === 'notReduced' ? [first] : [first, sides(eq, have, unit, lang)];
+}
+
+/** Explain a pier with more planks than the lowest whole numbers need. */
+export function explainOver(eq: Equation, part: number, have: readonly number[], lang: Lang, again: boolean): string[] {
+  const f = formulaHtml(eq.formulas[part]!);
+  const n = have[part]!;
+  const first = lang === 'es' ? `${n} de ${f} es más de lo que necesita la ecuación con los coeficientes más pequeños.` : `${n} of ${f} is more than the equation needs with the lowest coefficients.`;
+  if (again) {
+    return [first, lang === 'es' ? `La ecuación balanceada es ${equationHtml(eq)}.` : `The balanced equation is ${equationHtml(eq)}.`, eq.units.map((u) => sides(eq, eq.answer, u, lang)).join(' ')];
+  }
+  // Count something that is in this formula, with one fewer of it, and leave the other side to the student.
+  const unit = eq.units.find((u) => each(eq, u)[part]! > 0)!;
+  const k = each(eq, unit)[part]!;
+  return [first, lang === 'es' ? `Cada ${f} lleva ${k} de ${formulaHtml(unit)}. Cuenta ${formulaHtml(unit)} en los dos lados antes de poner otro tablón.` : `Each ${f} brings ${k} of ${formulaHtml(unit)}. Count ${formulaHtml(unit)} on both sides before you lay another plank.`];
 }
 
 /** Why the reaction is the type it is, after the bonus question. */

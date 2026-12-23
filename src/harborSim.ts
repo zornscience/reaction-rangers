@@ -1,13 +1,12 @@
 // The dock: Mr. Zorn and his launcher, the drifting ions, the hook shot and the
 // Gremlin's sparks. Runs in fixed 1/60 s steps and knows nothing about the page.
 
+import { Judge, type JudgeEvent, type Verdict } from './judge.ts';
 import { DT } from './loop.ts';
-import { lookalikes, shuffle, stageCompounds, type Cargo, type Compound, type HarborStage, type Ion, type Side } from './ionic.ts';
+import { lookalikes, ratio, shuffle, stageCompounds, type Cargo, type Compound, type HarborStage, type Ion, type Side } from './ionic.ts';
 import { FLOOR, PLAYER, clamp, type SimInput } from './sim.ts';
 
 export const TOKEN_H = 26;
-/** The most of one ion a bay holds. No compound here needs more than 3. */
-export const BAY_MAX = 6;
 const SHOT_SPEED = 430;
 const GAP = 16;
 const GREMLIN_Y = 30;
@@ -30,9 +29,12 @@ export interface HarborSpark {
 
 export type HarborEvent =
   | { kind: 'load'; side: Side; ion: Ion; x: number; y: number }
-  | { kind: 'busy'; full: boolean; x: number; y: number }
   | { kind: 'spark'; lost: Side | null; x: number; y: number }
-  | { kind: 'shoot' };
+  | { kind: 'shoot' }
+  /** `part` is the bay: 0 for the cation, 1 for the anion. */
+  | JudgeEvent;
+
+export const SIDES = ['cation', 'anion'] as const;
 
 export const sideOf = (i: Ion): Side => (i.charge > 0 ? 'cation' : 'anion');
 
@@ -62,6 +64,7 @@ export class HarborSim {
   started = false;
   ticks = 0;
   events: HarborEvent[] = [];
+  readonly judge = new Judge();
 
   private stage: HarborStage;
   private target: Compound;
@@ -105,6 +108,7 @@ export class HarborSim {
   setTarget(target: Compound): void {
     this.target = target;
     this.cargo = { cation: null, anion: null };
+    this.judge.reset();
     this.sparks = [];
     this.shot = null;
     this.started = false;
@@ -121,20 +125,46 @@ export class HarborSim {
     this.gremlinX *= scale;
     this.aimX *= scale;
     for (const s of this.sparks) s.x *= scale;
+    this.judge.resize(scale);
     this.shot = null;
     this.fill();
   }
 
-  /** Take one ion out of a bay. Costs nothing. */
-  unload(side: Side): boolean {
-    const bay = this.cargo[side];
-    if (!bay) return false;
+  /** A bay with another ion in it, or with more than the lowest ratio needs, is over. */
+  get verdict(): Verdict {
+    const need = ratio(this.target);
+    const over = SIDES.findIndex((s) => this.cargo[s] && (this.cargo[s].ion.id !== this.target[s].id || this.cargo[s].n > need[s]));
+    if (over >= 0) return { over };
+    return SIDES.every((s) => this.cargo[s]?.n === need[s]) ? 'right' : 'open';
+  }
+
+  /** Empty one bay. */
+  clear(part: number): void {
+    this.cargo[SIDES[part]!] = null;
+    this.judge.reset();
+  }
+
+  /** The ion the hook would catch from here, if it is shot now. */
+  get aim(): Token | null {
+    const me = this.x + PLAYER.w / 2;
+    const from = this.floorY - PLAYER.h - 8;
+    for (const lane of [1, 0] as const) {
+      const move = (((from - this.laneY(lane) - TOKEN_H / 2) / SHOT_SPEED) * this.drift) * (lane === 0 ? 1 : -1);
+      const hit = this.tokens.find((t) => t.lane === lane && Math.abs(t.x + move - me) <= t.w / 2 + 2);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  /** Knock one ion out of a bay. */
+  private lose(side: Side): void {
+    const bay = this.cargo[side]!;
     bay.n -= 1;
     if (bay.n === 0) this.cargo[side] = null;
-    return true;
   }
 
   step(input: SimInput): void {
+    if (this.judge.halt) return;
     if (!this.started) {
       if (input.dir === 0 && !input.jumpPressed) return;
       this.started = true;
@@ -143,9 +173,19 @@ export class HarborSim {
     this.sinceDrop += DT;
     this.movePlayer(input);
     this.moveTokens();
-    this.moveShot();
-    this.moveGremlin();
-    this.moveSparks();
+    if (!this.judge.overload) {
+      this.moveShot();
+      this.moveGremlin();
+      this.moveSparks();
+    }
+    this.heard(this.judge.step(this.verdict, this.x + PLAYER.w / 2));
+  }
+
+  private heard(e: JudgeEvent | null): void {
+    if (!e) return;
+    if (e.kind === 'over') this.sparks = [];
+    if (e.kind === 'cleared') this.clear(e.part);
+    this.events.push(e);
   }
 
   private movePlayer(input: SimInput): void {
@@ -155,7 +195,7 @@ export class HarborSim {
     this.running = dir !== 0;
     if (dir !== 0) this.facing = dir;
     this.x = clamp(this.x + dir * PLAYER.speed * DT, EDGE, this.w - PLAYER.w);
-    if (input.jumpPressed && !this.shot && this.hurt === 0) {
+    if (input.jumpPressed && !this.shot && this.hurt === 0 && !this.judge.overload) {
       this.shot = { x: this.x + PLAYER.w / 2, y: this.floorY - PLAYER.h - 8 };
       this.events.push({ kind: 'shoot' });
     }
@@ -221,15 +261,12 @@ export class HarborSim {
     const side = sideOf(t.ion);
     const bay = this.cargo[side];
     const y = this.laneY(t.lane);
-    if (bay && (bay.ion.id !== t.ion.id || bay.n >= BAY_MAX)) {
-      this.events.push({ kind: 'busy', full: bay.ion.id === t.ion.id, x: t.x, y });
-      return;
-    }
-    if (bay) bay.n += 1;
+    if (bay?.ion.id === t.ion.id) bay.n += 1;
     else this.cargo[side] = { ion: t.ion, n: 1 };
     this.lastSide = side;
     this.tokens = this.tokens.filter((k) => k !== t);
     this.events.push({ kind: 'load', side, ion: t.ion, x: t.x, y });
+    this.heard(this.judge.added(this.verdict, this.x + PLAYER.w / 2, this.w, this.speed));
   }
 
   private moveGremlin(): void {
@@ -256,7 +293,7 @@ export class HarborSim {
       const near = clamp(s.x, this.x, this.x + PLAYER.w);
       if (this.safe === 0 && s.y > top - 5 && Math.abs(s.x - near) <= 5) {
         const side = this.cargo[this.lastSide] ? this.lastSide : this.cargo.cation ? 'cation' : this.cargo.anion ? 'anion' : null;
-        if (side) this.unload(side);
+        if (side) this.lose(side);
         this.hurt = 0.35;
         this.safe = 1.3;
         this.events.push({ kind: 'spark', lost: side, x: s.x, y: s.y });

@@ -38,6 +38,7 @@ const en = {
   missPop: 'WATCH OUT!',
   duskPop: 'SUNDOWN',
   arena: 'Mr. Zorn in a forest clearing under a molecule, with a stump for each part to set and Louie the dog alongside',
+  overload: 'More electrons than the atoms bring! Reach the glowing pad or lose a heart. It clears: {x}.',
   heartLost: 'That check cost a heart. You have {n} left. Your work is still there, so you can fix it.',
   fix: 'Fix the molecule',
   left: 'Left',
@@ -99,7 +100,7 @@ const en = {
   mistakes: {
     noBond: 'The {b} bond has no pair yet. Every outer atom needs at least one shared pair.',
     hydrogen: 'H holds only 2 electrons. One shared pair fills it, so it never has a lone pair or a double bond.',
-    tooMany: 'You placed {n} electrons, and the atoms do not bring that many. Add up their valence electrons, then take some back.',
+    tooMany: 'You placed {n} electrons, and the atoms do not bring that many. Add up their valence electrons.',
     tooFew: 'You placed {n} electrons, and the atoms bring more than that. Add up their valence electrons, then place the rest.',
     centerShort: 'The total is right, but {x} in the center has only {n} electrons. Move a lone pair from an outer atom into a bond, so both atoms share it.',
     atomShort: 'The total is right, but {x} has only {n} electrons around it. It needs 8.',
@@ -143,7 +144,7 @@ const en = {
       name: 'Lewis structures',
       goal: 'Add up the valence electrons. Then stand at a stump and place that many, two at a time, as bonds and lone pairs.',
       rules: ['Place a bond to every outer atom first', 'Fill outer atoms to 8, but H only to 2', 'Center short of 8? Make a multiple bond'],
-      tip: 'One line is a shared pair: 2 electrons. The total has to match the valence electrons exactly.',
+      tip: 'One line is a shared pair: 2 electrons. When every electron is placed but the center is short of 8, undo a lone pair and place it as a bond.',
     },
     shapes: {
       name: 'Molecular shapes',
@@ -195,6 +196,7 @@ const es: ForestStrings = {
   missPop: '¡CUIDADO!',
   duskPop: 'YA ANOCHECIÓ',
   arena: 'Mr. Zorn en un claro del bosque, bajo una molécula, con un tocón para cada parte que se ajusta y Louie a su lado',
+  overload: '¡Más electrones de los que aportan los átomos! Llega a la plataforma brillante o pierdes un corazón. Se vacía: {x}.',
   heartLost: 'Esa revisión te costó un corazón. Te quedan {n}. Tu trabajo sigue ahí para que lo corrijas.',
   fix: 'Corregir la molécula',
   left: 'Izquierda',
@@ -253,7 +255,7 @@ const es: ForestStrings = {
   mistakes: {
     noBond: 'El enlace {b} todavía no tiene ningún par. Cada átomo externo necesita al menos un par compartido.',
     hydrogen: 'El H solo admite 2 electrones. Un par compartido lo llena, así que nunca tiene pares libres ni enlaces dobles.',
-    tooMany: 'Colocaste {n} electrones, y los átomos no aportan tantos. Suma sus electrones de valencia y quita los que sobran.',
+    tooMany: 'Colocaste {n} electrones, y los átomos no aportan tantos. Suma sus electrones de valencia.',
     tooFew: 'Colocaste {n} electrones, y los átomos aportan más. Suma sus electrones de valencia y coloca los que faltan.',
     centerShort: 'El total está bien, pero el {x} del centro solo tiene {n} electrones. Convierte un par libre de un átomo externo en enlace, para que los dos átomos lo compartan.',
     atomShort: 'El total está bien, pero el {x} solo tiene {n} electrones a su alrededor. Necesita 8.',
@@ -297,7 +299,7 @@ const es: ForestStrings = {
       name: 'Estructuras de Lewis',
       goal: 'Suma los electrones de valencia. Luego párate en un tocón y coloca esa cantidad, de dos en dos, como enlaces y pares libres.',
       rules: ['Primero pon un enlace a cada átomo externo', 'Llena los externos a 8, pero el H solo a 2', '¿Al centro le falta para 8? Enlace múltiple'],
-      tip: 'Una línea es un par compartido: 2 electrones. El total tiene que ser exactamente el de los electrones de valencia.',
+      tip: 'Una línea es un par compartido: 2 electrones. Si ya colocaste todos y al centro le falta para 8, deshaz un par libre y colócalo como enlace.',
     },
     shapes: {
       name: 'Formas moleculares',

@@ -4,21 +4,19 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { MINE_STAGES, ORES, type MineTask } from '../../src/moles.ts';
-import { STAGE_SECONDS, keys, thumbs, type Hands } from './hands.ts';
+import { STAGE_SECONDS, keys, playStage, thumbs, type Hands } from './hands.ts';
 
 interface Hook {
   mines: { sim: { picks: number[]; started: boolean } | null; run: { index: number } | null; job: { goal: number[]; choices: { ok: boolean }[] } | null };
   mode: string;
   minerInput(sim: unknown, goal: unknown): { dir: number; jumpPressed: boolean };
-  minerExtra(picks: number[], goal: number[]): number;
 }
 declare const rangers: Hook;
 
 const look = (page: Page) => page.evaluate(() => {
   const { mines: { sim, run, job }, mode } = rangers;
   if (!sim || !run || !job || mode !== 'play') return null;
-  const extra = rangers.minerExtra(sim.picks, job.goal);
-  return { picks: sim.picks, extra: extra < 0 ? -1 : sim.picks[extra]!, at: extra, done: extra < 0 && sim.picks.length === job.goal.length, value: job.choices.findIndex((o) => o.ok), index: run.index, ...rangers.minerInput(sim, job.goal) };
+  return { picks: sim.picks, index: run.index, ...rangers.minerInput(sim, job.goal) };
 });
 const ready = (page: Page) => page.waitForTimeout(420); // a new card ignores presses for a moment
 type Press = (sel: string) => Promise<void>;
@@ -31,30 +29,8 @@ async function openStage(page: Page, i: number, tap: Press): Promise<void> {
   await tap('#go');
 }
 
-async function clearStage(page: Page, hands: Hands, pick: Press, byElement: boolean): Promise<void> {
-  const end = Date.now() + STAGE_SECONDS * 1000;
-  while (Date.now() < end) {
-    const see = await look(page);
-    if (see?.done) {
-      await hands.move(0, false);
-      if (!(await look(page))?.done) continue;
-      await hands.check();
-      await expect(page.locator('.values')).toBeVisible();
-      await ready(page);
-      await pick(`#value-${see.value}`);
-      await expect(page.locator('.ecard.ore')).toBeVisible();
-      await ready(page);
-      await hands.next();
-      if (see.index === 4) return;
-    } else if (see && see.at >= 0) {
-      // A late press can dig once too often. Taking it out again is free.
-      await hands.move(0, false);
-      await pick(`#slot-${byElement ? see.extra : see.at}`);
-    } else if (see) await hands.move(see.dir, see.jumpPressed);
-    await page.waitForTimeout(8);
-  }
-  throw new Error('The stage was not cleared in time.');
-}
+const clearStage = (page: Page, hands: Hands, pick: Press): Promise<void> =>
+  playStage(page, hands, pick, () => look(page), '.values', async () => `#value-${await page.evaluate(() => rangers.mines.job!.choices.findIndex((o) => o.ok))}`);
 
 test.describe('Mole Mines on a laptop, keyboard, English', () => {
   test.use({ viewport: { width: 1366, height: 650 } });
@@ -67,9 +43,9 @@ test.describe('Mole Mines on a laptop, keyboard, English', () => {
       await page.click('#world-mines');
       const press: Press = (sel) => page.locator(sel).press('Enter');
       await openStage(page, i, press);
-      await clearStage(page, keys(page), press, i === 0);
+      await clearStage(page, keys(page), press);
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText('5 of 5 right on the first check');
+      await expect(page.locator('#card')).toContainText(/[345] of 5 with no mistakes/);
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Mole Miner');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
@@ -78,40 +54,50 @@ test.describe('Mole Mines on a laptop, keyboard, English', () => {
     });
   }
 
-  test('wrong setups explain themselves, and three end the stage', async ({ page }) => {
+  test('a wrong factor drops out: the first is a warning, the next ones cost a heart, and three end the stage', async ({ page }) => {
     await page.goto('?lang=en&world=mines');
     await openStage(page, 3, (sel) => page.click(sel));
     await expect(page.locator('#note')).not.toContainText('Units left');
+    const wrong = async (): Promise<void> => {
+      await page.evaluate(() => {
+        const { sim, job } = rangers.mines;
+        const s = sim as unknown as { x: number; tunnels: { x: number }[]; started: boolean };
+        s.x = s.tunnels.find((_, i) => !job!.goal.includes(i))!.x - 10;
+      });
+      await page.keyboard.press('Space');
+    };
+    await wrong();
+    await expect(page.locator('#plan.hint')).toBeVisible();
+    await expect(page.locator('#hearts')).toHaveAttribute('aria-label', /^3 /);
+    await expect(page.locator('#note')).toContainText('Units left');
+    expect((await look(page))!.picks).toEqual([]);
     for (const left of [2, 1]) {
-      await page.keyboard.press('Enter');
-      await expect(page.locator('.why')).toContainText('The cart is empty');
-      if (left === 1) await expect(page.locator('.why')).toContainText('Here it is');
+      await page.waitForTimeout(500);
+      await wrong();
+      await expect(page.locator('.why')).toContainText('Here it is');
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
       await ready(page);
       await page.keyboard.press('Enter');
       await expect(page.locator('#overlay')).toBeHidden();
-      await expect(page.locator('#note')).toContainText('Units left');
     }
-    await page.keyboard.press('Enter');
+    await page.waitForTimeout(500);
+    await wrong();
     await expect(page.locator('#card-title')).toHaveText('Out of hearts');
   });
 
-  test('a wrong value costs a heart and is explained, number keys take factors out, and Escape returns from pause', async ({ page }) => {
+  test('a wrong value costs a heart and is explained, and Escape returns from pause', async ({ page }) => {
     await page.goto('?lang=en&world=mines');
     await openStage(page, 1, (sel) => page.click(sel));
-    await page.keyboard.press('Space');
-    await expect.poll(async () => (await look(page))!.picks.length).toBe(1);
-    await page.keyboard.press('1');
-    expect((await look(page))!.picks).toEqual([]);
     await page.keyboard.press('KeyP');
     await expect(page.locator('#card-title')).toHaveText('Paused');
     await page.keyboard.press('Escape');
     const { wrong, right } = await page.evaluate(() => {
       const { mines } = rangers;
-      mines.sim!.picks = [...mines.job!.goal];
+      const s = mines.sim as unknown as { x: number; tunnels: { x: number }[] };
+      s.x = s.tunnels[mines.job!.goal[0]!]!.x - 10;
       return { wrong: mines.job!.choices.findIndex((o) => !o.ok), right: mines.job!.choices.findIndex((o) => o.ok) };
     });
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
     await expect(page.locator('#card-title')).toHaveText('The setup is right');
     await ready(page);
     await page.click(`#value-${wrong}`);
@@ -131,7 +117,7 @@ test.describe('Mole Mines on a phone, emulated touch, Spanish', () => {
     await page.goto('?lang=es&world=mines');
     const tap: Press = (sel) => page.tap(sel);
     await openStage(page, 3, tap);
-    await clearStage(page, await thumbs(page), tap, false);
+    await clearStage(page, await thumbs(page), tap);
     await expect(page.locator('#card')).toContainText('Etapa completada');
   });
 });

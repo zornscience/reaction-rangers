@@ -1,16 +1,16 @@
 // The Reaction Ridge screen: Balance Bridge's heads-up display, cards and play.
 
 import {
-  ALL_EQUATIONS, RIDGE_STAGES, TYPES, checkBridge, classify, equationHtml, formulaHtml, pickEquations, tally, termHtml, type Equation, type ReactionType, type RidgeStage,
+  ALL_EQUATIONS, RIDGE_STAGES, TYPES, classify, equationHtml, formulaHtml, pickEquations, tally, termHtml, type Equation, type ReactionType, type RidgeStage,
 } from './equations.ts';
 import { drawRidgeArena, drawRidgeScene, signY } from './ridgeArt.ts';
 import { RidgeSim, type RidgeEvent } from './ridgeSim.ts';
-import { RIDGE, atomTable, explainBridge, explainType, type RidgeStrings } from './ridgeStrings.ts';
+import { RIDGE, atomTable, explainOver, explainType, type RidgeStrings } from './ridgeStrings.ts';
 import { DT } from './loop.ts';
 import type { AnyStageId } from './registry.ts';
 import { Attempt } from './run.ts';
 import { fill } from './strings.ts';
-import { $, WorldGame, type CardButtons, type Shell } from './world.ts';
+import { $, WorldGame, type CardButtons, type Shell, type Surge } from './world.ts';
 
 /** XP for finishing before the cart arrives, and for naming the reaction type. */
 const BONUS = 10;
@@ -20,7 +20,7 @@ const CROSSING = 1.1;
 export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEvent, RidgeStrings> {
   readonly id = 'ridge';
   readonly lessons = { unit: 'unit-3-ionic-bonding', pages: ['balancing-and-classifying', 'single-replacement-reactions', 'double-replacement-reactions'] };
-  /** The sides that are short of an atom after a wrong check, and how far they have sagged. */
+  /** The sides that are short of an atom while a pier is too high, and how far they have sagged. */
   private short = { left: false, right: false };
   private sag = 0;
   /** How far the cart is over the finished bridge, from 0 to 1. */
@@ -42,7 +42,7 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
   }
 
   get animating(): boolean {
-    return (this.cheer && this.crossed < 1) || (this.sag > 0 && this.sag < 1);
+    return this.cheer && this.crossed < 1;
   }
 
   collection(): { title: string; note: string; list: string } {
@@ -51,7 +51,7 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
     return {
       title: h.built,
       note: `${fill(h.builtNote, { n: got.length, m: ALL_EQUATIONS.length })} ${got.length ? '' : h.builtNone}`,
-      list: `<ul class="manifest equations">${got.map((e) => `<li>${equationHtml(e)}</li>`).join('')}</ul>`,
+      list: `<ul class="manifest equations">${got.map((e) => `<li${this.gilt(e.id)}>${equationHtml(e)}</li>`).join('')}</ul>`,
     };
   }
 
@@ -89,7 +89,7 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
   }
 
   protected targetLine(): string {
-    return `${this.h.target}: ${equationHtml(this.run!.target, this.sim!.stacks)}`;
+    return `${this.h.target}: ${equationHtml(this.run!.target, this.run!.target.formulas.map(() => 1))}`;
   }
 
   // Heads-up display ----------------------------------------------------------
@@ -99,12 +99,9 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
     const { shell, run, h } = this;
     const { formulas, left } = run!.target;
     shell.hud.innerHTML = `
-      <div id="target"><div><p class="over">${h.target} ${run!.index + 1}/${run!.targets.length}</p><div id="atoms"></div></div></div>
-      <div id="counters" style="--piers:${formulas.length}">${formulas.map((f, i) => `<button type="button" class="counter pier" id="pier-${i}"><span class="formula">${formulaHtml(f)}</span><b></b><span class="minus" aria-hidden="true">−1</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}
-        <button type="button" class="btn go" id="check" aria-label="${h.checkLabel}">${shell.s().check}</button></div>
+      <div id="target"><div>${this.mission(h.target)}<div id="atoms"></div></div></div>
+      <div id="counters" style="--piers:${formulas.length}">${formulas.map((f, i) => `<div class="counter pier" role="img" id="pier-${i}"><b></b><span class="formula">${formulaHtml(f)}</span></div>`).join('')}</div>
       ${shell.statusHtml()}`;
-    formulas.forEach((_, i) => ($(`#pier-${i}`).onclick = () => this.unload(i)));
-    $('#check').onclick = () => this.check();
     $('#pause').onclick = () => this.pause();
 
     const span = (kind: string, text: string): HTMLElement => {
@@ -125,11 +122,11 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
     const eq = run.target;
     eq.formulas.forEach((f, i) => {
       const n = sim.stacks[i]!;
-      const node = $<HTMLButtonElement>(`#pier-${i}`);
+      const node = $(`#pier-${i}`);
       if (node.dataset.n === String(n)) return;
       node.dataset.n = String(n);
-      node.disabled = n === 1;
-      node.setAttribute('aria-label', fill(n === 1 ? h.atOne : h.takeOff, { f, n }));
+      node.setAttribute('aria-label', fill(h.coefficient, { f, n }));
+      this.signs[i]!.classList.toggle('empty', n === 0);
       $('b', node).textContent = String(n);
       this.signs[i]!.innerHTML = termHtml(f, n);
     });
@@ -140,42 +137,57 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
       atoms.dataset.html = table;
       atoms.innerHTML = table;
     }
-    shell.updateStatus(run, this.ticks, sim.started, h.plan);
+    this.status(sim.judge.overload);
+  }
+
+  protected waitNote(): string {
+    return this.h.plan;
   }
 
   // Play ----------------------------------------------------------------------
 
   key(code: string): void {
-    const pier = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code.replace('Numpad', 'Digit'));
-    if (pier >= 0) this.unload(pier);
-    else if (code === 'Enter' || code === 'NumpadEnter') this.check();
-    else if (code === 'KeyP' || code === 'Escape') this.pause();
-  }
-
-  private unload(pier: number): void {
-    if (this.shell.mode() !== 'play' || !this.sim?.unload(pier)) return;
-    this.shell.sfx.play('toss');
-    this.updateHud();
+    if (code === 'KeyP' || code === 'Escape') this.pause();
   }
 
   protected onEvent(e: RidgeEvent): void {
-    const { sfx } = this.shell;
-    const { h } = this;
-    if (e.kind === 'lay') {
-      sfx.play('plank');
-      this.pop('+1', '#ffe14d', e.x, e.y);
-      this.bump(`#pier-${e.pier}`);
-    } else if (e.kind === 'full') {
-      sfx.play('locked');
-      this.pop(h.fullPop, '#ffe14d', e.x, e.y);
-    } else if (e.kind === 'arrive') {
-      sfx.play('whistle');
-      this.pop(h.cartPop, '#ffe14d', 0, signY(this.sim!.floorY) - 34);
-    } else {
-      sfx.play('spark');
-      this.pop(e.lost === null ? h.missPop : h.lostPop, '#ffb0a6', e.x, e.y);
-      if (e.lost !== null) this.bump(`#pier-${e.lost}`);
+    const { shell: { sfx }, h } = this;
+    switch (e.kind) {
+      case 'lay':
+        this.bump(`#pier-${e.pier}`);
+        sfx.play('plank');
+        if (this.sim!.stacks[e.pier]! > this.run!.target.answer[e.pier]!) return;
+        this.played = true;
+        this.pop('+1', '#ffe14d', e.x, e.y);
+        return this.good(e.x, e.y + 24, '#ffcf3f');
+      case 'arrive':
+        sfx.play('whistle');
+        return this.pop(h.cartPop, '#ffe14d', 0, signY(this.sim!.floorY) - 34);
+      case 'rock':
+        sfx.play('spark');
+        this.pop(e.lost === null ? h.missPop : h.lostPop, '#ffb0a6', e.x, e.y);
+        if (e.lost !== null) this.bump(`#pier-${e.lost}`);
+        return;
+      default:
+        return this.judged(e, (part, again) => this.surgeOf(part, again), (part) => this.sim!.clear(part), () => this.holds());
     }
+  }
+
+  /** A pier with too many planks: the bridge sags on the side that is short. */
+  private surgeOf(part: number, again: boolean): Surge {
+    const { shell, h } = this;
+    const eq = this.run!.target;
+    const have = [...this.sim!.stacks];
+    const rows = tally(eq, have);
+    this.short = { left: rows.some((r) => r.left < r.right), right: rows.some((r) => r.right < r.left) };
+    this.sag = shell.calm() ? 1 : 0.01;
+    return {
+      text: fill(h.overload, { f: formulaHtml(eq.formulas[part]!) }),
+      why: explainOver(eq, part, have, shell.lang(), again),
+      table: `<p class="over">${h.counts}</p><ul class="tally atoms-tally">${rows.map((r) =>
+        `<li class="${r.left === r.right ? 'good' : 'bad'}"><b>${r.left} | ${r.right}</b><span>${formulaHtml(r.unit)}</span></li>`).join('')}</ul>`,
+      answer: equationHtml(eq),
+    };
   }
 
   private locked(formula: string): void {
@@ -189,44 +201,10 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
     );
   }
 
-  private check(): void {
-    const { shell, sim, run, h } = this;
-    if (shell.mode() !== 'play' || !sim || !run) return;
-    shell.setMode('card');
-    const eq = run.target;
-    const lang = shell.lang();
-    const have = [...sim.stacks];
-    const result = checkBridge(eq, have);
-    if (result.ok) return this.holds();
-    const rows = tally(eq, have);
-    this.short = { left: rows.some((r) => r.left < r.right), right: rows.some((r) => r.right < r.left) };
-    this.sag = shell.calm() ? 1 : 0.01;
-    run.miss();
-    shell.sfx.play('wrong');
-    shell.sfx.play('bark', 0.45);
-    this.updateHud();
-    const why = explainBridge(eq, have, result, lang, run.misses > 1);
-    const table = `<p class="lead">${equationHtml(eq, have)}</p><p class="over">${h.counts}</p><ul class="tally atoms-tally">${rows.map((r) =>
-      `<li class="${r.left === r.right ? 'good' : 'bad'}"><b>${r.left} | ${r.right}</b><span>${formulaHtml(r.unit)}</span></li>`).join('')}</ul>`;
-    this.after(() => {
-      if (run.over) return this.stageOver(why, table, equationHtml(eq));
-      const fix = (): void => {
-        this.level();
-        shell.resume();
-      };
-      shell.showCard(
-        `${shell.withLouie(shell.s().notYet, 'hint', true)}${table}
-         <div class="why"><p class="over">${shell.s().louieHint}</p>${why.map(shell.line).join('')}</div>
-         <p>${fill(h.heartLost, { n: run.hearts })}</p>
-         <div class="row">${shell.button('fix', h.fix, 'main')}</div>`,
-        { fix }, { tone: 'bad', escape: fix },
-      );
-    });
-  }
-
-  /** A right check: the cart crosses, then the bonus question. */
+  /** The bridge is right: the cart crosses, then the bonus question. */
   private holds(): void {
     const { shell, run, sim, h } = this;
+    shell.setMode('card');
     const { xp } = run!.hit(this.ticks);
     const early = sim!.early;
     this.cheer = true;
@@ -234,6 +212,7 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
     this.pops = [];
     shell.sfx.play('right');
     shell.sfx.play('whistle', 0.5);
+    for (const p of sim!.piers) this.good(p.x, signY(sim!.floorY), '#ffe14d', true);
     this.updateHud();
     const eq = run!.target;
     const buttons: CardButtons = {};
@@ -252,20 +231,20 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
     const right = picked === type;
     const bonus = (right ? BONUS : 0) + (early ? BONUS : 0);
     run!.xp += bonus;
-    const fresh = shell.progress.find(this.id, eq.id);
+    const kept = this.keep([eq.id]);
     const go = (): void => {
       if (run!.last) return this.clear();
       run!.next();
-      this.beginTarget();
+      this.begin();
     };
     shell.showCard(
       `${shell.withLouie(h.done, 'bark', run!.streak > 1)}
-       <div class="ecard bridge">${fresh ? `<strong>${h.newCard}</strong>` : ''}${equationHtml(eq)}</div>
+       <div class="ecard bridge${kept.gold ? ' gold' : ''}">${this.ribbon(kept, h.newCard)}${equationHtml(eq)}</div>
        <div class="why"><p class="${right ? 'ahead' : 'behind'}">${fill(right ? h.typeRight : h.typeWrong, { n: BONUS, t: h.types[type], w: h.types[picked] })}</p><p>${explainType(eq, picked, shell.lang())}</p></div>
        <p>${fill(early ? h.early : h.late, { n: BONUS })}</p>
        ${shell.gainHtml(run!, this.ticks, xp + bonus)}
        <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
-      { next: go }, { tone: 'good' },
+      { next: go }, { tone: 'good', auto: go },
     );
   }
 
@@ -278,11 +257,12 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
     if (shell.mode() !== 'play' && !calm) {
       this.seconds += DT;
       if (this.cheer) this.crossed = Math.min(1, this.crossed + DT / CROSSING);
-      if (this.sag > 0) this.sag = Math.min(1, this.sag + DT * 3);
     }
+    if (!sim.judge.overload && !sim.judge.halt) this.level();
+    else if (this.sag > 0) this.sag = Math.min(1, this.sag + DT * 3);
     const { coat, goggles } = shell.progress.data;
     drawRidgeArena(shell.ctx, sim, {
-      coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, cheer: this.cheer, louie: this.louie,
+      coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, bursts: this.fly(), cheer: this.cheer, louie: this.louie,
       left: this.run!.target.left, drop: { left: this.short.left ? this.sag : 0, right: this.short.right ? this.sag : 0 }, crossed: this.crossed,
     });
     const y = signY(sim.floorY);

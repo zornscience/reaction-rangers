@@ -9,7 +9,7 @@ export const HEARTS = 3;
 export class Attempt<S, T> {
   stage: S;
   /** False where a build is judged as it is made, with no Check button. */
-  checked = true;
+  checked = false;
   targets: T[];
   index = 0;
   hearts = HEARTS;
@@ -81,5 +81,4 @@ export class Attempt<S, T> {
 }
 
 export class Run extends Attempt<Stage, Target> {
-  override checked = false;
 }

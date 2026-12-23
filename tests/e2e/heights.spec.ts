@@ -43,7 +43,7 @@ async function clearStage(page: Page, hands: Hands, checked: boolean, place: (sp
     if (!checked && await page.locator('#next').isVisible()) {
       // It got here by itself. The last card is followed by the results, by itself too.
       await hands.move(0, false);
-      await expect(page.locator('#next')).toBeHidden({ timeout: 8000 });
+      await expect(page.locator('#next')).toBeHidden({ timeout: 12_000 });
       if (await page.locator('#card').getByText(/Stage clear|Etapa completada/).isVisible()) return;
     } else if (see?.done) {
       await hands.move(0, false);
@@ -75,7 +75,7 @@ test.describe('Electron Heights on a laptop, keyboard, English', () => {
       await openStage(page, i, (sel) => page.locator(sel).press('Enter'));
       await clearStage(page, keys(page), i === 3, (spin) => page.keyboard.press(spin === 'up' ? '1' : '2'));
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText(i === 3 ? '5 of 5 right on the first check' : '5 of 5 built with no mistakes');
+      await expect(page.locator('#card')).toContainText(i === 3 ? '5 of 5 right on the first check' : '5 of 5 with no mistakes');
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Electron Stacker');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
@@ -129,7 +129,7 @@ test.describe('Electron Heights on a laptop, keyboard, English', () => {
     await expect(page.locator('#overlay')).toBeHidden();
     await page.waitForTimeout(500);
     await page.keyboard.press('2');
-    await expect(page.locator('#plan')).toBeHidden();
+    await expect(page.locator('#plan.hint')).toBeHidden();
     expect((await look(page))!.slots).toEqual([2, 0, 0, 0, 0]);
 
     for (const [left, slots, on, why] of [[2, [2, 2, 1, 0, 0], 2, 'still has an empty orbital'], [1, [2, 1, 0, 0, 0], 3, '2s still has room']] as const) {

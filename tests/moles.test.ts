@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkChain, factor, numberHtml, numberText, struck, valueChoices, valueOf, type Conversion } from '../src/convert.ts';
+import { canFinish, checkChain, factor, numberHtml, numberText, struck, valueChoices, valueOf, type Conversion } from '../src/convert.ts';
 import { FONT_CHARS } from '../src/font.ts';
+import { countVerdict } from '../src/judge.ts';
 import { chainJob } from '../src/miner.ts';
 import { MinerSim, type Dig } from '../src/minerSim.ts';
 import { MINES, explainAtoms, explainMass, explainRatio, mineUnit } from '../src/minesStrings.ts';
@@ -51,7 +52,7 @@ describe('the conversion engine', () => {
     expect([checkChain(d, [d.factors[0]!]).ok, checkChain(d, [d.factors[1]!]).mistake]).toEqual([true, 'flipped']);
     expect(valueOf(d.start, [d.factors[0]!])).toBe(6);
     const job = chainJob(d, 1, 'en', (u) => u, seeded(1), () => '');
-    expect([job.check([0], false), plain(job.answer)]).toEqual([null, '3 L × 2 mol / 1 L = 6 mol']);
+    expect([job.state([0]), plain(job.answer)]).toEqual(['right', '3 L × 2 mol / 1 L = 6 mol']);
   });
   it('writes numbers', () => {
     expect([18, 0.5, 100, 1000, 6.02e23, 6.02e24, 1.204e24].map(numberText)).toEqual(['18', '0.5', '100', '1000', '6.02 × 10^23', '6.02 × 10^24', '1.204 × 10^24']);
@@ -126,13 +127,13 @@ describe('the explanations', () => {
     for (const t of conversions) for (const lang of ['en', 'es'] as const) {
       const job = chainJob(t.conversion, 2, lang, mineUnit(lang), seeded(4), (f) => (t.kind === 'ratio' ? explainRatio(t, f, lang) : ''));
       for (const s of setups(4, 2)) {
-        const [early, late] = [job.check(s, false), job.check(s, true)];
-        if (!early || !late) continue;
+        if (job.state(s) === 'right') continue;
+        const [early, late] = [job.explain(s, false, 0), job.explain(s, true, 0)];
         early.concat(late).forEach((x) => clean(x, t.id));
         expect([early.length, late.length]).toEqual([1, 2]);
       }
       for (const o of job.choices) if (!o.ok) clean(o.why, t.id);
-      expect(job.check(t.conversion.path, false)).toBeNull();
+      expect(job.state(t.conversion.path)).toBe('right');
     }
   });
   it('cover every wrong cart and sum', () => {
@@ -149,14 +150,14 @@ describe('the explanations', () => {
 });
 
 describe('the mine', () => {
-  const digFor = (t: MineTask, steps: number): { dig: Dig; goal: number[] } => t.kind === 'mass'
-    ? { dig: { tunnels: elementsOf(t.formula).length, limit: 12, swap: false }, goal: atomsOf(t.formula).flatMap((n, i) => Array<number>(n).fill(i)) }
-    : { dig: { tunnels: 4, limit: steps, swap: true }, goal: [...t.conversion.path] };
+  const digFor = (t: MineTask): { dig: Dig; goal: number[] } => t.kind === 'mass'
+    ? { dig: { tunnels: elementsOf(t.formula).length }, goal: atomsOf(t.formula).flatMap((n, i) => Array<number>(n).fill(i)) }
+    : { dig: { tunnels: 4 }, goal: [...t.conversion.path] };
   for (const [w, h] of [[480, 270], [300, 230], [300, 340]] as const) {
     it(`lets a careful player load every cart at ${w} x ${h}`, () => {
       MINE_STAGES.forEach((st, k) => {
         for (const t of st.pools.flat()) {
-          const { dig, goal } = digFor(t, st.steps);
+          const { dig, goal } = digFor(t);
           const sim = new MinerSim(st.rock, dig, w, h, seeded(k * 100 + t.id.length));
           sim.tunnels.forEach((p, i) => {
             expect(p.x - p.w / 2).toBeGreaterThanOrEqual(2);
@@ -175,26 +176,35 @@ describe('the mine', () => {
   const press = { ...still, jumpPressed: true };
   const dig = (sim: MinerSim): void => { sim.step(press); for (let i = 0; i < 20; i++) sim.step(still); };
   it('waits for the first press', () => {
-    const sim = new MinerSim(6, { tunnels: 4, limit: 1, swap: true }, 480, 270, seeded(1));
+    const sim = new MinerSim(6, { tunnels: 4 }, 480, 270, seeded(1));
     for (let i = 0; i < 100; i++) sim.step(still);
     expect(sim.ticks).toBe(0);
     sim.step({ ...still, dir: 1 });
     expect(sim.ticks).toBe(1);
   });
-  it('swaps the last factor in a full setup, and refuses an atom in a full cart', () => {
-    const chain = new MinerSim(0, { tunnels: 4, limit: 2, swap: true }, 480, 270, seeded(1));
+  it('drops the last pick on request, and judges a counted cart as it fills', () => {
+    const chain = new MinerSim(0, { tunnels: 4 }, 480, 270, seeded(1));
     chain.picks = [0, 1];
-    chain.x = chain.tunnels[3]!.x - 10;
-    dig(chain);
-    expect(chain.picks).toEqual([0, 3]);
-    expect([chain.unload(5), chain.unload(-1), chain.unload(0), chain.picks]).toEqual([false, false, true, [3]]);
-    const count = new MinerSim(0, { tunnels: 2, limit: 3, swap: false }, 480, 270, seeded(1));
-    for (let i = 0; i < 5; i++) dig(count);
-    expect(count.picks.length).toBe(3);
-    expect(count.events.filter((e) => e.kind === 'full').length).toBe(2);
+    chain.drop();
+    expect(chain.picks).toEqual([0]);
+    const count = new MinerSim(0, { tunnels: 2, verdict: (picks) => countVerdict([0, 1].map((i) => picks.filter((p) => p === i).length), [1, 2]) }, 480, 270, seeded(1));
+    count.x = count.tunnels[1]!.x - 10;
+    for (let i = 0; i < 3; i++) dig(count);
+    expect([count.picks, count.judge.overload?.part]).toEqual([[1, 1, 1], 1]);
+    while (count.judge.halt === null) count.step(still);
+    expect(count.events.at(-1)).toEqual({ kind: 'late', part: 1 });
+    count.clear(1);
+    expect(count.picks).toEqual([]);
+  });
+  it('tells a factor that can still work from one that cannot', () => {
+    for (const t of conversions) for (const steps of [t.conversion.path.length, 2]) {
+      expect(canFinish(t.conversion, [], steps), t.id).toBe(true);
+      expect(canFinish(t.conversion, t.conversion.path.slice(0, 1), steps), t.id).toBe(true);
+      expect(t.conversion.factors.some((_, i) => !canFinish(t.conversion, [i], steps)), t.id).toBe(true);
+    }
   });
   it('loses the last pick to a rock, and only when it hits', () => {
-    const sim = new MinerSim(0, { tunnels: 4, limit: 2, swap: true }, 480, 270, seeded(1));
+    const sim = new MinerSim(0, { tunnels: 4 }, 480, 270, seeded(1));
     sim.started = true;
     sim.picks = [2, 1];
     sim.rocks = [{ x: sim.x + 10, y: 150 }, { x: sim.x + 60, y: 150 }];
@@ -211,7 +221,7 @@ describe('the words', () => {
     const blanks = (s: string): string[] => (s.match(/\{\w+\}/g) ?? []).sort();
     for (const [k, v] of en) expect(blanks(es.get(k)!), k).toEqual(blanks(v));
     for (const line of [...en.values(), ...es.values()]) expect(line).not.toMatch(/—|\bión\b|\busted\b|peso molecular|razón molar/i);
-    for (const lang of ['en', 'es'] as const) for (const key of ['fullPop', 'lostPop', 'missPop'] as const) for (const ch of MINES[lang][key]) if (ch !== ' ') expect(FONT_CHARS, ch).toContain(ch);
+    for (const lang of ['en', 'es'] as const) for (const key of ['lostPop', 'missPop'] as const) for (const ch of MINES[lang][key]) if (ch !== ' ') expect(FONT_CHARS, ch).toContain(ch);
   });
 });
 

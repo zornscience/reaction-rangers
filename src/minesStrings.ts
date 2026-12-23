@@ -42,12 +42,12 @@ const en = {
   rounded: 'The molar mass is rounded to a whole number here.',
   verbs: { makes: 'make', with: 'react with', from: 'come from', beside: 'form along with' },
   units: { atoms: 'atoms', molecules: 'molecules', units: 'formula units' } as Record<string, string>,
-  keys: 'Arrow keys or A and D to move, Space to dig. Enter checks the cart. 1 to 4 take something back out. P pauses.',
-  touch: 'Use the arrows to move and the yellow button to dig. Tap a box at the top to take something back out.',
+  keys: 'Arrow keys or A and D to move, Space to dig. P pauses.',
+  touch: 'Use the arrows to move and the yellow button to dig.',
   stageInfo: {
     molarMass: {
       name: 'Molar mass',
-      goal: 'Each tunnel holds one element. Dig once for every atom in the formula, then check and find the molar mass.',
+      goal: 'Each tunnel holds one element. Dig once for every atom in the formula, then find the molar mass.',
       rules: ['Subscript = how many atoms', 'A number outside ( ) multiplies everything inside', 'Molar mass = the sum, in g/mol'],
       tip: 'The masses here are rounded to whole numbers, so you can do the math in your head.',
     },
@@ -104,12 +104,12 @@ const es: MinesStrings = {
   rounded: 'Aquí la masa molar está redondeada a un número entero.',
   verbs: { makes: 'producen', with: 'reaccionan con', from: 'provienen de', beside: 'se forman junto con' },
   units: { atoms: 'átomos', molecules: 'moléculas', units: 'unidades fórmula' },
-  keys: 'Flechas o A y D para moverte, Espacio para excavar. Enter revisa la vagoneta. Del 1 al 4 sacan algo de la vagoneta. P pone pausa.',
-  touch: 'Usa las flechas para moverte y el botón amarillo para excavar. Toca un cuadro de arriba para sacar algo de la vagoneta.',
+  keys: 'Flechas o A y D para moverte, Espacio para excavar. P pone pausa.',
+  touch: 'Usa las flechas para moverte y el botón amarillo para excavar.',
   stageInfo: {
     molarMass: {
       name: 'Masa molar',
-      goal: 'Cada túnel tiene un elemento. Excava una vez por cada átomo de la fórmula; luego revisa y calcula la masa molar.',
+      goal: 'Cada túnel tiene un elemento. Excava una vez por cada átomo de la fórmula; luego calcula la masa molar.',
       rules: ['Subíndice = cuántos átomos hay', 'Un número fuera de ( ) multiplica todo lo de adentro', 'Masa molar = la suma, en g/mol'],
       tip: 'Aquí las masas están redondeadas a números enteros para que hagas las cuentas en la cabeza.',
     },

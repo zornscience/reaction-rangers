@@ -20,6 +20,9 @@ import './battle.css';
 const SPARK_EVERY = 5;
 const plain = (html: string): string => html.replace(/<sup>−<\/sup>/g, '−').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** XP for the first warm-up of a day. */
+export const DAILY_BONUS = 50;
+
 export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
   battle: Battle | null = null;
   /** The question that is up. */
@@ -151,7 +154,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     const node = $('#repairs');
     if (node.textContent !== text) node.textContent = text;
     this.quick!.options.forEach((_, i) => $(`#answer-${i}`).classList.toggle('up', sim.aim === i || sim.beam?.console === i));
-    shell.updateStatus({ hearts: battle.hearts, streak: battle.streak, index: battle.index, stage: null }, this.ticks, sim.started, q.plan);
+    shell.updateStatus({ hearts: battle.hearts, streak: battle.streak, index: battle.index, stage: null }, this.ticks, sim.started ? '' : q.plan);
   }
 
   key(code: string): void {
@@ -235,6 +238,9 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     const b = battle!;
     const { kind } = b;
     const focus = this.home(kind);
+    // The bonus comes once a day. There is no streak of days to lose.
+    const daily = kind === 'warmup' && shell.progress.dailyBonus();
+    if (daily) this.gain(DAILY_BONUS);
     const names = (list: readonly AnyStageId[]): string => [...new Set(list)].map((s) => shell.stageName(s)).join(', ');
     const again = (): void => this.start(kind);
     const quit = (): void => shell.showHome(focus);
@@ -244,7 +250,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     if (kind === 'warmup') {
       return shell.showCard(
         `${shell.withLouie(q.warmupDone, 'bark', b.missed === 0)}<p class="bigtime">${fill(q.warmupScore, { n: b.needed - b.missed })}</p>
-         <p>${fill(q.practiced, { x: names(b.queue) })}.</p>${gained}
+         <p>${fill(q.practiced, { x: names(b.queue) })}.</p>${daily ? `<p class="fresh">${fill(q.daily, { n: DAILY_BONUS })}</p>` : ''}${gained}
          <div class="row">${shell.button('quit', shell.s().home, 'main')}${shell.button('again', q.oneMore)}</div>`,
         { quit, again: () => this.start('warmup') }, { tone: 'good' },
       );
@@ -299,7 +305,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     if (shell.mode() !== 'play' && !calm) this.seconds += DT;
     const { coat, goggles } = shell.progress.data;
     drawBattle(shell.ctx, sim, {
-      coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, cheer: this.cheer, louie: this.louie,
+      coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, bursts: this.fly(), cheer: this.cheer, louie: this.louie,
       kind: battle.kind, world: this.world, repaired: battle.repaired, needed: battle.needed, hit: this.hit,
     });
   }

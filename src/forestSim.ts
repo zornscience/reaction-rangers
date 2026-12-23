@@ -2,8 +2,9 @@
 // change, the Gremlin's burrs and the sun on its way down. Runs in fixed 1/60 s
 // steps and knows nothing about the page.
 
+import { Judge, type JudgeEvent, type Verdict } from './judge.ts';
 import { DT } from './loop.ts';
-import { slotsFor, type ForestStage, type ForestTarget, type Slot } from './molecules.ts';
+import { built, checkForest, electronsUsed, slotsFor, valence, type ForestStage, type ForestTarget, type Slot } from './molecules.ts';
 import { FLOOR, PLAYER, clamp, type SimInput } from './sim.ts';
 
 const GREMLIN_Y = 30;
@@ -21,7 +22,8 @@ export type ForestEvent =
   | { kind: 'place'; slot: number; x: number; y: number }
   | { kind: 'full'; x: number; y: number }
   | { kind: 'burr'; lost: number | null; x: number; y: number }
-  | { kind: 'dusk' };
+  | { kind: 'dusk' }
+  | JudgeEvent;
 
 export class ForestSim {
   w: number;
@@ -48,7 +50,9 @@ export class ForestSim {
   started = false;
   ticks = 0;
   events: ForestEvent[] = [];
+  readonly judge = new Judge();
 
+  private target: ForestTarget;
   private stage: ForestStage;
   private rng: () => number;
   private speed: number;
@@ -65,6 +69,7 @@ export class ForestSim {
     this.speed = speed;
     this.x = w / 2 - PLAYER.w / 2;
     this.gremlinX = this.aimX = w * 0.7;
+    this.target = target;
     this.setTarget(target);
   }
 
@@ -84,6 +89,8 @@ export class ForestSim {
   }
 
   setTarget(target: ForestTarget): void {
+    this.target = target;
+    this.judge.reset();
     this.slots = slotsFor(target);
     this.vals = this.slots.map((s) => s.min);
     this.burrs = [];
@@ -109,11 +116,37 @@ export class ForestSim {
     this.gremlinX *= scale;
     this.aimX *= scale;
     for (const b of this.burrs) b.x *= scale;
+    this.judge.resize(scale);
     this.place();
+  }
+
+  /**
+   * A Lewis structure is judged as it is built: its electrons are counted, so
+   * too many of them is an overload at the stump he is at. The other stages set
+   * dials, and a dial can be turned past every answer, so those wait for Check.
+   */
+  get verdict(): Verdict {
+    const t = this.target;
+    if (t.kind !== 'lewis') return 'open';
+    if (electronsUsed(built(t.mol, this.vals)) > valence(t.mol)) return { over: this.near };
+    return checkForest(t, this.vals).ok ? 'right' : 'open';
+  }
+
+  /** Every electron of a Lewis structure is placed. */
+  get spent(): boolean {
+    const t = this.target;
+    return t.kind === 'lewis' && electronsUsed(built(t.mol, this.vals)) === valence(t.mol);
+  }
+
+  /** Take everything off a stump. */
+  clear(i: number): void {
+    this.vals[i] = this.slots[i]!.min;
+    this.judge.reset();
   }
 
   /** Take the last step at a stump back. Costs nothing. */
   take(i: number): boolean {
+    if (this.judge.overload) return false;
     const s = this.slots[i]!;
     if (this.vals[i]! > s.min) this.vals[i]! -= 1;
     else if (s.dial) this.vals[i] = s.max;
@@ -122,6 +155,7 @@ export class ForestSim {
   }
 
   step(input: SimInput): void {
+    if (this.judge.halt) return;
     if (!this.started) {
       if (input.dir === 0 && !input.jumpPressed) return;
       this.started = true;
@@ -129,12 +163,22 @@ export class ForestSim {
     this.ticks += 1;
     this.sinceDrop += DT;
     this.movePlayer(input);
-    if (this.lit && this.day < 1) {
+    if (this.lit && this.day < 1 && !this.judge.overload) {
       this.day = Math.min(1, this.day + (DT * this.speed) / this.stage.dusk);
       if (this.day >= 1) this.events.push({ kind: 'dusk' });
     }
-    this.moveGremlin();
-    this.moveBurrs();
+    if (!this.judge.overload) {
+      this.moveGremlin();
+      this.moveBurrs();
+    }
+    this.heard(this.judge.step(this.verdict, this.x + PLAYER.w / 2));
+  }
+
+  private heard(e: JudgeEvent | null): void {
+    if (!e) return;
+    if (e.kind === 'over') this.burrs = [];
+    if (e.kind === 'cleared') this.clear(e.part);
+    this.events.push(e);
   }
 
   private movePlayer(input: SimInput): void {
@@ -144,7 +188,7 @@ export class ForestSim {
     // Standing still with the button held keeps placing, because some atoms take three pairs.
     this.held = input.jumpHeld && input.dir === 0 ? this.held + DT : 0;
     const again = this.held > HOLD && !this.slots[this.near]!.dial && this.vals[this.near]! < this.slots[this.near]!.max;
-    if ((input.jumpPressed || again) && this.placing === 0 && this.hurt === 0) this.put();
+    if ((input.jumpPressed || again) && this.placing === 0 && this.hurt === 0 && !this.judge.overload) this.put();
     const dir = this.hurt > 0 || this.placing > 0 ? 0 : input.dir;
     this.running = dir !== 0;
     if (dir !== 0) this.facing = dir;
@@ -164,6 +208,7 @@ export class ForestSim {
     this.placing = PLACE;
     this.lit = true;
     this.events.push({ kind: 'place', slot: i, x, y });
+    this.heard(this.judge.added(this.verdict, this.x + PLAYER.w / 2, this.w, this.speed));
   }
 
   private moveGremlin(): void {
