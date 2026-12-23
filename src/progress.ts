@@ -41,6 +41,7 @@ export interface Save {
   goggles: string;
   lang: Lang | null;
   sound: boolean;
+  music: boolean;
   slow: boolean;
   /** The world last chosen on the menu. */
   world: WorldId;
@@ -53,7 +54,7 @@ export interface Save {
 }
 
 export const emptySave = (): Save => ({
-  xp: 0, forms: [], found: {}, best: {}, stars: {}, bosses: {}, played: {}, misses: {}, scenes: [], bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, slow: false,
+  xp: 0, forms: [], found: {}, best: {}, stars: {}, bosses: {}, played: {}, misses: {}, scenes: [], bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, music: false, slow: false,
   world: 'atom', seen: [], gold: [], bonusDay: 0,
 });
 
@@ -102,6 +103,7 @@ export function parseSave(raw: string | null, day = today()): Save {
   if (GOGGLES.some((g) => g.id === v.goggles && levelFor(save.xp) >= g.level)) save.goggles = v.goggles as string;
   if (v.lang === 'en' || v.lang === 'es') save.lang = v.lang;
   save.sound = v.sound === true;
+  save.music = v.music === true;
   save.slow = v.slow === true;
   save.world = WORLDS.find((w) => w === v.world) ?? 'atom';
   const best = v.best as Partial<Record<AnyStageId, Partial<Best>>> | undefined;
@@ -160,10 +162,10 @@ export class Progress {
     }
   }
 
-  /** Forget progress, but keep the language, sound and speed settings. */
+  /** Forget progress, but keep the language, sound, music and speed settings. */
   reset(): void {
-    const { lang, sound, slow, world } = this.data;
-    this.data = { ...emptySave(), lang, sound, slow, world };
+    const { lang, sound, music, slow, world } = this.data;
+    this.data = { ...emptySave(), lang, sound, music, slow, world };
     this.save();
   }
 

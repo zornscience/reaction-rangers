@@ -6,7 +6,7 @@ The visual direction is a 16-bit console game: layered pixel art, a small palett
 
 The original illustrated character atlases (`zorn-arcade.png`, `louie-arcade.png`, `gremlin-arcade.png`) and nine local WebP world panoramas are generated artwork adapted to the native pixel grid. Mr. Zorn and Louie are based on the supplied photo references. Gameplay objects and progress cues remain drawn separately for clarity; procedural art remains available if an image cannot load.
 
-The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection.
+The built game is an installable app. Served over HTTPS (or from this computer), Chrome offers to install it on a Chromebook, laptop or Android phone, and Safari adds it with Share, Add to Home Screen. After the first visit it opens with no connection. Music plays offline once it has been heard.
 
 This is a prototype with nine worlds, chosen on the menu: **Atom City** (Atom Builder Arcade), **Electron Heights** (Electron Stacker), **Ion Harbor** (Formula Blaster), **Reaction Ridge** (Balance Bridge), **Bond Forest** (Molecule Forge), **Spark Station** and **Energy Volcano** (Reaction Sorter), **Mole Mines** (Mole Miner) and **Solution Bay** (both of the last two modes). Each has four stages and a machine to repair. XP and lab coats are shared.
 
@@ -56,6 +56,12 @@ Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spa
 
 The questions come from `src/quick.ts`, one kind or more for each of the 36 stages, built from the same data and explanations as the stage. The rules are in `src/battle.ts`, the machines in `src/battleArt.ts`, the scenes in `src/story.ts` and the codes in `src/saveCode.ts`. The order of stages, machines and cards is part of the code format: a test fails if it changes, and then the format needs a new version number.
 
+## Music
+
+Thirteen tracks: the menu, each world, the machines, the final battle and the ending. Music has its own switch, separate from the sound effects, on the menu and the pause card. Both start off. A track loads only when it is first played with music on (about 0.6 MB each), and it then stays available offline. The music pauses while the page is out of sight.
+
+The tracks were generated with Google Gemini from written prompts, then cut into loops. They are not under the content license; see [LICENSE-CONTENT.md](LICENSE-CONTENT.md).
+
 ## Test page
 
 An unlisted copy for trying the game on real devices. Once published, it is at https://zornscience.github.io/reaction-rangers/. Anyone with the address can open it, and its menu says it is a test version.
@@ -90,7 +96,7 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 | Move | Arrow keys, or A and D | Arrow buttons (slide between them) |
 | Jump | Space, W or Up | Jump button |
 | Remove an electron (ion stage) | 3 | Tap its counter |
-| Pause, sound | P, M | Pause button, menu |
+| Pause, all sound off or back on | P, M | Pause button, menu |
 
 ## Electron Heights: Electron Stacker
 
@@ -343,7 +349,8 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
 - `src/art.ts`, `src/louie.ts`, `src/backdrop.ts`, `src/icons.ts`: characters and particles, Louie, the layered lab, and the small icons.
-- `src/audio.ts`: synthesized sound.
+- `src/audio.ts`: synthesized sound effects.
+- `src/music.ts`, `src/assets/music`: the music and its loop points.
 - `src/sw.js`, `vite.config.ts`: the offline copy and the app manifest.
 - `src/main.ts`: menu, cards, input.
 

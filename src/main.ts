@@ -19,6 +19,7 @@ import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
 import { DT, FixedStepClock } from './loop.ts';
 import { LOUIE_FOLLOW_GAP, LOUIE_SIZE, Louie } from './louie.ts';
+import { Music, TRACKS, type Track } from './music.ts';
 import { ALL_FORMS, COATS_BY_LEVEL, Progress, levelFor, xpFor, type Gear } from './progress.ts';
 import { QUEST } from './questStrings.ts';
 import { REGISTRY, WORLDS, type AnyStageId, type WorldId } from './registry.ts';
@@ -60,6 +61,7 @@ function storage(): Storage | null {
 
 const progress = new Progress(storage());
 const sfx = new Sfx();
+const music = new Music();
 const input = new InputState();
 const clock = new FixedStepClock();
 
@@ -125,6 +127,7 @@ const wordsOf = (w: WorldId) => (w === 'atom' ? s() : guests[w].h);
 
 function showHome(focus?: string): void {
   mode = 'home';
+  music.play('map');
   sim = null;
   run = null;
   for (const g of Object.values(guests)) g.leave();
@@ -185,11 +188,11 @@ function showHome(focus?: string): void {
       </section>
     </div>
     <section class="settings">
-      <div class="row">${button('sound', d.sound ? s().soundOn : s().soundOff, 'quiet')}${button('slow', d.slow ? s().slowOn : s().slowOff, 'quiet')}${button('reset', s().reset, 'quiet')}</div>
+      <div class="row">${button('sound', d.sound ? s().soundOn : s().soundOff, 'quiet')}${button('music', d.music ? s().musicOn : s().musicOff, 'quiet')}${button('slow', d.slow ? s().slowOn : s().slowOff, 'quiet')}${button('reset', s().reset, 'quiet')}</div>
       <p>${s().slowNote} ${progress.persistent ? s().savedHere : s().notSaved}</p>
       <p class="lessons"><b>${s().lessons}:</b> ${lessons.pages.map((l, i) => `<a href="${base}${l}/">${words.lessonNames[i]}</a>`).join(' ')}</p>
     </section>
-    <footer>ZornScience | <a href="${LICENSE_URL}">CC BY-NC-SA 4.0</a> | <a href="https://zornscience.org">zornscience.org</a></footer>`;
+    <footer>ZornScience | <a href="${LICENSE_URL}">CC BY-NC-SA 4.0</a> | <a href="https://zornscience.org">zornscience.org</a> | ${s().musicCredit}</footer>`;
 
   for (const l of ['en', 'es'] as const) $(`#lang-${l}`).onclick = () => setLang(l, `#lang-${l}`);
   for (const w of WORLDS) {
@@ -225,6 +228,10 @@ function showHome(focus?: string): void {
   $('#sound').onclick = () => {
     toggleSound();
     showHome('#sound');
+  };
+  $('#music').onclick = () => {
+    toggleMusic();
+    showHome('#music');
   };
   $('#slow').onclick = () => {
     progress.data.slow = !progress.data.slow;
@@ -322,6 +329,7 @@ function sceneCard(id: SceneId | 'atom', go: () => void, focus?: string): void {
 }
 
 function showScene(id: SceneId, then: () => void, focus?: string): void {
+  if (id === 'close-final') music.play('ending');
   sceneCard(id, () => {
     progress.watch(id);
     then();
@@ -459,6 +467,24 @@ function toggleSound(): void {
   if (progress.data.sound) setTimeout(() => sfx.play('click'), 60);
 }
 
+function toggleMusic(): void {
+  progress.data.music = !progress.data.music;
+  progress.save();
+  music.set(progress.data.music);
+}
+
+/** What the M key turned off, to turn the same back on. */
+let muted = { sound: true, music: false };
+
+/** M silences everything at once. A second press brings back what was on. */
+function mute(): void {
+  const { sound, music: tune } = progress.data;
+  if (sound || tune) muted = { sound, music: tune };
+  const back = !(sound || tune);
+  if (sound || (back && muted.sound)) toggleSound();
+  if (tune || (back && muted.music)) toggleMusic();
+}
+
 // Cards ---------------------------------------------------------------------
 
 /** Leave a card by itself after the time it takes to read, shown as the button filling up. A press anywhere else on the card keeps it open. */
@@ -577,7 +603,8 @@ function startStage(i: number): void {
 }
 
 /** Swap the menu for the arena. Returns the arena's size. */
-function openPlay(): { w: number; h: number } {
+function openPlay(track: Track = progress.data.world): { w: number; h: number } {
+  music.play(track);
   home.hidden = true;
   play.hidden = false;
   scrollTo(0, 0);
@@ -774,11 +801,15 @@ function bump(sel: string): void {
   node.classList.add('bump');
 }
 
-const soundButton = (): string => button('psound', progress.data.sound ? s().soundOn : s().soundOff);
+const soundButton = (): string => button('psound', progress.data.sound ? s().soundOn : s().soundOff) + button('pmusic', progress.data.music ? s().musicOn : s().musicOff);
 const soundAction = {
   psound: (): void => {
     toggleSound();
     $('#psound').textContent = progress.data.sound ? s().soundOn : s().soundOff;
+  },
+  pmusic: (): void => {
+    toggleMusic();
+    $('#pmusic').textContent = progress.data.music ? s().musicOn : s().musicOff;
   },
 };
 
@@ -1002,7 +1033,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyM' && !e.repeat) {
-    toggleSound();
+    mute();
     if (mode === 'home') showHome('#sound');
     return;
   }
@@ -1084,6 +1115,7 @@ addEventListener('pointerdown', (e) => {
 
 addEventListener('blur', () => input.clearAll());
 document.addEventListener('visibilitychange', () => {
+  music.hush(document.hidden);
   if (document.hidden) pause();
 });
 new ResizeObserver(() => layout()).observe(arena);
@@ -1092,9 +1124,11 @@ addEventListener('resize', layout);
 // The browser only lets sound start from a press, so a saved "on" waits for the first one.
 const wake = (): void => {
   if (progress.data.sound) sfx.set(true);
+  if (progress.data.music) music.set(true);
 };
 addEventListener('pointerdown', wake, { once: true });
 addEventListener('keydown', wake, { once: true });
+addEventListener('click', wake, { once: true }); // Safari on a phone waits for the finger to lift
 
 // Worlds --------------------------------------------------------------------
 
@@ -1135,6 +1169,6 @@ if (import.meta.env.PROD && import.meta.env.MODE !== 'single') navigator.service
 // The browser check's own build (npm run build:check) can see the arena. The published build cannot.
 if (import.meta.env.MODE === 'check') {
   void import('../tests/bot.ts').then((bots) => {
-    Object.assign(window, { rangers: { ...bots, ...guests, battle, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; } } });
+    Object.assign(window, { rangers: { ...bots, ...guests, battle, music, tracks: TRACKS, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; } } });
   });
 }

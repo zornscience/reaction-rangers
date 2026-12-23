@@ -9,6 +9,7 @@ import { icon } from './icons.ts';
 import type { JudgeEvent, Overload } from './judge.ts';
 import { DT } from './loop.ts';
 import { LOUIE_FOLLOW_GAP, Louie } from './louie.ts';
+import type { Track } from './music.ts';
 import type { Gear, Progress } from './progress.ts';
 import type { AnyStageId, WorldId } from './registry.ts';
 import type { Attempt } from './run.ts';
@@ -41,7 +42,8 @@ export interface Shell {
   /** Leave play for a card, or for the moment before one. */
   setMode(mode: 'card'): void;
   resume(): void;
-  openPlay(): { w: number; h: number };
+  /** Show the arena and start its music: the chosen world's, unless a battle names another. */
+  openPlay(track?: Track): { w: number; h: number };
   layout(): void;
   showHome(focus?: string): void;
   /** `auto` runs by itself once there was time to read, unless a button is pressed first. */
