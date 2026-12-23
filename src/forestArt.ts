@@ -3,7 +3,7 @@ import { drawScenery } from './scenery.ts';
 // that grows in it, a stump for each thing to set, and the sun going down. One
 // art pixel per arena pixel. The words on the stumps are HTML, laid over them.
 
-import { drawPops, drawZorn, gremlin, sprite, type Ctx, type Look, type Pose } from './art.ts';
+import { drawPad, drawPops, drawSurge, drawZorn, gremlin, sprite, type Ctx, type Look, type Pose } from './art.ts';
 import { INK, blank, ditherSky, pixelDisc, pixelRing } from './backdrop.ts';
 import { drawTextCentred } from './font.ts';
 import type { ForestSim } from './forestSim.ts';
@@ -397,6 +397,7 @@ export function drawForestArena(ctx: Ctx, sim: ForestSim, look: ForestLook): voi
   drawLouie(ctx, look.louie.x, floorY + 1 - hop, look.louie.facing, look.cheer ? 'bark' : look.louie.pose(look.time));
   for (const b of sim.burrs) ctx.drawImage(burr(), Math.round(b.x - 7), Math.round(b.y - 7));
 
+  if (sim.judge.overload) drawPad(ctx, sim.judge.overload.x, floorY, look.time);
   const pose: Pose = look.cheer ? 'thumb'
     : sim.hurt > 0 ? 'hit'
     : sim.placing > 0 ? 'rise'
@@ -406,6 +407,7 @@ export function drawForestArena(ctx: Ctx, sim: ForestSim, look: ForestLook): voi
   ctx.globalAlpha = sim.safe > 0 && sim.hurt === 0 ? 0.6 : 1;
   drawZorn(ctx, me, floorY - lift, sim.facing, pose, look.coat, look.goggles);
   ctx.globalAlpha = 1;
+  if (sim.judge.overload) drawSurge(ctx, me, floorY, w, sim.judge.overload, look.time);
   drawPops(ctx, look, w);
 }
 

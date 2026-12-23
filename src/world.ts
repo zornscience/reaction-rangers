@@ -1,9 +1,12 @@
 // What every world after Atom City shares: the shell the page lends it, the
 // opening scene, the stage card, pause, pop-ups, and the start and end of a stage.
 
-import type { Ctx, Look, Pop } from './art.ts';
+import { BURST_SECONDS, type Burst, type Ctx, type Look, type Pop } from './art.ts';
 import type { Sfx } from './audio.ts';
 import type { Lang } from './chem.ts';
+import { GOALS, type Goal } from './goals.ts';
+import { icon } from './icons.ts';
+import type { JudgeEvent, Overload } from './judge.ts';
 import { DT } from './loop.ts';
 import { LOUIE_FOLLOW_GAP, Louie } from './louie.ts';
 import type { Gear, Progress } from './progress.ts';
@@ -27,7 +30,7 @@ export interface Standing {
 export interface Shell {
   lang(): Lang;
   /** The words shared by every world. */
-  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak', string>;
+  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak' | 'move' | 'risk' | 'gotFar' | 'combo' | 'gold' | 'cleared' | 'timeUp' | 'lostHeart' | 'goOn', string>;
   progress: Progress;
   sfx: Sfx;
   canvas: HTMLCanvasElement;
@@ -41,7 +44,7 @@ export interface Shell {
   openPlay(): { w: number; h: number };
   layout(): void;
   showHome(focus?: string): void;
-  /** `auto` runs by itself after a few seconds, unless a button is pressed first. */
+  /** `auto` runs by itself once there was time to read, unless a button is pressed first. */
   showCard(html: string, buttons: CardButtons, options?: { tone?: string; escape?: () => void; auto?: () => void }): void;
   hideCard(): void;
   button(id: string, label: string, kind?: string): string;
@@ -51,7 +54,12 @@ export interface Shell {
   soundButton(): string;
   soundAction: CardButtons;
   statusHtml(): string;
-  updateStatus(run: Standing, ticks: number, started: boolean, plan: string): void;
+  /** `note` is HTML for the strip over the arena, or empty to hide it. */
+  updateStatus(run: Standing, ticks: number, note: string, kind?: 'plan' | 'hint'): void;
+  /** The strip while an overload runs: the seconds left, large, and what to do. */
+  countdown(o: Overload, text: string): void;
+  /** A small jolt of the arena. Nothing moves for players who prefer less motion. */
+  jolt(): void;
   gainHtml(run: Attempt<{ id: AnyStageId }, unknown>, ticks: number, xp: number): string;
   /** The hearts on a card, with the one just lost going out. */
   heartsHtml(left: number): string;
@@ -133,12 +141,42 @@ export interface World extends Playable {
 export const talkHtml = (lines: readonly (readonly string[])[]): string =>
   `<dl class="talk">${lines.map(([who, said]) => `<div class="who-${who === 'Mr. Zorn' ? 'zorn' : who === 'Louie' ? 'louie' : 'gremlin'}"><dt>${who}</dt><dd>${said}</dd></div>`).join('')}</dl>`;
 
+// The stage card and the line of play ------------------------------------------
+
+/** Moving and the yellow button, for keys and for thumbs. The strip over the arena only adds the keys that build. */
+export function controlsHtml(goal: Goal, move: string, all = true): string {
+  const cap = (html: string, kind = ''): string => `<span class="cap ${kind}">${html}</span>`;
+  const item = (key: string, what: string): string => `<li>${key} ${what}</li>`;
+  return `<ul class="controls how-keys">${item(cap('← →'), move)}${item(cap('Space', 'go'), goal.act)}${(goal.keys ?? []).filter(([k]) => all || /^\d$/.test(k)).map(([k, what]) => item(cap(k), what)).join('')}</ul>
+    <ul class="controls how-touch">${item(cap(icon('left')) + cap(icon('right')), move)}${item(cap(icon('jump'), 'go'), goal.act)}</ul>`;
+}
+
+/** What costs a heart, with the heart next to it. */
+export const riskHtml = (goal: Goal, label: string): string => `<p class="risk-line"><span class="sr">${label}</span>${icon('heart')}<span>${goal.risk}</span></p>`;
+
+/** The line over the target: where he is in the stage, and what to do, for as long as the stage lasts. */
+export const missionHtml = (word: string, index: number, of: number, goal: Goal): string =>
+  `<p class="over">${word} ${index + 1}/${of} <span class="mission">${goal.now}</span></p>`;
+
+/** What a world tells the page when one part is overloaded. */
+export interface Surge {
+  /** Said while the countdown runs. */
+  text: string;
+  why: string[];
+  table: string;
+  /** The right answer, for the card at the end of the hearts. */
+  answer: string;
+}
+
 /** An arena on the page: Mr. Zorn's simulation, Louie, the pop-ups and the labels laid over the picture. */
 export abstract class ArenaGame<M extends WorldSim<E>, E> implements Playable {
   sim: M | null = null;
   protected ticks = 0;
   protected louie = new Louie(0);
   protected pops: Pop[] = [];
+  protected bursts: Burst[] = [];
+  /** Right pieces in a row since the last mistake. */
+  protected combo = 0;
   protected cheer = false;
   protected seconds = 0;
   protected fit = 1;
@@ -173,6 +211,22 @@ export abstract class ArenaGame<M extends WorldSim<E>, E> implements Playable {
     for (const p of this.pops) p.age += DT;
     this.pops = this.pops.filter((p) => p.age < 1.1);
     for (const e of sim.events.splice(0)) this.onEvent(e);
+  }
+
+  /** Age the bursts. Called once for each frame drawn, so they also move behind a card. */
+  protected fly(): readonly Burst[] {
+    if (this.shell.calm()) return (this.bursts = []);
+    for (const b of this.bursts) b.age += DT;
+    return (this.bursts = this.bursts.filter((b) => b.age < BURST_SECONDS));
+  }
+
+  /** Something right at a point of the arena. Each one in a row sounds a step higher. */
+  protected good(x: number, y: number, color: string, big = false): void {
+    this.combo += 1;
+    const step = [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, this.combo - 1)]!;
+    this.shell.sfx.play('good', 0, 2 ** (step / 12));
+    this.bursts.push({ x, y, color, age: 0, n: big ? 26 : 12 });
+    if (this.combo % 5 === 0) this.pop(fill(this.shell.s().combo, { n: this.combo }), '#ffe14d', x, y - 14);
   }
 
   protected pop(text: string, color: string, x: number, y: number): void {
@@ -213,6 +267,13 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
   abstract readonly lessons: World['lessons'];
   run: Attempt<S, T> | null = null;
   protected stageIndex = 0;
+  /** Shown in the strip while play waits: why something went wrong. */
+  protected hint = '';
+  /** Set by the first right move of a stage. Until then the strip shows the controls. */
+  protected played = false;
+  /** Seconds in which presses do nothing, so a key still held cannot wipe a hint away. */
+  private quiet = 0;
+  private surge: Surge | null = null;
   private stages: readonly S[];
 
   constructor(shell: Shell, layer: HTMLElement, stages: readonly S[]) {
@@ -234,6 +295,117 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
   override leave(): void {
     super.leave();
     this.run = null;
+  }
+
+  /** The stage's goal, its button and what costs a heart. */
+  protected get goal(): Goal {
+    return GOALS[this.shell.lang()][this.run!.stage.id];
+  }
+
+  protected mission(word: string): string {
+    return missionHtml(word, this.run!.index, this.run!.targets.length, this.goal);
+  }
+
+  /** The hearts, the clock, and what the strip over the arena says now. */
+  protected status(overload: Overload | null = null): void {
+    const { shell, run, sim } = this;
+    if (overload && this.surge) {
+      shell.updateStatus(run!, this.ticks, '');
+      return shell.countdown(overload, this.surge.text);
+    }
+    const waiting = this.sim !== null && !sim!.started;
+    if (this.hint && waiting) return shell.updateStatus(run!, this.ticks, this.hint, 'hint');
+    if (!this.played) return shell.updateStatus(run!, this.ticks, controlsHtml(this.goal, shell.s().move, false));
+    shell.updateStatus(run!, this.ticks, waiting ? this.waitNote() : '');
+  }
+
+  /** What the strip says before the first move of a target. */
+  protected abstract waitNote(): string;
+
+  /** Hold play still with a note on what went wrong. It goes on with the next press. */
+  protected rest(why: readonly string[]): void {
+    this.hint = why.join(' ');
+    this.quiet = 0.45;
+    this.sim!.started = false;
+    this.shell.resume();
+    this.shell.say(this.hint.replace(/<[^>]+>/g, ''));
+  }
+
+  override step(input: SimInput): void {
+    if (this.quiet > 0) {
+      this.quiet -= DT;
+      return super.step({ dir: 0, jumpHeld: false, jumpPressed: false });
+    }
+    if (this.hint && (input.dir !== 0 || input.jumpPressed)) this.hint = '';
+    super.step(input);
+  }
+
+  /**
+   * One part of the build went over, was cleared, or was not cleared in time.
+   * `surge` puts it into words, `clear` empties the part after a lost heart,
+   * and `built` goes on once the build is right.
+   */
+  protected judged(e: JudgeEvent, surge: (part: number, again: boolean) => Surge, clear: (part: number) => void, built: () => void): void {
+    const { shell, run } = this;
+    if (e.kind === 'built') return built();
+    if (e.kind === 'over') {
+      run!.slip();
+      this.combo = 0;
+      this.surge = surge(e.part, run!.misses > 1);
+      shell.sfx.play('wrong');
+      shell.sfx.play('bark', 0.45);
+      shell.jolt();
+      return shell.say(this.surge.text.replace(/<[^>]+>/g, ''));
+    }
+    const { why, table, answer } = this.surge!;
+    this.surge = null;
+    if (e.kind === 'cleared') {
+      shell.sfx.play('burst');
+      this.bursts.push({ x: this.sim!.x + PLAYER.w / 2, y: this.sim!.h - 50, color: '#35e0b0', age: 0, n: 22 });
+      return this.rest([shell.s().cleared, ...why]);
+    }
+    shell.setMode('card');
+    run!.hearts -= 1; // the mistake itself was counted when the overload began
+    shell.sfx.play('wrong');
+    shell.jolt();
+    this.updateHud();
+    if (run!.over) return this.stageOver(why, table, answer);
+    const fix = (): void => {
+      clear(e.part);
+      this.sim!.started = false;
+      shell.resume();
+    };
+    this.lostCard(shell.s().timeUp, why, table, fix);
+  }
+
+  /** The card after a lost heart. */
+  protected lostCard(title: string, why: readonly string[], table: string, fix: () => void): void {
+    const { shell, run } = this;
+    shell.showCard(
+      `${shell.withLouie(title, 'hint', true)}${shell.heartsHtml(run!.hearts)}<p>${fill(shell.s().lostHeart, { n: run!.hearts })}</p>${table}
+       <div class="why"><p class="over">${shell.s().louieHint}</p>${why.map(shell.line).join('')}</div>
+       <div class="row">${shell.button('fix', shell.s().goOn, 'main')}</div>`,
+      { fix }, { tone: 'bad', escape: fix },
+    );
+  }
+
+  /** Put what was built in the collection. A build with no mistake turns its cards gold. */
+  protected keep(ids: readonly string[]): { fresh: number; gold: boolean } {
+    const { progress } = this.shell;
+    const gold = this.run!.misses === 0;
+    const fresh = ids.filter((id) => progress.find(this.id, id)).length;
+    if (gold) for (const id of ids) progress.gild(this.id, id);
+    return { fresh, gold };
+  }
+
+  /** The ribbon on a finished card. */
+  protected ribbon(kept: { fresh: number; gold: boolean }, fresh: string): string {
+    return kept.gold ? `<strong>${this.shell.s().gold}</strong>` : kept.fresh ? `<strong>${fresh}</strong>` : '';
+  }
+
+  /** The class of a card in the collection. */
+  protected gilt(id: string): string {
+    return this.shell.progress.isGold(this.id, id) ? ' class="gold"' : '';
   }
 
   // Before play -------------------------------------------------------------
@@ -262,13 +434,15 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
 
   brief(i: number): void {
     const { shell, h } = this;
-    const info = h.stageInfo[this.stages[i]!.id]!;
+    const { id } = this.stages[i]!;
+    const info = h.stageInfo[id]!;
+    const goal = GOALS[shell.lang()][id];
     const back = (): void => shell.showHome(`#stage-${i}`);
     shell.showCard(
       `<p class="over">${fill(shell.s().stage, { n: i + 1 })}</p><h2 id="card-title">${info.name}</h2>
        <p class="lead">${info.goal}</p>
        <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
-       <p>${info.tip}</p><p class="how how-keys">${info.keys ?? h.keys}</p><p class="how how-touch">${info.touch ?? h.touch}</p>
+       ${riskHtml(goal, shell.s().risk)}${controlsHtml(goal, shell.s().move)}
        <div class="row">${shell.button('go', shell.s().start, 'main')}${shell.button('back', shell.s().home)}</div>`,
       { go: () => this.start(i), back }, { escape: back },
     );
@@ -278,10 +452,21 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     const { shell } = this;
     this.stageIndex = i;
     this.ticks = 0;
+    this.combo = 0;
+    this.played = false;
+    this.bursts = [];
     shell.hideCard();
     shell.hud.className = `guest ${this.id}`;
     this.open(this.stages[i]!, shell.openPlay(), shell.progress.data.slow ? 0.6 : 1);
     this.louie = new Louie(this.sim!.x - LOUIE_FOLLOW_GAP);
+    this.begin();
+  }
+
+  /** The next target, with nothing left over from the last one. */
+  protected begin(): void {
+    this.hint = '';
+    this.quiet = 0;
+    this.surge = null;
     this.beginTarget();
   }
 
@@ -300,7 +485,8 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     shell.stageFailed(this.run!);
     const i = this.stageIndex;
     shell.showCard(
-      `${shell.withLouie(shell.s().stageOver, 'hint', false)}${table}
+      `${shell.withLouie(shell.s().stageOver, 'hint', false)}${shell.heartsHtml(0)}
+       <p class="lead">${fill(shell.s().gotFar, { n: this.run!.index, m: this.run!.targets.length })}</p>${table}
        <div class="why">${why.map(shell.line).join('')}</div>
        <p>${fill(h.stageOverNote, { x: answer })}</p>
        <div class="row">${shell.button('again', shell.s().again, 'main')}${shell.button('quit', shell.s().home)}</div>`,
@@ -313,9 +499,12 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     if (shell.mode() !== 'play' || !run) return;
     shell.setMode('card');
     const i = this.stageIndex;
+    const info = h.stageInfo[run.stage.id]!;
     shell.showCard(
       `<h2 id="card-title">${shell.s().paused}</h2><p class="lead">${this.targetLine()}</p>
-       <ul class="rules">${h.stageInfo[run.stage.id]!.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
+       <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
+       ${riskHtml(this.goal, shell.s().risk)}<p>${info.tip}</p>
+       <p class="how how-keys">${info.keys ?? h.keys}</p><p class="how how-touch">${info.touch ?? h.touch}</p>
        <div class="row">${shell.button('resume', shell.s().resume, 'main')}${shell.button('restart', shell.s().restart)}${shell.soundButton()}${shell.button('quit', shell.s().home)}</div>`,
       { resume: () => shell.resume(), restart: () => this.start(i), ...shell.soundAction, quit: () => shell.showHome(`#stage-${i}`) },
       { escape: () => shell.resume() },

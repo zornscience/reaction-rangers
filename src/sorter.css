@@ -7,7 +7,7 @@
 
 #hud.sorter #target h2 { font-size: 1.5rem; white-space: normal; text-wrap: balance; }
 .sorter .slot { grid-template-columns: 1fr auto; min-width: 104px; --face: #35456f; --hi: #7f9ad2; --lo: #1f2a49; }
-.sorter .slot:hover, .sorter .counter.slot:not(:disabled):hover { --face: #41558a; }
+.sorter .counter.slot:not(:disabled):hover { --face: #41558a; }
 .sorter .slot-tag { justify-self: start; font-size: 1.3rem; line-height: 1.1; white-space: nowrap; }
 .sorter .slot-tag mark { background: none; color: inherit; }
 .sorter .slot-gate { grid-column: 1 / -1; grid-row: 2; font-size: 1.2rem; line-height: 1; color: var(--soft); white-space: nowrap; }
@@ -35,7 +35,6 @@
 
 @media (max-width: 900px) and (orientation: portrait) {
   .sorter #counters { display: grid; grid-template-columns: repeat(var(--cards), minmax(0, 1fr)); }
-  .sorter #check { grid-column: 1 / -1; min-height: 44px; padding-block: 4px 5px; }
   .sorter .slot { min-width: 0; min-height: 48px; padding-inline: 5px; }
   .sorter .slot-tag { font-size: clamp(1rem, 4.8vw, 1.3rem); }
   .sorter .slot-gate { font-size: clamp(.95rem, 4.5vw, 1.2rem); }

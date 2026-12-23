@@ -2,7 +2,8 @@
 // planks on them, the Gremlin's rocks and the cart on its way. Runs in fixed
 // 1/60 s steps and knows nothing about the page.
 
-import { STACK_MAX, type Equation, type RidgeStage } from './equations.ts';
+import { type Equation, type RidgeStage } from './equations.ts';
+import { Judge, countVerdict, type JudgeEvent } from './judge.ts';
 import { DT } from './loop.ts';
 import { FLOOR, PLAYER, clamp, type SimInput } from './sim.ts';
 
@@ -24,9 +25,9 @@ export interface Rock {
 
 export type RidgeEvent =
   | { kind: 'lay'; pier: number; x: number; y: number }
-  | { kind: 'full'; x: number; y: number }
   | { kind: 'rock'; lost: number | null; x: number; y: number }
-  | { kind: 'arrive' };
+  | { kind: 'arrive' }
+  | JudgeEvent;
 
 /** Room for a coefficient and the formula, at the size the signs are written. */
 export function signWidth(formula: string): number {
@@ -58,6 +59,7 @@ export class RidgeSim {
   started = false;
   ticks = 0;
   events: RidgeEvent[] = [];
+  readonly judge = new Judge();
 
   private stage: RidgeStage;
   private eq: Equation;
@@ -94,10 +96,11 @@ export class RidgeSim {
     return this.cart < 1;
   }
 
-  /** A new bridge: one plank on every pier, because a formula alone means 1 of it. */
+  /** A new bridge with empty piers. A formula alone means 1 of it, so that one plank is laid too. */
   setTarget(eq: Equation): void {
     this.eq = eq;
-    this.stacks = eq.formulas.map(() => 1);
+    this.stacks = eq.formulas.map(() => 0);
+    this.judge.reset();
     this.rocks = [];
     this.laying = 0;
     this.cart = 0;
@@ -128,17 +131,18 @@ export class RidgeSim {
     this.gremlinX *= scale;
     this.aimX *= scale;
     for (const r of this.rocks) r.x *= scale;
+    this.judge.resize(scale);
     this.place();
   }
 
-  /** Take one plank off a pier. Costs nothing. The last one stays, because no coefficient is 0. */
-  unload(pier: number): boolean {
-    if (!(this.stacks[pier]! > 1)) return false;
-    this.stacks[pier]! -= 1;
-    return true;
+  /** Take every plank off a pier. */
+  clear(pier: number): void {
+    this.stacks[pier] = 0;
+    this.judge.reset();
   }
 
   step(input: SimInput): void {
+    if (this.judge.halt) return;
     if (!this.started) {
       if (input.dir === 0 && !input.jumpPressed) return;
       this.started = true;
@@ -146,16 +150,26 @@ export class RidgeSim {
     this.ticks += 1;
     this.sinceDrop += DT;
     this.movePlayer(input);
-    this.moveCart();
-    this.moveGremlin();
-    this.moveRocks();
+    if (!this.judge.overload) {
+      this.moveCart();
+      this.moveGremlin();
+      this.moveRocks();
+    }
+    this.heard(this.judge.step(countVerdict(this.stacks, this.eq.answer), this.x + PLAYER.w / 2));
+  }
+
+  private heard(e: JudgeEvent | null): void {
+    if (!e) return;
+    if (e.kind === 'over') this.rocks = [];
+    if (e.kind === 'cleared') this.clear(e.part);
+    this.events.push(e);
   }
 
   private movePlayer(input: SimInput): void {
     this.hurt = Math.max(0, this.hurt - DT);
     this.safe = Math.max(0, this.safe - DT);
     this.laying = Math.max(0, this.laying - DT);
-    if (input.jumpPressed && this.laying === 0 && this.hurt === 0) this.lay();
+    if (input.jumpPressed && this.laying === 0 && this.hurt === 0 && !this.judge.overload) this.lay();
     const dir = this.hurt > 0 || this.laying > 0 ? 0 : input.dir;
     this.running = dir !== 0;
     if (dir !== 0) this.facing = dir;
@@ -166,14 +180,11 @@ export class RidgeSim {
     const pier = this.near;
     const { x } = this.piers[pier]!;
     const y = this.floorY - 60;
-    if (this.stacks[pier]! >= STACK_MAX) {
-      this.events.push({ kind: 'full', x, y });
-      return;
-    }
     this.stacks[pier]! += 1;
     this.laying = LAY;
     this.rolling = true;
     this.events.push({ kind: 'lay', pier, x, y });
+    this.heard(this.judge.added(countVerdict(this.stacks, this.eq.answer), this.x + PLAYER.w / 2, this.w, this.speed));
   }
 
   private moveCart(): void {
@@ -206,7 +217,8 @@ export class RidgeSim {
       const close = clamp(r.x, this.x, this.x + PLAYER.w);
       if (this.safe === 0 && r.y > top - 5 && Math.abs(r.x - close) <= 5) {
         const pier = this.near;
-        const lost = this.unload(pier) ? pier : null;
+        const lost = this.stacks[pier]! > 0 ? pier : null;
+        if (lost !== null) this.stacks[pier]! -= 1;
         this.hurt = 0.35;
         this.safe = 1.3;
         this.events.push({ kind: 'rock', lost, x: r.x, y: r.y });

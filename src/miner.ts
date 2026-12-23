@@ -4,22 +4,22 @@
 
 import type { Ctx, Look } from './art.ts';
 import type { Lang } from './chem.ts';
-import { checkChain, struck, unitsLeft, valueChoices, type Conversion, type Factor } from './convert.ts';
+import { canFinish, checkChain, struck, unitsLeft, valueChoices, type Conversion, type Factor } from './convert.ts';
 import { DT } from './loop.ts';
 import { SIGN_H, signY, type MinerLook } from './minerArt.ts';
 import { MinerSim, type Dig, type MinerEvent } from './minerSim.ts';
 import { MINER, explainChain, explainValue, factorHtml, quantityHtml, setupHtml, unitsHtml, type MinerWords, type UnitHtml } from './minerStrings.ts';
+import { countVerdict } from './judge.ts';
 import type { AnyStageId } from './registry.ts';
 import { Attempt } from './run.ts';
 import { fill } from './strings.ts';
-import { $, WorldGame, type CardButtons } from './world.ts';
+import { $, WorldGame, type CardButtons, type Surge } from './world.ts';
 
-/** A button at the top: what is in one place of the cart. Pressing it takes that out. */
+/** A box at the top: what is in one place of the cart. */
 export interface Slot {
   html: string;
+  /** The same, for screen readers. */
   label: string;
-  /** Its place in the cart, or -1 when there is nothing to take out. */
-  pick: number;
 }
 
 export interface Choice {
@@ -35,17 +35,18 @@ export interface Job {
   find: string;
   /** The sign over each tunnel, as HTML. */
   signs: string[];
-  limit: number;
-  /** With a full cart, a new pick takes the place of the last one. */
-  swap: boolean;
+  /** A cart that is counted: how much of each tunnel it takes. Without it, the picks are factors, and each one is judged as it lands. */
+  need?: readonly number[];
   /** A right cart: the tunnels to dig in, in order. */
   goal: readonly number[];
   /** The question, and a line under it. `help` is true when the student gets extra support. */
   ask: string;
   note(picks: readonly number[], help: boolean): string;
   slots(picks: readonly number[], help: boolean): Slot[];
-  /** Null when the cart is right, otherwise what to say. */
-  check(picks: readonly number[], again: boolean): string[] | null;
+  /** Is this cart right, on its way, or can it no longer be finished? */
+  state(picks: readonly number[]): 'right' | 'open' | 'wrong';
+  /** What is wrong with it. `part` is the tunnel that gave too much, in a cart that is counted. */
+  explain(picks: readonly number[], again: boolean, part: number): string[];
   /** The cart as it is, shown on the cards. */
   cart(picks: readonly number[]): string;
   /** What is asked once the cart is right. */
@@ -71,22 +72,18 @@ export function chainJob(c: Conversion, steps: number, lang: Lang, unit: UnitHtm
   const plain = (html: string): string => html.replace(/<sup>/g, '^').replace(/<[^>]+>/g, '');
   return {
     signs: c.factors.map((f) => factorHtml(f, unit)),
-    limit: steps,
-    swap: true,
     goal: c.path,
     slots: (picks, help) => {
       const cut = help ? struck(c.start, chosen(picks)) : [];
       return Array.from({ length: steps }, (_, i) => {
         const f = c.factors[picks[i]!];
-        return f ? { html: factorHtml(f, unit, [!!cut[1 + i * 2], !!cut[2 + i * 2]]), label: fill(words.takeOut, { x: plain(factorHtml(f, unit)) }), pick: i }
-          : { html: fill(words.step, { n: i + 1 }), label: fill(words.emptyStep, { n: i + 1 }), pick: -1 };
+        return f ? { html: factorHtml(f, unit, [!!cut[1 + i * 2], !!cut[2 + i * 2]]), label: fill(words.filledStep, { n: i + 1, x: plain(factorHtml(f, unit)) }) }
+          : { html: fill(words.step, { n: i + 1 }), label: fill(words.emptyStep, { n: i + 1 }) };
       });
     },
     left: (picks) => fill(words.unitsLeft, { x: unitsHtml(unitsLeft(c.start, chosen(picks)), unit, words.noUnits) }),
-    check: (picks, again) => {
-      const result = checkChain(c, chosen(picks));
-      return result.ok ? null : explainChain(c, chosen(picks), result, unit, lang, again, slip);
-    },
+    state: (picks) => (checkChain(c, chosen(picks)).ok ? 'right' : canFinish(c, picks, steps) ? 'open' : 'wrong'),
+    explain: (picks, again) => explainChain(c, chosen(picks), checkChain(c, chosen(picks)), unit, lang, again, slip),
     cart: (picks) => setupHtml(c, chosen(picks), unit),
     valueAsk: `${setupHtml(c, right, unit)} = ?`,
     choices: valueChoices(c, rng).map((o) => ({ html: quantityHtml({ n: o.n, unit: c.want }, unit), ok: !o.mistake, why: o.mistake ? explainValue(c, o.mistake, unit, lang) : '' })),
@@ -94,7 +91,7 @@ export function chainJob(c: Conversion, steps: number, lang: Lang, unit: UnitHtm
   };
 }
 
-/** Seconds the cart takes to roll away, or to settle after a wrong check. */
+/** Seconds the cart takes to roll away. */
 const ROLL = 0.9;
 
 export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W extends MinerWords> extends WorldGame<S, T, MinerSim, MinerEvent, W> {
@@ -110,7 +107,7 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
   protected abstract drawArena(ctx: Ctx, sim: MinerSim, look: MinerLook): void;
 
   get animating(): boolean {
-    return (this.cheer && this.rolled < 1) || (this.tip > 0 && this.tip < 1);
+    return this.cheer && this.rolled < 1;
   }
 
   private get help(): boolean {
@@ -129,8 +126,8 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
 
   private nextJob(): Dig {
     this.job = this.makeJob(this.run!.target, this.run!.stage, Math.random);
-    const { signs, limit, swap } = this.job;
-    return { tunnels: signs.length, limit, swap };
+    const { signs, need } = this.job;
+    return need ? { tunnels: signs.length, verdict: (picks) => countVerdict(signs.map((_, i) => picks.filter((p) => p === i).length), need) } : { tunnels: signs.length };
   }
 
   override leave(): void {
@@ -157,16 +154,13 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
   // Heads-up display ----------------------------------------------------------
 
   private showTarget(): void {
-    const { shell, run, h } = this;
+    const { shell, h } = this;
     const job = this.job!;
     const n = job.slots([], false).length;
     shell.hud.innerHTML = `
-      <div id="target"><div><p class="over">${h.target} ${run!.index + 1}/${run!.targets.length}</p><h2>${job.ask}</h2><p id="note"></p></div></div>
-      <div id="counters" style="--slots:${n}">${Array.from({ length: n }, (_, i) => `<button type="button" class="counter slot" id="slot-${i}"><span class="load"></span><span class="minus" aria-hidden="true">${job.swap ? '−' : '−1'}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}
-        <button type="button" class="btn go" id="check" aria-label="${h.checkLabel}">${shell.s().check}</button></div>
+      <div id="target"><div>${this.mission(h.target)}<h2>${job.ask}</h2><p id="note"></p></div></div>
+      <div id="counters" style="--slots:${n}">${Array.from({ length: n }, (_, i) => `<div class="counter slot" role="img" id="slot-${i}"><span class="load"></span></div>`).join('')}</div>
       ${shell.statusHtml()}`;
-    for (let i = 0; i < n; i++) $(`#slot-${i}`).onclick = () => this.unload(i);
-    $('#check').onclick = () => this.check();
     $('#pause').onclick = () => this.pause();
     this.signs = job.signs.map((html) => {
       const node = document.createElement('span');
@@ -183,22 +177,25 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
   }
 
   updateHud(): void {
-    const { sim, run, h, shell } = this;
+    const { sim, run, shell } = this;
     if (!sim || !run || !this.job) return;
     const { hud } = shell;
     const before = hud.offsetHeight;
     this.fillHud(sim.picks, this.help);
-    shell.updateStatus(run, this.ticks, sim.started, h.plan);
+    this.status(sim.judge.overload);
     if (hud.offsetHeight !== before && shell.mode() === 'play') shell.layout();
+  }
+
+  protected waitNote(): string {
+    return this.h.plan;
   }
 
   private fillHud(picks: readonly number[], help: boolean): void {
     const job = this.job!;
     job.slots(picks, help).forEach((slot, i) => {
-      const node = $<HTMLButtonElement>(`#slot-${i}`);
+      const node = $(`#slot-${i}`);
       if (node.dataset.html === slot.html) return;
       node.dataset.html = slot.html;
-      node.disabled = slot.pick < 0;
       node.setAttribute('aria-label', slot.label);
       $('.load', node).innerHTML = slot.html;
     });
@@ -213,66 +210,73 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
   // Play ----------------------------------------------------------------------
 
   key(code: string): void {
-    const slot = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code.replace('Numpad', 'Digit'));
-    if (slot >= 0) this.unload(slot);
-    else if (code === 'Enter' || code === 'NumpadEnter') this.check();
-    else if (code === 'KeyP' || code === 'Escape') this.pause();
-  }
-
-  private unload(i: number): void {
-    const { shell, sim, job } = this;
-    if (shell.mode() !== 'play' || !sim || !job) return;
-    const slot = job.slots(sim.picks, false)[i];
-    if (!slot || !sim.unload(slot.pick)) return;
-    shell.sfx.play('toss');
-    this.updateHud();
+    if (code === 'KeyP' || code === 'Escape') this.pause();
   }
 
   protected onEvent(e: MinerEvent): void {
     const { sfx } = this.shell;
     const { h } = this;
-    if (e.kind === 'dig') {
-      sfx.play('plank');
-      this.pop('+1', '#ffe14d', e.x, e.y);
-    } else if (e.kind === 'full') {
-      sfx.play('locked');
-      this.pop(h.fullPop, '#ffe14d', e.x, e.y);
-    } else {
-      sfx.play('spark');
-      this.pop(e.lost === null ? h.missPop : h.lostPop, '#ffb0a6', e.x, e.y);
+    switch (e.kind) {
+      case 'dig':
+        sfx.play('plank');
+        return this.dug(e);
+      case 'rock':
+        sfx.play('spark');
+        return this.pop(e.lost === null ? h.missPop : h.lostPop, '#ffb0a6', e.x, e.y);
+      default:
+        return this.judged(e, (part, again) => this.surgeOf(part, again), (part) => this.sim!.clear(part), () => this.loaded());
     }
   }
 
-  private check(): void {
-    const { shell, sim, run, h, job } = this;
-    if (shell.mode() !== 'play' || !sim || !run || !job) return;
-    shell.setMode('card');
-    const picks = [...sim.picks];
-    const why = job.check(picks, run.misses > 0);
-    if (!why) {
-      shell.sfx.play('hook');
-      return this.askValue(new Set(), []);
+  /** A pick has landed in the cart. In a cart of factors, one that leads nowhere drops back out. */
+  private dug(e: { tunnel: number; x: number; y: number }): void {
+    const { sim, run, shell } = this;
+    const job = this.job!;
+    const picks = [...sim!.picks];
+    if (job.need) {
+      if (picks.filter((p) => p === e.tunnel).length > job.need[e.tunnel]!) return; // one too many, which has its own sound
+    } else if (job.state(picks) === 'wrong') {
+      const free = run!.misses === 0;
+      if (free) run!.slip();
+      else run!.miss();
+      this.combo = 0;
+      shell.sfx.play('wrong');
+      shell.sfx.play('bark', 0.45);
+      shell.jolt();
+      const why = job.explain(picks, !free, e.tunnel);
+      const table = this.cartHtml(picks);
+      sim!.drop();
+      if (free) return this.rest(why);
+      shell.setMode('card');
+      this.updateHud();
+      if (run!.over) return this.stageOver(why, table, job.answer);
+      return this.lostCard(this.h.wrongFactor, why, table, () => shell.resume());
     }
-    this.tip = shell.calm() ? 1 : 0.01;
-    run.miss();
-    shell.sfx.play('wrong');
-    shell.sfx.play('bark', 0.45);
+    this.played = true;
+    this.pop('+1', '#ffe14d', e.x, e.y);
+    this.good(e.x, e.y + 14, '#7df0d0');
+    if (!job.need && job.state(picks) === 'right') this.loaded();
+  }
+
+  private cartHtml(picks: readonly number[]): string {
+    const job = this.job!;
+    return `<p class="over">${job.need ? this.h.yourCart : this.h.yourSetup}</p><div class="lead cart">${job.cart(picks)}</div>`;
+  }
+
+  private surgeOf(part: number, again: boolean): Surge {
+    const job = this.job!;
+    const picks = [...this.sim!.picks];
+    const name = job.signs[part]!.replace(/<small>.*<\/small>/, '').replace(/<[^>]+>/g, '');
+    return { text: fill(this.h.overload, { x: name }), why: job.explain(picks, again, part), table: this.cartHtml(picks), answer: job.answer };
+  }
+
+  /** The cart holds the right things: what is it worth? */
+  private loaded(): void {
+    const { shell } = this;
+    shell.setMode('card');
+    shell.sfx.play('hook');
     this.updateHud();
-    const table = `<p class="over">${job.swap ? h.yourSetup : h.yourCart}</p><div class="lead cart">${job.cart(picks)}</div>`;
-    this.after(() => {
-      if (run.over) return this.stageOver(why, table, job.answer);
-      const fix = (): void => {
-        this.tip = 0;
-        shell.resume();
-      };
-      shell.showCard(
-        `${shell.withLouie(shell.s().notYet, 'hint', true)}${table}
-         <div class="why"><p class="over">${shell.s().louieHint}</p>${why.map(shell.line).join('')}</div>
-         <p>${fill(h.heartLost, { n: run.hearts })}</p>
-         <div class="row">${shell.button('fix', h.fix, 'main')}</div>`,
-        { fix }, { tone: 'bad', escape: fix },
-      );
-    });
+    this.after(() => this.askValue(new Set(), []), 350);
   }
 
   /** The setup is right. Now its value, scored on its own. */
@@ -301,7 +305,7 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
   }
 
   private weighed(): void {
-    const { shell, run, h } = this;
+    const { shell, run, sim, h } = this;
     const job = this.job!;
     const { xp } = run!.hit(this.ticks);
     shell.hideCard();
@@ -311,19 +315,20 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
     shell.sfx.play('right');
     if (run!.streak > 1) shell.sfx.play('bark', 0.6);
     this.updateHud();
-    const fresh = shell.progress.find(this.id, job.find);
+    this.good(sim!.w / 2, sim!.floorY - 60, '#ffe14d', true);
+    const kept = this.keep([job.find]);
     const go = (): void => {
       if (run!.last) return this.clear();
       run!.next();
-      this.beginTarget();
+      this.begin();
     };
     this.after(() => shell.showCard(
       `${shell.withLouie(h.done, 'bark', run!.streak > 1)}
-       <div class="ecard ore">${fresh ? `<strong>${h.newCard}</strong>` : ''}${job.card}</div>
+       <div class="ecard ore${kept.gold ? ' gold' : ''}">${this.ribbon(kept, h.newCard)}${job.card}</div>
        <div class="lead cart">${job.answer}</div>
        ${shell.gainHtml(run!, this.ticks, xp)}
        <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
-      { next: go }, { tone: 'good' },
+      { next: go }, { tone: 'good', auto: go },
     ), ROLL * 1000 + 50);
   }
 
@@ -363,11 +368,13 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
     if (shell.mode() !== 'play' && !calm) {
       this.seconds += DT;
       if (this.cheer) this.rolled = Math.min(1, this.rolled + DT / ROLL);
-      if (this.tip > 0) this.tip = Math.min(1, this.tip + DT * 3);
     }
+    // The cart leans while it holds too much.
+    const lean = sim.judge.overload || sim.judge.halt === 'late' ? 1 : 0;
+    this.tip = calm ? lean : lean ? Math.min(1, this.tip + DT * 4) : Math.max(0, this.tip - DT * 4);
     const { coat, goggles }: Pick<Look, 'coat' | 'goggles'> = shell.progress.data;
     this.drawArena(shell.ctx, sim, {
-      coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, cheer: this.cheer, louie: this.louie, rolled: this.rolled, tip: this.tip,
+      coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, bursts: this.fly(), cheer: this.cheer, louie: this.louie, rolled: this.rolled, tip: this.tip,
     });
     const y = signY(sim.floorY);
     sim.tunnels.forEach((t, i) => this.put(this.signs[i]!, t.x, y));

@@ -2,7 +2,7 @@
 // on its ledge, the rocks and the players. The world passes in what is behind
 // them. One art pixel per arena pixel. The words on the signs are HTML.
 
-import { drawPops, drawZorn, gremlin, sprite, type Ctx, type Look, type Pose } from './art.ts';
+import { drawPad, drawPops, drawSurge, drawZorn, gremlin, sprite, type Ctx, type Look, type Pose } from './art.ts';
 import { INK, pixelDisc } from './backdrop.ts';
 import { drawLouie } from './louie.ts';
 import type { MinerSim } from './minerSim.ts';
@@ -142,6 +142,7 @@ export function drawMiner(ctx: Ctx, sim: MinerSim, look: MinerLook, backdrop: Ba
   drawLouie(ctx, look.louie.x, floorY + 1 - hop, look.louie.facing, look.cheer ? 'bark' : look.louie.pose(look.time));
   for (const r of sim.rocks) ctx.drawImage(rock(), Math.round(r.x - 6), Math.round(r.y - 6));
 
+  if (sim.judge.overload) drawPad(ctx, sim.judge.overload.x, floorY, look.time);
   const pose: Pose = look.cheer ? 'thumb'
     : sim.hurt > 0 ? 'hit'
     : sim.digging > 0 ? 'rise'
@@ -150,5 +151,6 @@ export function drawMiner(ctx: Ctx, sim: MinerSim, look: MinerLook, backdrop: Ba
   ctx.globalAlpha = sim.safe > 0 && sim.hurt === 0 ? 0.6 : 1;
   drawZorn(ctx, me, floorY - (sim.digging > 0 && !look.calm ? 4 : 0), sim.facing, pose, look.coat, look.goggles);
   ctx.globalAlpha = 1;
+  if (sim.judge.overload) drawSurge(ctx, me, floorY, w, sim.judge.overload, look.time);
   drawPops(ctx, look, w);
 }

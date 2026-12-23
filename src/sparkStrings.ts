@@ -41,7 +41,7 @@ const en: SparkWords = {
   stageInfo: {
     loseGain: {
       name: 'Lose or gain',
-      goal: 'Each card shows an atom or ion that changes. Send it to oxidation or reduction, then check the tray.',
+      goal: 'Each card shows an atom or ion that changes. Send it to oxidation or reduction.',
       rules: ['Oxidation is loss of electrons', 'Reduction is gain of electrons', 'OIL RIG'],
       tip: 'Later cards leave the electrons out. Compare the charges: electrons are negative, so losing them makes a charge go up.',
     },
@@ -92,7 +92,7 @@ const es: SparkWords = {
   stageInfo: {
     loseGain: {
       name: 'Perder o ganar',
-      goal: 'Cada tarjeta muestra un átomo o ion que cambia. Envíala a oxidación o a reducción y luego revisa la bandeja.',
+      goal: 'Cada tarjeta muestra un átomo o ion que cambia. Envíala a oxidación o a reducción.',
       rules: ['La oxidación es pérdida de electrones', 'La reducción es ganancia de electrones'],
       tip: 'Más adelante, las tarjetas no muestran los electrones. Compara las cargas: los electrones son negativos, así que perderlos hace que la carga aumente.',
     },

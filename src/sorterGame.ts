@@ -1,11 +1,11 @@
 // Reaction Sorter's screen: the heads-up display, the board, the gates' signs,
-// the check and its cards. It knows nothing about the topic. A world extends it,
+// each card as it lands, and the cards that explain. It knows nothing about the topic. A world extends it,
 // says how its cards and gates are written and explained, and gives it a place.
 
 import { drawSorterArena, boardY, signY, BOARD_W, type Place } from './sorterArt.ts';
 import { SorterSim, type SorterEvent } from './sorterSim.ts';
 import type { SorterWords } from './sorterStrings.ts';
-import { checkTray, type Placed, type SortCard, type SorterStageBase, type Tray } from './sorter.ts';
+import type { SortCard, SorterStageBase, Tray } from './sorter.ts';
 import { DT } from './loop.ts';
 import type { AnyStageId } from './registry.ts';
 import { Attempt } from './run.ts';
@@ -85,12 +85,10 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
     const { shell, run, h } = this;
     const { cards, gates } = run!.target;
     shell.hud.innerHTML = `
-      <div id="target"><div><p class="over">${h.target} ${run!.index + 1}/${run!.targets.length}</p><h2>${this.targetLine()}</h2></div></div>
-      <div id="counters" style="--cards:${cards.length}">${cards.map((c, i) => `<button type="button" class="counter slot" id="slot-${i}"><span class="slot-tag">${this.cardTag(c) || fill(h.card, { n: i + 1 })}</span><span class="slot-gate"></span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}
-        <button type="button" class="btn go" id="check" aria-label="${h.checkLabel}">${shell.s().check}</button></div>
+      <div id="target"><div>${this.mission(h.target)}<h2>${this.targetLine()}</h2></div></div>
+      <div id="counters" style="--cards:${cards.length}">${cards.map((c, i) => `<button type="button" class="counter slot" id="slot-${i}"><span class="slot-tag">${this.cardTag(c) || fill(h.card, { n: i + 1 })}</span><span class="slot-gate"></span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>
       ${shell.statusHtml()}`;
     cards.forEach((_, i) => ($(`#slot-${i}`).onclick = () => this.bring(i)));
-    $('#check').onclick = () => this.check();
     $('#pause').onclick = () => this.pause();
     this.signs = gates.map((g) => {
       const node = document.createElement('span');
@@ -105,7 +103,7 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
   }
 
   updateHud(): void {
-    const { sim, run, h, shell } = this;
+    const { sim, run, h } = this;
     if (!sim || !run) return;
     const { cards, gates } = run.target;
     cards.forEach((c, i) => {
@@ -117,6 +115,7 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
       node.dataset.state = key;
       node.classList.toggle('sent', state === 'sent');
       node.classList.toggle('up', state === 'up');
+      node.disabled = state === 'sent'; // a card at its gate stays there
       const said = { n: i + 1, x: plain(this.cardHtml(c)), g: at === null ? '' : this.gateLabel(gates[at]!) };
       node.setAttribute('aria-label', fill(state === 'sent' ? h.cardSent : state === 'up' ? h.cardUp : h.cardWaits, said));
       $('.slot-gate', node).textContent = at === null ? (state === 'up' ? '▲' : '?') : this.gateLabel(gates[at]!);
@@ -127,7 +126,11 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
       this.board.innerHTML = text;
       this.fitBoard();
     }
-    shell.updateStatus(run, this.ticks, sim.started, h.plan);
+    this.status();
+  }
+
+  protected waitNote(): string {
+    return this.h.plan;
   }
 
   /** Shrink the words on the board only when a long reaction would not fit. */
@@ -151,12 +154,12 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
   key(code: string): void {
     const card = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code.replace('Numpad', 'Digit'));
     if (card >= 0) this.bring(card);
-    else if (code === 'Enter' || code === 'NumpadEnter') this.check();
     else if (code === 'KeyP' || code === 'Escape') this.pause();
   }
 
   private bring(card: number): void {
-    if (this.shell.mode() !== 'play' || !this.sim?.pick(card)) return;
+    const { sim, shell } = this;
+    if (shell.mode() !== 'play' || !sim || sim.placed[card] !== null || !sim.pick(card)) return;
     this.shell.sfx.play('toss');
     this.updateHud();
     this.shell.say(this.sayCard());
@@ -168,61 +171,52 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
       sfx.play('hook');
       this.bump(`#slot-${e.card}`);
       say(this.sayCard());
-    } else if (e.kind === 'empty') {
-      sfx.play('locked');
-      this.pop(h.emptyPop, '#ffe14d', e.x, e.y);
-    } else {
+    } else if (e.kind === 'land') this.landed(e.card, e.gate, e.x, e.y);
+    else if (e.kind === 'spark') {
       sfx.play('spark');
       this.pop(e.lost === null ? h.missPop : h.lostPop, '#ffb0a6', e.x, e.y);
       if (e.lost !== null) this.bump(`#slot-${e.lost}`);
     }
   }
 
-  /** The cards of the tray, one to a row. `sent` marks each one right or wrong. */
-  private rows(sent: Placed | null): string {
-    return `<ul class="sorted">${this.run!.target.cards.map((c, i) => {
-      const good = !sent || sent[i] === c.gate;
-      return `<li class="${good ? 'good' : 'bad'}"><span class="sorted-card">${this.cardHtml(c)}</span><b>${this.gateLabel(sent ? sent[i]! : c.gate)}</b>${sent ? '' : `<small>${this.because(c)}</small>`}</li>`;
-    }).join('')}</ul>`;
+  /** Every card of the tray at its gate, one to a row. */
+  private rows(): string {
+    return `<ul class="sorted">${this.run!.target.cards.map((c) =>
+      `<li class="good"><span class="sorted-card">${this.cardHtml(c)}</span><b>${this.gateLabel(c.gate)}</b><small>${this.because(c)}</small></li>`).join('')}</ul>`;
   }
 
-  private check(): void {
-    const { shell, sim, run, h } = this;
-    if (shell.mode() !== 'play' || !sim || !run) return;
-    const { cards, gates } = run.target;
-    const sent = sim.placed.map((g) => (g === null ? null : gates[g]!));
-    const result = checkTray(run.target, sent);
-    if (result.unsorted.length) {
-      // An unfinished tray is not a mistake, so it costs nothing.
-      shell.sfx.play('locked');
-      this.pop(h.sortPop, '#ffe14d', sim.x + 10, sim.floorY - 48);
-      return shell.say(h.sortPop);
+  /** A card has reached a gate. A wrong one comes back: the first of a tray with a warning, the next at the price of a heart. */
+  private landed(card: number, at: number, x: number, y: number): void {
+    const { shell, sim, run } = this;
+    const { cards, gates } = run!.target;
+    const c = cards[card]!;
+    const gate = gates[at]!;
+    if (gate === c.gate) {
+      this.played = true;
+      this.good(x, y - 10, '#7df0a8');
+      if (cards.every((o, i) => sim!.placed[i] !== null && gates[sim!.placed[i]!] === o.gate)) this.sorted();
+      return;
     }
-    shell.setMode('card');
-    if (result.ok) return this.sorted();
-    run.miss();
+    const free = run!.misses === 0;
+    if (free) run!.slip();
+    else run!.miss();
+    this.combo = 0;
     shell.sfx.play('wrong');
     shell.sfx.play('bark', 0.45);
+    shell.jolt();
+    sim!.pick(card);
+    const why = this.explain(c, gate, !free);
+    if (free) return this.rest(why);
+    shell.setMode('card');
     this.updateHud();
-    // The first time, only one mistake is explained and the others are only counted.
-    const again = run.misses > 1 || run.over;
-    const why = [...new Set((again ? result.wrong : result.wrong.slice(0, 1)).flatMap((i) => this.explain(cards[i]!, sent[i]!, again)))];
-    const table = `<p class="lead">${fill(h.score, { n: cards.length - result.wrong.length, m: cards.length })}</p>${again ? this.rows(sent) : ''}`;
-    this.after(() => {
-      if (run.over) return this.stageOver(why, table, cards.map((c) => `${this.cardTag(c) || this.cardHtml(c)}: ${this.gateLabel(c.gate)}`).join('; '));
-      const fix = (): void => shell.resume();
-      shell.showCard(
-        `${shell.withLouie(shell.s().notYet, 'hint', true)}${table}
-         <div class="why"><p class="over">${shell.s().louieHint}</p>${why.map(shell.line).join('')}</div>
-         <p>${fill(h.heartLost, { n: run.hearts })}</p>
-         <div class="row">${shell.button('fix', h.fix, 'main')}</div>`,
-        { fix }, { tone: 'bad', escape: fix },
-      );
-    }, 350);
+    const table = `<ul class="sorted"><li class="bad"><span class="sorted-card">${this.cardHtml(c)}</span><b>${this.gateLabel(gate)}</b></li></ul>`;
+    if (run!.over) return this.stageOver(why, table, `${this.cardTag(c) || this.cardHtml(c)}: ${this.gateLabel(c.gate)}`);
+    this.lostCard(this.h.wrongGate, why, table, () => shell.resume());
   }
 
   private sorted(): void {
-    const { shell, run, h } = this;
+    const { shell, run, sim, h } = this;
+    shell.setMode('card');
     const { xp } = run!.hit(this.ticks);
     this.cheer = true;
     this.power = shell.calm() ? 1 : 0;
@@ -230,18 +224,19 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
     shell.sfx.play('right');
     if (run!.streak > 1) shell.sfx.play('bark', 0.6);
     this.updateHud();
-    const fresh = run!.target.finds.filter((id) => shell.progress.find(this.id, id)).length;
+    for (const g of sim!.gates) this.good(g.x, signY(sim!.floorY), '#ffe14d', true);
+    const kept = this.keep(run!.target.finds);
     const next = (): void => {
       if (run!.last) return this.clear();
       run!.next();
-      this.beginTarget();
+      this.begin();
     };
     this.after(() => shell.showCard(
       `${shell.withLouie(h.done, 'bark', run!.streak > 1)}
-       ${fresh ? `<p class="fresh">${h.newCard}: ${fresh}</p>` : ''}${this.rows(null)}
+       ${kept.gold ? `<p class="fresh gold">${shell.s().gold}</p>` : kept.fresh ? `<p class="fresh">${h.newCard}: ${kept.fresh}</p>` : ''}${this.rows()}
        ${shell.gainHtml(run!, this.ticks, xp)}
        <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
-      { next }, { tone: 'good' },
+      { next }, { tone: 'good', auto: next },
     ), POWER_UP * 1000 + 100);
   }
 
@@ -257,7 +252,7 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
     }
     const { coat, goggles } = shell.progress.data;
     drawSorterArena(shell.ctx, sim, {
-      coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, cheer: this.cheer, louie: this.louie,
+      coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, bursts: this.fly(), cheer: this.cheer, louie: this.louie,
       done: (run.index + this.power) / run.targets.length, power: this.power,
     }, this.place);
     this.put(this.board, sim.w / 2, boardY(sim.floorY));

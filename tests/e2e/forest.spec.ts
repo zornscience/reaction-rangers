@@ -5,10 +5,21 @@
 import { expect, test, type Page } from '@playwright/test';
 import { bonusFor } from '../../src/forestStrings.ts';
 import { ALL_GROWN, FOREST_STAGES, answerFor, checkForest, stageTargets, type ForestTarget } from '../../src/molecules.ts';
-import { STAGE_SECONDS, keys, thumbs, type Hands } from './hands.ts';
+import { STAGE_SECONDS, keys, playStage, thumbs, type Hands } from './hands.ts';
 
 interface Hook { forest: { sim: { vals: number[]; near: number } | null; run: { target: ForestTarget; index: number } | null }; mode: string; forestInput(sim: unknown, t: unknown): { dir: number; jumpPressed: boolean } }
 declare const rangers: Hook;
+
+/** Puts water into play, with these pairs down and Mr. Zorn at a stump. */
+const stand = (page: Page, vals: number[], at: number): Promise<void> => page.evaluate(([vals, at, water]) => {
+  const { forest } = rangers as unknown as { forest: { run: { target: ForestTarget }; sim: { vals: number[]; x: number; stumps: number[] }; beginTarget(): void } };
+  if (forest.run.target.id !== water.id) {
+    Object.defineProperty(forest.run, 'target', { value: water, configurable: true });
+    forest.beginTarget();
+  }
+  forest.sim.vals = [...vals];
+  forest.sim.x = forest.sim.stumps[at]! - 10;
+}, [vals, at, FOREST_STAGES.flatMap(stageTargets).find((t) => t.kind === 'lewis' && t.id === 'H2O')!] as const);
 
 const look = (page: Page) => page.evaluate(() => {
   const { forest: { sim, run }, mode } = rangers;
@@ -24,32 +35,23 @@ async function openStage(page: Page, i: number, tap: (sel: string) => Promise<vo
   await tap('#go');
 }
 
-async function clearStage(page: Page, hands: Hands, lang: 'en' | 'es', pick: (sel: string) => Promise<void>): Promise<void> {
-  const end = Date.now() + STAGE_SECONDS * 1000;
-  while (Date.now() < end) {
+const clearStage = (page: Page, hands: Hands, lang: 'en' | 'es', pick: (sel: string) => Promise<void>): Promise<void> =>
+  playStage(page, hands, pick, async () => {
     const see = await look(page);
-    if (see && checkForest(see.t, see.vals).ok) {
-      await hands.move(0, false);
-      const now = await look(page);
-      if (!now || !checkForest(now.t, now.vals).ok) continue;
-      await hands.check();
-      await expect(page.locator('.types')).toBeVisible();
-      await ready(page);
-      const bonus = bonusFor(see.t, lang, Math.random);
-      await pick(`#card .types .btn:text-is("${bonus.options[bonus.right]}")`);
-      await expect(page.locator('#card .ahead').first()).toBeVisible();
-      await ready(page);
-      await hands.next();
-      if (see.index === 4) return;
-    } else if (see && see.vals[see.near]! > answerFor(see.t)[see.near]!) {
-      // A late press can place one piece too many. Undoing it is free.
-      await hands.move(0, false);
-      await pick('#undo');
-    } else if (see) await hands.move(see.dir, see.jumpPressed);
-    await page.waitForTimeout(8);
-  }
-  throw new Error('The stage was not cleared in time.');
-}
+    if (!see) return null;
+    if (see.t.kind !== 'lewis') {
+      if (checkForest(see.t, see.vals).ok) return { ...see, done: true };
+      if (see.vals[see.near]! > answerFor(see.t)[see.near]!) {
+        // A late press can turn a dial too far. Undoing it is free.
+        await hands.move(0, false);
+        await pick('#undo');
+      }
+    }
+    return see;
+  }, '.types', async () => {
+    const bonus = bonusFor(await page.evaluate(() => rangers.forest.run!.target), lang, Math.random);
+    return `#card .types .btn:text-is("${bonus.options[bonus.right]}")`;
+  });
 
 test.describe('Bond Forest on a laptop, keyboard, English', () => {
   test.use({ viewport: { width: 1366, height: 650 } });
@@ -63,7 +65,7 @@ test.describe('Bond Forest on a laptop, keyboard, English', () => {
       await openStage(page, i, (sel) => page.locator(sel).press('Enter'));
       await clearStage(page, keys(page), 'en', (sel) => page.locator(sel).press('Enter'));
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText('5 of 5 right on the first check');
+      await expect(page.locator('#card')).toContainText(i ? '5 of 5 right on the first check' : /[345] of 5 with no mistakes/);
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Molecule Forge');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
@@ -74,11 +76,10 @@ test.describe('Bond Forest on a laptop, keyboard, English', () => {
 
   test('a wrong check explains itself, the second works out the answer, and three end the stage', async ({ page }) => {
     await page.goto('?lang=en&world=forest');
-    await openStage(page, 0, (sel) => page.click(sel));
+    await openStage(page, 1, (sel) => page.click(sel));
     for (const left of [2, 1]) {
       await page.keyboard.press('Enter');
-      await expect(page.locator('.why')).toContainText('has no pair yet');
-      await expect(page.locator('.why')).toContainText(left === 1 ? 'valence electrons.' : 'at least one shared pair');
+      await expect(page.locator('.why')).not.toBeEmpty();
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
       await ready(page);
       await page.keyboard.press('Enter');
@@ -88,14 +89,32 @@ test.describe('Bond Forest on a laptop, keyboard, English', () => {
     await expect(page.locator('#card-title')).toHaveText('Out of hearts');
   });
 
+  test('a Lewis structure has no Check: a misplaced pair is a free hint, and one pair too many starts a countdown', async ({ page }) => {
+    await page.goto('?lang=en&world=forest');
+    await openStage(page, 0, (sel) => page.click(sel));
+    await expect(page.locator('#check')).toHaveCount(0);
+    // Water has 8 valence electrons, or 4 pairs. Three are on the center, and a fourth would leave no bond.
+    await stand(page, [0, 0, 3, 0, 0], 2);
+    await page.keyboard.press('Space');
+    await expect(page.locator('#plan.hint')).toBeVisible();
+    await expect(page.locator('#hearts')).toHaveAttribute('aria-label', /^3 /);
+    await page.waitForTimeout(500);
+    await stand(page, [0, 0, 4, 0, 0], 0);
+    await page.keyboard.press('Space');
+    await expect(page.locator('#plan.alarm')).toContainText('Reach the glowing pad or lose a heart.');
+    await expect(page.locator('#card-title')).toHaveText('Time ran out', { timeout: 9000 });
+    await expect(page.locator('#card')).toContainText('You have 2 left');
+  });
+
   test('holding Space keeps placing, X undoes, and Escape returns from pause', async ({ page }) => {
     await page.goto('?lang=en&world=forest');
     await openStage(page, 0, (sel) => page.click(sel));
+    await stand(page, [0, 0, 0, 0, 0], 1);
     await page.keyboard.down('Space');
     await expect.poll(async () => (await look(page))!.vals[1]).toBe(3);
     await page.keyboard.up('Space');
     for (let k = 0; k < 4; k++) await page.keyboard.press('KeyX');
-    expect((await look(page))!.vals).toEqual([0, 0, 0]);
+    expect((await look(page))!.vals).toEqual([0, 0, 0, 0, 0]);
     await expect(page.locator('#undo')).toBeDisabled();
     await page.keyboard.press('KeyP');
     await expect(page.locator('#card-title')).toHaveText('Paused');

@@ -47,7 +47,7 @@ const en: VolcanoWords = {
   stageInfo: {
     heatFlow: {
       name: 'Heat in or out',
-      goal: 'Decide if each card is exothermic or endothermic, then check the tray.',
+      goal: 'Decide if each card is exothermic or endothermic.',
       rules: ['Exothermic: heat goes out, ΔH is negative', 'Endothermic: heat comes in, ΔH is positive', 'Breaking bonds absorbs energy, forming bonds releases it'],
       tip: 'When heat is written in the equation, find its side. Heat on the right is heat leaving. Running a reaction backward flips the sign of ΔH.',
     },
@@ -103,7 +103,7 @@ const es: VolcanoWords = {
   stageInfo: {
     heatFlow: {
       name: 'Entra o sale calor',
-      goal: 'Decide si cada tarjeta es exotérmica o endotérmica y luego revisa la bandeja.',
+      goal: 'Decide si cada tarjeta es exotérmica o endotérmica.',
       rules: ['Exotérmica: sale calor, ΔH es negativo', 'Endotérmica: entra calor, ΔH es positivo', 'Romper enlaces absorbe energía, formar enlaces la libera'],
       tip: 'Si el calor está escrito en la ecuación, busca de qué lado está. El calor a la derecha es calor que sale. Una reacción al revés cambia el signo de ΔH.',
     },

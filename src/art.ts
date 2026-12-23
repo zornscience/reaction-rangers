@@ -476,6 +476,7 @@ export interface Look {
   time: number;
   calm: boolean;
   pops: readonly Pop[];
+  bursts?: readonly Burst[];
   /** The pose after a correct check. */
   cheer: boolean;
   louie: Louie;
@@ -517,7 +518,7 @@ export function drawArena(ctx: Ctx, sim: Sim, look: Look): void {
 }
 
 /** The clearing pad: a lit plate on the floor under a bouncing arrow. */
-function drawPad(ctx: Ctx, x: number, floor: number, time: number): void {
+export function drawPad(ctx: Ctx, x: number, floor: number, time: number): void {
   const cx = Math.round(x);
   ctx.fillStyle = '#35e0b0';
   ctx.globalAlpha = 0.22;
@@ -541,16 +542,58 @@ function drawOverload(ctx: Ctx, sim: Sim, o: NonNullable<Sim['overload']>, time:
     const a = time * 5 + (i * Math.PI * 2) / 3;
     drawParticle(ctx, o.type, 1, cx + Math.cos(a) * 27, sim.y + 28 + Math.sin(a) * 15);
   }
-  const left = Math.round(Math.max(0, Math.min(sim.w - 46, cx - 23)));
-  const top = Math.round(sim.y - 16);
+  drawFuse(ctx, cx, sim.y - 16, sim.w, o);
+}
+
+/** The bar of time that is left, over Mr. Zorn's head. */
+function drawFuse(ctx: Ctx, cx: number, y: number, w: number, o: { left: number; total: number }): void {
+  const left = Math.round(Math.max(0, Math.min(w - 46, cx - 23)));
+  const top = Math.round(y);
   ctx.fillStyle = INK;
   ctx.fillRect(left, top, 46, 8);
   ctx.fillStyle = '#ff7a80';
   ctx.fillRect(left + 2, top + 2, Math.round((42 * Math.max(0, o.left)) / o.total), 4);
 }
 
+/** An overload in a world where pieces are counted: sparks circle him over the bar of time. */
+export function drawSurge(ctx: Ctx, cx: number, floor: number, w: number, o: { left: number; total: number }, time: number): void {
+  for (let i = 0; i < 3; i++) {
+    const a = time * 5 + (i * Math.PI * 2) / 3;
+    ctx.drawImage(spark(Math.floor(time * 12 + i) % 4), Math.round(cx + Math.cos(a) * 27 - 10), Math.round(floor - PLAYER.h + 28 + Math.sin(a) * 15 - 10));
+  }
+  drawFuse(ctx, cx, floor - PLAYER.h - 16, w, o);
+}
+
+/** Bits thrown up by something right. They fade as they fly. */
+export interface Burst {
+  x: number;
+  y: number;
+  color: string;
+  /** Seconds since it began, and how many bits it has. */
+  age: number;
+  n: number;
+}
+
+export const BURST_SECONDS = 0.7;
+
+export function drawBursts(ctx: Ctx, bursts: readonly Burst[]): void {
+  for (const b of bursts) {
+    const t = b.age / BURST_SECONDS;
+    ctx.globalAlpha = Math.max(0, 1 - t);
+    for (let i = 0; i < b.n; i++) {
+      const a = (i / b.n) * Math.PI * 2 + b.x;
+      const far = (14 + (i % 3) * 9) * (1 - (1 - t) ** 2);
+      const size = i % 2 ? 2 : 3;
+      ctx.fillStyle = i % 3 === 0 ? '#ffffff' : b.color;
+      ctx.fillRect(Math.round(b.x + Math.cos(a) * far), Math.round(b.y + Math.sin(a) * far + t * t * 22), size, size);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
 /** Short words that rise from where something happened. */
-export function drawPops(ctx: Ctx, look: Pick<Look, 'pops' | 'calm'>, w: number): void {
+export function drawPops(ctx: Ctx, look: Pick<Look, 'pops' | 'bursts' | 'calm'>, w: number): void {
+  drawBursts(ctx, look.bursts ?? []);
   for (const p of look.pops) {
     const half = textWidth(p.text) / 2 + 4;
     const x = Math.max(half, Math.min(w - half, p.x));

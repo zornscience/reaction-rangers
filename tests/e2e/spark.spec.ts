@@ -4,7 +4,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { ALL_REDOX, REDOX_STAGES, type RedoxTray } from '../../src/redox.ts';
-import { STAGE_SECONDS, keys, thumbs, type Hands } from './hands.ts';
+import { STAGE_SECONDS, keys, playStage, thumbs, type Hands } from './hands.ts';
 
 interface Hook { spark: { sim: { placed: (number | null)[]; current: number | null } | null; run: { target: RedoxTray; index: number } | null }; mode: string; sorterInput(sim: unknown, tray: unknown): { dir: number; jumpPressed: boolean } }
 declare const rangers: Hook;
@@ -12,9 +12,9 @@ declare const rangers: Hook;
 const look = (page: Page) => page.evaluate(() => {
   const { spark: { sim, run }, mode } = rangers;
   if (!sim || !run || mode !== 'play') return null;
-  const { cards, gates } = run.target;
+  const { gates } = run.target;
   const sent = sim.placed.map((g) => (g === null ? null : gates[g]!));
-  return { sent, index: run.index, answers: cards.map((c) => c.gate), wrong: cards.findIndex((c, i) => sent[i] !== null && sent[i] !== c.gate), done: cards.every((c, i) => sent[i] === c.gate), ...rangers.sorterInput(sim, run.target) };
+  return { sent, index: run.index, ...rangers.sorterInput(sim, run.target) };
 });
 const ready = (page: Page) => page.waitForTimeout(420); // a new card ignores presses for a moment
 
@@ -26,27 +26,7 @@ async function openStage(page: Page, i: number, tap: (sel: string) => Promise<vo
   await tap('#go');
 }
 
-async function clearStage(page: Page, hands: Hands, pick: (sel: string) => Promise<void>): Promise<void> {
-  const end = Date.now() + STAGE_SECONDS * 1000;
-  while (Date.now() < end) {
-    const see = await look(page);
-    if (see?.done) {
-      await hands.move(0, false);
-      if (!(await look(page))?.done) continue;
-      await hands.check();
-      await expect(page.locator('#card .sorted li')).toHaveCount(see.answers.length);
-      await ready(page);
-      await hands.next();
-      if (see.index === 4) return;
-    } else if (see && see.wrong >= 0) {
-      // A late press can send a card to the wrong gate. Bringing it back is free.
-      await hands.move(0, false);
-      await pick(`#slot-${see.wrong}`);
-    } else if (see) await hands.move(see.dir, see.jumpPressed);
-    await page.waitForTimeout(8);
-  }
-  throw new Error('The stage was not cleared in time.');
-}
+const clearStage = (page: Page, hands: Hands, pick: (sel: string) => Promise<void>): Promise<void> => playStage(page, hands, pick, () => look(page));
 
 test.describe('Spark Station on a laptop, keyboard, English', () => {
   test.use({ viewport: { width: 1366, height: 650 } });
@@ -60,7 +40,7 @@ test.describe('Spark Station on a laptop, keyboard, English', () => {
       await openStage(page, i, (sel) => page.locator(sel).press('Enter'));
       await clearStage(page, keys(page), (sel) => page.locator(sel).press('Enter'));
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText('5 of 5 right on the first check');
+      await expect(page.locator('#card')).toContainText(/[345] of 5 with no mistakes/);
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Reaction Sorter');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
@@ -70,38 +50,53 @@ test.describe('Spark Station on a laptop, keyboard, English', () => {
     });
   }
 
-  test('an unfinished tray is free, a wrong one explains itself, and three end the stage', async ({ page }) => {
+  test('a wrong card comes back: the first is a warning, the next ones cost a heart, and three end the stage', async ({ page }) => {
     await page.goto('?lang=en&world=spark');
     await openStage(page, 0, (sel) => page.click(sel));
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#overlay')).toBeHidden();
-    // Everything goes to the gate he stands at. A tray always needs both.
-    for (let i = 0; i < 3; i++) {
-      await expect.poll(async () => page.evaluate(() => (rangers.spark.sim as unknown as { sending: unknown }).sending)).toBeNull();
+    await expect(page.locator('#check')).toHaveCount(0);
+    const wrong = async (): Promise<void> => {
+      await page.evaluate(() => {
+        const { sim, run } = rangers.spark;
+        const s = sim as unknown as { x: number; gates: { x: number }[]; current: number };
+        const { cards, gates } = run!.target;
+        s.x = s.gates[gates.findIndex((g) => g !== cards[s.current]!.gate)]!.x - 10;
+      });
       await page.keyboard.press('Space');
-      await expect.poll(async () => (await look(page))!.sent.filter(Boolean).length).toBe(i + 1);
-    }
+    };
+    await wrong();
+    await expect(page.locator('#plan.hint')).toContainText('Remember OIL RIG');
+    await expect(page.locator('#hearts')).toHaveAttribute('aria-label', /^3 /);
+    expect((await look(page))!.sent).toEqual([null, null, null]);
     for (const left of [2, 1]) {
-      await page.keyboard.press('Enter');
+      await page.waitForTimeout(500);
+      await wrong();
       await expect(page.locator('.why')).toContainText('Remember OIL RIG');
-      await expect(page.locator('#card')).toContainText('of 3 cards are at the right gate');
+      await expect(page.locator('#card .sorted .bad')).toHaveCount(1);
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
-      await expect(page.locator('#card .sorted')).toHaveCount(left === 1 ? 1 : 0);
       await ready(page);
       await page.keyboard.press('Enter');
       await expect(page.locator('#overlay')).toBeHidden();
     }
-    await page.keyboard.press('Enter');
+    await page.waitForTimeout(500);
+    await wrong();
     await expect(page.locator('#card-title')).toHaveText('Out of hearts');
   });
 
-  test('number keys bring a card back, and Escape returns from pause', async ({ page }) => {
+  test('number keys choose the card on the board, a sorted card stays, and Escape returns from pause', async ({ page }) => {
     await page.goto('?lang=en&world=spark');
     await openStage(page, 0, (sel) => page.click(sel));
+    await page.keyboard.press('3');
+    expect(await page.evaluate(() => rangers.spark.sim!.current)).toBe(2);
+    await page.evaluate(() => {
+      const { sim, run } = rangers.spark;
+      const s = sim as unknown as { x: number; gates: { x: number }[] };
+      s.x = s.gates[run!.target.gates.indexOf(run!.target.cards[2]!.gate)]!.x - 10;
+    });
     await page.keyboard.press('Space');
-    await expect.poll(async () => (await look(page))!.sent[0]).not.toBeNull();
-    await page.keyboard.press('1');
-    expect((await look(page))!.sent).toEqual([null, null, null]);
+    await expect(page.locator('#slot-2')).toBeDisabled();
+    await page.waitForTimeout(500);
+    await page.keyboard.press('3');
+    expect((await look(page))!.sent[2]).not.toBeNull();
     await page.keyboard.press('KeyP');
     await expect(page.locator('#card-title')).toHaveText('Paused');
     await page.keyboard.press('Escape');

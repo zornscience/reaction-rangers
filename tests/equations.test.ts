@@ -158,13 +158,21 @@ describe('the gorge', () => {
     for (let i = 0; i < 600; i++) sim.step(still);
     expect([sim.cart, sim.events.filter((e) => e.kind === 'arrive').length]).toEqual([1, 1]);
   });
-  it('keeps every stack between 1 and the most a pier holds', () => {
+  it('starts empty, judges each plank, and clears only the pier that went over', () => {
     const sim = new RidgeSim(RIDGE_STAGES[1]!, get('Zn+2HCl>ZnCl2+H2'), 480, 270, seeded(1));
-    for (let i = 0; i < 60 * 10; i++) sim.step({ ...still, jumpPressed: true });
-    expect(Math.max(...sim.stacks)).toBeLessThanOrEqual(STACK_MAX);
-    expect(sim.events.some((e) => e.kind === 'full')).toBe(true);
-    for (let i = 0; i < 20; i++) sim.unload(0);
-    expect([sim.stacks[0], sim.unload(0)]).toEqual([1, false]);
+    expect(sim.stacks).toEqual([0, 0, 0, 0]);
+    sim.step({ ...still, dir: 1 });
+    sim.rocks = [];
+    sim.stacks = [1, 1, 1, 1];
+    sim.x = sim.piers[0]!.x - 10;
+    sim.step({ ...still, jumpPressed: true });
+    expect(sim.judge.overload).toMatchObject({ part: 0 });
+    while (sim.judge.overload) sim.step({ ...still, dir: sim.judge.overload.x > sim.x + 10 ? 1 : -1 });
+    expect(sim.stacks).toEqual([0, 1, 1, 1]);
+    expect(sim.events.filter((e) => ['over', 'cleared'].includes(e.kind)).map((e) => e.kind)).toEqual(['over', 'cleared']);
+    sim.stacks = [1, 2, 1, 1];
+    for (let i = 0; i < 60; i++) sim.step(still);
+    expect(sim.events.at(-1)!.kind).toBe('built');
   });
   it('loses one plank to a rock, and only when it hits', () => {
     const sim = new RidgeSim(RIDGE_STAGES[1]!, get('Zn+2HCl>ZnCl2+H2'), 480, 270, seeded(1));
@@ -189,7 +197,7 @@ describe('words and saving', () => {
     const blanks = (s: string): string[] => (s.match(/\{\w+\}/g) ?? []).sort();
     for (const [k, v] of en) expect(blanks(es.get(k)!), k).toEqual(blanks(v));
     for (const line of [...en.values(), ...es.values()]) expect(line).not.toMatch(/—|\bión\b|\busted\b|ajustar|igualar|reactante|doble sustitución/i);
-    for (const lang of ['en', 'es'] as const) for (const key of ['fullPop', 'lostPop', 'missPop', 'cartPop'] as const) for (const ch of RIDGE[lang][key]) if (ch !== ' ') expect(FONT_CHARS, ch).toContain(ch);
+    for (const lang of ['en', 'es'] as const) for (const key of ['lostPop', 'missPop', 'cartPop'] as const) for (const ch of RIDGE[lang][key]) if (ch !== ' ') expect(FONT_CHARS, ch).toContain(ch);
   });
   it('keeps a save made before Reaction Ridge existed, and saves finished bridges', () => {
     const { found: _f, seen: _s, ...rest } = emptySave();

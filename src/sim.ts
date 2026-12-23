@@ -16,9 +16,9 @@ export const FLOOR = 24; // thickness of the floor strip
 const GREMLIN_Y = 30;
 /** The clearing pad: its width, how far its middle is from the wall, and the spare seconds on top of the run. */
 export const PAD_W = 40;
-const PAD_X = 34;
+export const PAD_X = 34;
 /** The first overload of a stage leaves time to read what is happening. Later ones are a real race. */
-const REACT_SECONDS = [2.5, 1.4] as const;
+export const REACT_SECONDS = [2.5, 1.4] as const;
 const SPARK = { w: 14, h: 14, fall: 130, roll: 90 };
 const HURT_SECONDS = 0.35;
 const SAFE_SECONDS = 1.3;

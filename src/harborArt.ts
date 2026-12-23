@@ -3,7 +3,7 @@ import { drawScenery } from './scenery.ts';
 // the ions, the crate, the hook launcher and the hanging ion plates. One art
 // pixel per arena pixel. The formulas on the plates are HTML, laid over them.
 
-import { drawPops, drawZorn, gremlin, spark, sprite, type Ctx, type Look, type Pose } from './art.ts';
+import { drawPad, drawPops, drawSurge, drawZorn, gremlin, spark, sprite, type Ctx, type Look, type Pose } from './art.ts';
 import { INK, blank, ditherSky, pixelDisc } from './backdrop.ts';
 import { drawTextCentred } from './font.ts';
 import { TOKEN_H, tokenWidth, type HarborSim } from './harborSim.ts';
@@ -306,6 +306,9 @@ export function drawHarborArena(ctx: Ctx, sim: HarborSim, look: HarborLook): voi
   ctx.drawImage(gremlin(flap, sim.sinceDrop < 0.3), Math.round(sim.gremlinX - 24), Math.round(look.calm ? 0 : Math.sin(look.time * 4) * 2));
 
   for (const lane of [0, 1] as const) drawCable(ctx, w, sim.laneY(lane) - TOKEN_H / 2 - 9);
+  // The ion the hook would catch from here has a gold outline.
+  const aim = sim.shot || look.cheer || sim.judge.overload ? null : sim.aim;
+  if (aim) painter(ctx)('#ffcf3f', Math.round(aim.x - aim.w / 2) - 3, Math.round(sim.laneY(aim.lane) - TOKEN_H / 2) - 3, aim.w + 6, TOKEN_H + 6);
   for (const t of sim.tokens) drawPlate(ctx, t.ion.charge > 0 ? 'cation' : 'anion', t.x, sim.laneY(t.lane), t.w);
 
   const hop = look.cheer && !look.calm ? Math.abs(Math.sin(look.time * 9)) * 7 : 0;
@@ -319,6 +322,7 @@ export function drawHarborArena(ctx: Ctx, sim: HarborSim, look: HarborLook): voi
     for (let y = head - 16; y > sim.laneY(1) + TOKEN_H / 2; y -= 7) ctx.fillRect(me, y, 1, 3);
   }
   if (sim.shot) drawHook(ctx, Math.round(sim.shot.x), Math.round(sim.shot.y), head - 8);
+  if (sim.judge.overload) drawPad(ctx, sim.judge.overload.x, floorY, look.time);
   const pose: Pose = look.cheer ? 'thumb'
     : sim.hurt > 0 ? 'hit'
     : sim.running ? (`run${Math.floor(sim.ticks / 6) % 4}` as Pose)
@@ -327,6 +331,7 @@ export function drawHarborArena(ctx: Ctx, sim: HarborSim, look: HarborLook): voi
   drawZorn(ctx, me - REACH, floorY, sim.facing, pose, look.coat, look.goggles);
   drawLauncher(ctx, me, head);
   ctx.globalAlpha = 1;
+  if (sim.judge.overload) drawSurge(ctx, me, floorY, w, sim.judge.overload, look.time);
   drawPops(ctx, look, w);
 }
 

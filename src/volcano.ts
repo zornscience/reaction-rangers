@@ -33,7 +33,7 @@ export class VolcanoGame extends SorterGame<EnergyStage, EnergyCard, (typeof VOL
     return {
       title: h.found,
       note: `${fill(h.foundNote, { n: got.length, m: ALL_ENERGY.length })} ${got.length ? '' : h.foundNone}`,
-      list: `<ul class="manifest charged energy">${got.map((c) => `<li>${cardHtml(c, lang)}<span>${gateLabel(c.gate, lang)}</span></li>`).join('')}</ul>`,
+      list: `<ul class="manifest charged energy">${got.map((c) => `<li${this.gilt(c.id)}>${cardHtml(c, lang)}<span>${gateLabel(c.gate, lang)}</span></li>`).join('')}</ul>`,
     };
   }
 

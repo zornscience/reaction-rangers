@@ -2,19 +2,17 @@
 // The page around it (menu, cards, input, sound, saving) comes in as a shell.
 
 import { drawHarborArena, drawHarborScene, signSpot } from './harborArt.ts';
-import { HarborSim, type HarborEvent } from './harborSim.ts';
-import { HARBOR, answer, balance, explainCargo, explainLabel, ionName, type HarborStrings } from './harborStrings.ts';
+import { HarborSim, SIDES, type HarborEvent } from './harborSim.ts';
+import { HARBOR, answer, balance, explainLabel, explainOver, overText, ionName, type HarborStrings } from './harborStrings.ts';
 import {
-  ALL_COMPOUNDS, HARBOR_STAGES, IONS, POLYATOMIC, checkCargo, compoundName, formula, formulaOf, ionHtml, labels, pickCompounds,
-  type Cargo, type Compound, type HarborStage, type Ion, type Label, type Side,
+  ALL_COMPOUNDS, HARBOR_STAGES, IONS, POLYATOMIC, compoundName, formula, formulaOf, ionHtml, labels, pickCompounds,
+  type Cargo, type Compound, type HarborStage, type Ion, type Label,
 } from './ionic.ts';
 import { DT } from './loop.ts';
 import type { AnyStageId } from './registry.ts';
 import { Attempt } from './run.ts';
 import { capital, fill } from './strings.ts';
-import { $, WorldGame, type CardButtons, type Shell } from './world.ts';
-
-const SIDES = ['cation', 'anion'] as const;
+import { $, WorldGame, type CardButtons, type Shell, type Surge } from './world.ts';
 
 export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, HarborEvent, HarborStrings> {
   readonly id = 'harbor';
@@ -47,7 +45,7 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     return {
       title: h.manifest,
       note: `${fill(h.manifestNote, { n: got.length, m: ALL_COMPOUNDS.length })} ${got.length ? '' : h.manifestNone}`,
-      list: `<ul class="manifest">${got.map((c) => `<li><b class="formula">${formulaOf(c)}</b><span>${compoundName(c, lang)}</span></li>`).join('')}</ul>`,
+      list: `<ul class="manifest">${got.map((c) => `<li${this.gilt(c.id)}><b class="formula">${formulaOf(c)}</b><span>${compoundName(c, lang)}</span></li>`).join('')}</ul>`,
     };
   }
 
@@ -91,12 +89,9 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     const { shell, h } = this;
     shell.hud.innerHTML = `
       <div id="target"></div>
-      <div id="counters">${SIDES.map((side, i) => `<button type="button" class="counter bay ${side}" id="bay-${side}"><span class="bay-ion" id="ion-${side}"></span><span class="bay-n" id="n-${side}"></span><span class="minus" aria-hidden="true">−1</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}
-        <button type="button" class="btn go" id="check" aria-label="${h.launchLabel}">${h.launch}</button>
+      <div id="counters">${SIDES.map((side) => `<div class="counter bay ${side}" role="img" id="bay-${side}"><span class="bay-ion" id="ion-${side}"></span><span class="bay-n" id="n-${side}"></span></div>`).join('')}
         <button type="button" class="btn" id="chart" aria-label="${h.chartLabel}">${h.chart}</button></div>
       ${shell.statusHtml()}`;
-    for (const side of SIDES) $(`#bay-${side}`).onclick = () => this.unload(side);
-    $('#check').onclick = () => this.launch();
     $('#chart').onclick = () => this.chart();
     $('#pause').onclick = () => this.pause();
     shell.canvas.setAttribute('aria-label', h.arena);
@@ -111,7 +106,7 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     const early = this.stageIndex < 2;
     const groups = [c.cation, c.anion].filter((i) => i.group !== undefined);
     const note = early ? groups.map((i) => fill(h.group, { x: i.parts[0]![0], n: i.group! })).join(', ') : '';
-    $('#target').innerHTML = `<div><p class="over">${h.crate} ${run!.index + 1}/${run!.targets.length}</p><h2>${capital(compoundName(c, this.shell.lang()))}</h2>${note ? `<p>${note}</p>` : ''}</div>`;
+    $('#target').innerHTML = `<div>${this.mission(h.crate)}<h2>${capital(compoundName(c, this.shell.lang()))}</h2>${note ? `<p>${note}</p>` : ''}</div>`;
   }
 
   updateHud(): void {
@@ -119,18 +114,22 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     if (!sim || !run) return;
     for (const side of SIDES) {
       const bay = sim.cargo[side];
-      const node = $<HTMLButtonElement>(`#bay-${side}`);
+      const node = $(`#bay-${side}`);
       const label = bay ? fill(h.bayLabel, { ion: `${ionName(bay.ion, shell.lang())}`, n: bay.n }) : h.bayEmpty[side];
       const key = `${bay?.ion.id}:${bay?.n}:${label}`;
       if (node.dataset.key === key) continue;
       node.dataset.key = key;
       node.setAttribute('aria-label', label);
-      node.disabled = !bay;
+      node.classList.toggle('empty', !bay);
       $(`#ion-${side}`).innerHTML = bay ? ionHtml(bay.ion) : h.emptyBay[side];
       $(`#n-${side}`).textContent = bay ? `×${bay.n}` : '';
       this.sign.innerHTML = this.written(sim.cargo);
     }
-    shell.updateStatus(run, this.ticks, sim.started, h.plan);
+    this.status(sim.judge.overload);
+  }
+
+  protected waitNote(): string {
+    return this.h.plan;
   }
 
   /** The sign on the crane. In the last two stages the student writes the formula instead. */
@@ -144,76 +143,47 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
   // Play ----------------------------------------------------------------------
 
   key(code: string): void {
-    const side = SIDES[['Digit1', 'Digit2'].indexOf(code.replace('Numpad', 'Digit'))];
-    if (side) this.unload(side);
-    else if (code === 'Enter' || code === 'NumpadEnter') this.launch();
-    else if (code === 'KeyC') this.chart();
+    if (code === 'KeyC') this.chart();
     else if (code === 'KeyP' || code === 'Escape') this.pause();
   }
 
-  private unload(side: Side): void {
-    if (this.shell.mode() !== 'play' || !this.sim?.unload(side)) return;
-    this.shell.sfx.play('toss');
-    this.updateHud();
-  }
-
   protected onEvent(e: HarborEvent): void {
-    const { sfx } = this.shell;
-    if (e.kind === 'shoot') {
-      sfx.play('hook');
-      return;
-    }
-    if (e.kind === 'load') {
-      sfx.play(e.side === 'cation' ? 'p' : 'e');
-      this.pop('+1', e.side === 'cation' ? '#ffb0a6' : '#a8dcff', e.x, e.y);
-      this.bump(`#bay-${e.side}`);
-    } else if (e.kind === 'busy') {
-      sfx.play('locked');
-      this.pop(e.full ? this.h.fullPop : this.h.busyPop, '#ffe14d', e.x, e.y);
-    } else {
-      sfx.play('spark');
-      if (e.lost) {
-        this.pop(this.h.lostPop, '#ffe14d', e.x, e.y - 20);
-        this.bump(`#bay-${e.lost}`);
+    const { shell: { sfx }, h } = this;
+    switch (e.kind) {
+      case 'shoot':
+        return sfx.play('hook');
+      case 'load': {
+        this.bump(`#bay-${e.side}`);
+        if (typeof this.sim!.verdict === 'object') return; // one too many, or the wrong ion
+        this.played = true;
+        this.pop('+1', e.side === 'cation' ? '#ffb0a6' : '#a8dcff', e.x, e.y);
+        return this.good(e.x, e.y, e.side === 'cation' ? '#ff8f86' : '#8fd0ff');
       }
+      case 'spark':
+        sfx.play('spark');
+        if (!e.lost) return;
+        this.pop(h.lostPop, '#ffe14d', e.x, e.y - 20);
+        return this.bump(`#bay-${e.lost}`);
+      default:
+        return this.judged(e, (part, again) => this.surgeOf(part, again), (part) => this.sim!.clear(part), () => this.launch());
     }
   }
 
+  /** What went over, said while the bays still hold it. */
+  private surgeOf(part: number, again: boolean): Surge {
+    const { target } = this.run!;
+    const lang = this.shell.lang();
+    const have = this.sim!.cargo;
+    this.tiltTo = part === 0 ? -1 : 1;
+    return { text: overText(target, SIDES[part]!, have, lang), why: explainOver(target, SIDES[part]!, have, lang, again), table: this.tally(have), answer: answer(target, lang) };
+  }
+
+  /** The charges cancel, so the hook goes up and the crate opens. In the last two stages the label comes first. */
   private launch(): void {
-    const { shell, sim, run, h } = this;
-    if (shell.mode() !== 'play' || !sim || !run) return;
+    const { run, shell } = this;
     shell.setMode('card');
-    const c = run.target;
-    const lang = shell.lang();
-    const have = sim.cargo;
-    const result = checkCargo(c, have);
-    if (result.ok) {
-      if (run.stage.label) this.askLabel(labels(c, Math.random), new Set(), '');
-      else this.opened();
-      return;
-    }
-    const [plus, minus] = SIDES.map((side) => (have[side] ? Math.abs(have[side].ion.charge) * have[side].n : 0)) as [number, number];
-    this.tiltTo = Math.sign(minus - plus);
-    run.miss();
-    shell.sfx.play('wrong');
-    shell.sfx.play('bark', 0.45);
-    this.updateHud();
-    const why = explainCargo(c, have, result, lang, run.misses > 1);
-    const table = this.tally(have);
-    this.after(() => {
-      if (run.over) return this.stageOver(why, table, answer(c, lang));
-      const fix = (): void => {
-        this.tiltTo = this.tilt = 0;
-        shell.resume();
-      };
-      shell.showCard(
-        `${shell.withLouie(shell.s().notYet, 'hint', true)}${table}
-         <div class="why"><p class="over">${shell.s().louieHint}</p>${why.map(shell.line).join('')}</div>
-         <p>${fill(h.heartLost, { n: run.hearts })}</p>
-         <div class="row">${shell.button('fix', h.fix, 'main')}</div>`,
-        { fix }, { tone: 'bad', escape: fix },
-      );
-    });
+    if (run!.stage.label) this.askLabel(labels(run!.target, Math.random), new Set(), '');
+    else this.opened();
   }
 
   private tally(have: Cargo): string {
@@ -256,18 +226,19 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     shell.sfx.play('right');
     if (run!.streak > 1) shell.sfx.play('bark', 0.6);
     this.updateHud();
-    const fresh = shell.progress.find(this.id, c.id);
+    this.good(this.sim!.w / 2, this.sim!.floorY - 40, '#ffe14d', true);
+    const kept = this.keep([c.id]);
     const go = (): void => {
       if (run!.last) return this.clear();
       run!.next();
-      this.beginTarget();
+      this.begin();
     };
     this.after(() => shell.showCard(
       `${shell.withLouie(h.opened, 'bark', run!.streak > 1)}
-       <div class="ecard big crate">${fresh ? `<strong>${h.newCard}</strong>` : ''}<span class="formula">${formulaOf(c)}</span><b>${capital(compoundName(c, shell.lang()))}</b><span>${ionHtml(c.cation)} ${ionHtml(c.anion)}</span><span class="nowrap">${balance(c)}</span></div>
+       <div class="ecard big crate${kept.gold ? ' gold' : ''}">${this.ribbon(kept, h.newCard)}<span class="formula">${formulaOf(c)}</span><b>${capital(compoundName(c, shell.lang()))}</b><span>${ionHtml(c.cation)} ${ionHtml(c.anion)}</span><span class="nowrap">${balance(c)}</span></div>
        ${shell.gainHtml(run!, this.ticks, result.xp)}
        <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
-      { next: go }, { tone: 'good' },
+      { next: go }, { tone: 'good', auto: go },
     ));
   }
 
@@ -299,9 +270,10 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     if (!sim) return;
     const calm = shell.calm();
     if (shell.mode() !== 'play' && !calm) this.seconds += DT;
+    if (!sim.judge.overload && !sim.judge.halt) this.tiltTo = 0;
     this.tilt = calm ? this.tiltTo : this.tilt + (this.tiltTo - this.tilt) * 0.12;
     const { coat, goggles } = shell.progress.data;
-    drawHarborArena(shell.ctx, sim, { coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, cheer: this.cheer, louie: this.louie, tilt: this.tilt });
+    drawHarborArena(shell.ctx, sim, { coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, bursts: this.fly(), cheer: this.cheer, louie: this.louie, tilt: this.tilt });
     this.placeLabels(sim);
   }
 

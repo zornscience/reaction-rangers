@@ -18,8 +18,6 @@ import type { AnyStageId } from './registry.ts';
 import { fill } from './strings.ts';
 import type { Shell } from './world.ts';
 
-/** The most atoms one cart holds. The largest formula here has 9. */
-const CART = 12;
 const equationOf = (id: string) => ALL_EQUATIONS.find((e) => e.id === id)!;
 
 export class MinesGame extends MinerGame<MineStage, MineTask, MinesStrings> {
@@ -42,8 +40,8 @@ export class MinesGame extends MinerGame<MineStage, MineTask, MinesStrings> {
     return {
       title: h.finds,
       note: `${fill(h.findsNote, { n: ores.length, m: ORES.length, a: recipes.length, b: RECIPES.length })} ${found.length ? '' : h.findsNone}`,
-      list: `<ul class="manifest">${ores.map((f) => `<li><b>${formulaHtml(f)}</b><span>${SUBSTANCES.get(f)!.name[this.shell.lang()]}</span><span>${fill(h.sign, { n: molarMass(f) })}</span></li>`).join('')}</ul>
-        <ul class="manifest equations">${recipes.map((id) => `<li>${equationHtml(equationOf(id))}</li>`).join('')}</ul>`,
+      list: `<ul class="manifest">${ores.map((f) => `<li${this.gilt(f)}><b>${formulaHtml(f)}</b><span>${SUBSTANCES.get(f)!.name[this.shell.lang()]}</span><span>${fill(h.sign, { n: molarMass(f) })}</span></li>`).join('')}</ul>
+        <ul class="manifest equations">${recipes.map((id) => `<li${this.gilt(id)}>${equationHtml(equationOf(id))}</li>`).join('')}</ul>`,
     };
   }
 
@@ -85,19 +83,16 @@ export class MinesGame extends MinerGame<MineStage, MineTask, MinesStrings> {
     return {
       find,
       signs: elements.map((s) => `<b>${s}</b><small>${fill(h.sign, { n: atomMass(s) })}</small>`),
-      limit: CART,
-      swap: false,
+      need,
       goal: need.flatMap((n, i) => Array<number>(n).fill(i)),
       ask: fill(h.massAsk, { f: formulaHtml(formula) }),
       note: (picks) => (picks.length ? fill(h.massSoFar, { x: massSum(formula, counts(picks)) }) : fill(h.massStart, { name: name[0]!.toUpperCase() + name.slice(1) })),
       slots: (picks) => elements.map((s, i) => {
         const n = counts(picks)[i]!;
-        return { html: `<b>${n}</b> ${s}`, label: fill(n ? h.takeOut : h.noneIn, { x: n ? `1 ${s} (${n})` : s }), pick: picks.lastIndexOf(i) };
+        return { html: `<b>${n}</b> ${s}`, label: fill(h.inCart, { x: s, n }) };
       }),
-      check: (picks, again) => {
-        const result = checkAtoms(formula, counts(picks));
-        return result.ok ? null : explainAtoms(formula, counts(picks), result, lang, again);
-      },
+      state: (picks) => (checkAtoms(formula, counts(picks)).ok ? 'right' : 'open'),
+      explain: (picks, again, part) => explainAtoms(formula, counts(picks), { ok: false, mistake: 'over', off: [part] }, lang, again),
       cart: (picks) => atomList(formula, counts(picks)),
       valueAsk: `${formulaHtml(formula)}: ${sum} = ?`,
       choices: massChoices(formula, rng).map((o) => ({ html: `${o.n} g/mol`, ok: !o.mistake, why: explainMass(o, right, lang) })),

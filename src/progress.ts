@@ -46,11 +46,15 @@ export interface Save {
   world: WorldId;
   /** The worlds whose opening scene has been shown. */
   seen: WorldId[];
+  /** Cards built with no mistake, as "world/id". Like best times, they stay on this device and are not in the save code. */
+  gold: string[];
+  /** The day the last warm-up bonus was earned, counted from 1970. */
+  bonusDay: number;
 }
 
 export const emptySave = (): Save => ({
   xp: 0, forms: [], found: {}, best: {}, stars: {}, bosses: {}, played: {}, misses: {}, scenes: [], bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, slow: false,
-  world: 'atom', seen: [],
+  world: 'atom', seen: [], gold: [], bonusDay: 0,
 });
 
 export interface StorageLike {
@@ -118,6 +122,8 @@ export function parseSave(raw: string | null, day = today()): Save {
     if (b) save.stars[id] ??= starsFor(b.score);
     if (save.stars[id]) save.played[id] ??= day;
   }
+  save.gold = knownIds(v.gold, WORLDS.flatMap((w) => (w === 'atom' ? save.forms : save.found[w] ?? []).map((id) => `${w}/${id}`)));
+  save.bonusDay = Math.min(day, count(v.bonusDay));
   save.scenes = knownIds(v.scenes, SCENES) as SceneId[];
   // Someone who has already played does not need to be told how it began.
   if (save.xp > 0) {
@@ -171,6 +177,23 @@ export class Progress {
     return this.keep((this.data.found[world] ??= []), id);
   }
 
+  /** Turn a card gold: it was built with no mistake. True if it was not gold before. */
+  gild(world: WorldId, id: string): boolean {
+    return this.keep(this.data.gold, `${world}/${id}`);
+  }
+
+  isGold(world: WorldId, id: string): boolean {
+    return this.data.gold.includes(`${world}/${id}`);
+  }
+
+  /** The first warm-up of a day earns a bonus. A missed day costs nothing. True if it is due now. */
+  dailyBonus(day = today()): boolean {
+    if (this.data.bonusDay >= day) return false;
+    this.data.bonusDay = day;
+    this.save();
+    return true;
+  }
+
   private keep(list: string[], id: string): boolean {
     if (list.includes(id)) return false;
     list.push(id);
@@ -184,7 +207,7 @@ export class Progress {
     this.data.xp += xp;
     const to = levelFor(this.data.xp);
     this.save();
-    return { from, to, unlocked: COATS.filter((g) => g.level > from && g.level <= to) };
+    return { from, to, unlocked: COATS_BY_LEVEL.filter((g) => g.level > from && g.level <= to) };
   }
 
   /** Count a finished run. True if it is the new best time. A slowed run is not timed against full speed. */
@@ -257,12 +280,19 @@ export interface Gear {
 
 const gear = (kind: Gear['kind'], id: string, level: number, ...colors: string[]): Gear => ({ id, kind, level, colors });
 
+/** The place of a coat in this list is part of the save code: only add at the end, and never more than eight. */
 export const COATS: readonly Gear[] = [
   gear('coat', 'white', 1, '#ffffff'),
   gear('coat', 'sky', 2, '#8fc4ff'),
   gear('coat', 'gold', 4, '#ffcf4d'),
   gear('coat', 'rose', 6, '#ff8fb4'),
+  gear('coat', 'mint', 3, '#8ff0c0'),
+  gear('coat', 'violet', 8, '#c3a0ff'),
+  gear('coat', 'ember', 10, '#ff9a5c'),
+  gear('coat', 'midnight', 13, '#7484e0'),
 ];
+
+export const COATS_BY_LEVEL: readonly Gear[] = [...COATS].sort((a, b) => a.level - b.level);
 
 // Legacy save-code slots; eyewear is no longer displayed or unlocked.
 export const GOGGLES: readonly Gear[] = [

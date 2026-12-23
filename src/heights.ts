@@ -26,8 +26,6 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
   readonly id = 'heights';
   readonly lessons = { unit: 'unit-2-quantum', pages: ['orbital-filling-diagrams', 'shorthand-notation', 'lewis-structures', 'periodic-trends-periods', 'periodic-trends-groups'] };
   private names: HTMLElement[] = [];
-  /** Why the last arrow dropped, until the next one is placed. */
-  private hint = '';
 
   constructor(shell: Shell, layer: HTMLElement) {
     super(shell, layer, HEIGHTS_STAGES);
@@ -65,7 +63,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
   private table(lit?: ReadonlySet<string>): string {
     const shown = lit ? ATOMS.filter((a) => TENANTS.some((t) => t.id === a.symbol)) : ATOMS;
     const cell = (a: (typeof ATOMS)[number], column: number, row: number): string =>
-      `<li class="${!lit || lit.has(a.symbol) ? 'on' : ''}" style="grid-area:${row}/${column}"><small>${a.z}</small><b>${a.symbol}</b></li>`;
+      `<li class="${!lit || lit.has(a.symbol) ? 'on' : ''}${lit && this.shell.progress.isGold(this.id, a.symbol) ? ' gold' : ''}" style="grid-area:${row}/${column}"><small>${a.z}</small><b>${a.symbol}</b></li>`;
     const main = shown.filter((a) => a.group < 3 || a.group > 12);
     const metals = shown.filter((a) => a.group > 2 && a.group < 13);
     const heads = [1, 2, 13, 14, 15, 16, 17, 18].map((g, i) => `<li class="head" style="grid-area:1/${i + 2}">${g}</li>`).join('');
@@ -119,12 +117,6 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
   override leave(): void {
     super.leave();
     $('#spins')?.remove();
-    this.setHint('');
-  }
-
-  private setHint(text: string): void {
-    this.hint = text;
-    $('#plan').classList.toggle('hint', text !== '');
   }
 
   protected beginTarget(): void {
@@ -132,7 +124,6 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     sim!.setTarget(run!.target);
     this.pops = [];
     this.cheer = false;
-    this.setHint('');
     this.showTarget();
     shell.layout();
     shell.resume();
@@ -152,7 +143,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     const [title, note] = t.trend
       ? [h.trends[t.trend], h.ends[t.trend].join(' → ')]
       : [capital(a.name[shell.lang()]), stage !== 'valence' ? fill(h.electrons, { x: a.symbol, z: a.z }) + (t.core ? `. ${fill(h.core, { x: atomOf(t.core).symbol, n: t.core })}` : '') : t.clue === 'group' ? fill(h.group, { n: a.group }) : configHtml(a.z)];
-    $('#target').innerHTML = `<div><p class="over">${h.target} ${run!.index + 1}/${run!.targets.length}</p><h2>${title}</h2><p class="clue">${note}</p></div>`;
+    $('#target').innerHTML = `<div>${this.mission(h.target)}<h2>${title}</h2><p class="clue">${note}</p></div>`;
 
     const span = (kind: string, text: string): HTMLElement => {
       const node = document.createElement('span');
@@ -169,9 +160,10 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
   }
 
   updateHud(): void {
-    const { sim, run, h, shell, stage } = this;
+    const { sim, run, stage } = this;
     if (!sim || !run) return;
-    if (sim.mode === 'orbitals') return shell.updateStatus(run, this.ticks, sim.started && !this.hint, this.hint || h.plan);
+    this.status();
+    if (sim.mode === 'orbitals') return;
     const write = (node: HTMLElement, html: string): void => {
       if (node.dataset.html === html) return;
       node.dataset.html = html;
@@ -179,7 +171,10 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     };
     if (stage === 'shorthand') TUBES.forEach((s, i) => write(this.names[i]!, sim.slots[i] ? subHtml(s, sim.slots[i]!) : s));
     if (stage === 'trends') sim.order.forEach((s, i) => write(this.names[i]!, s));
-    shell.updateStatus(run, this.ticks, sim.started, h.plan);
+  }
+
+  protected waitNote(): string {
+    return this.h.plan;
   }
 
   // Play ----------------------------------------------------------------------
@@ -212,17 +207,17 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     else run!.slip();
     shell.sfx.play('wrong');
     shell.sfx.play('bark', 0.45);
+    shell.jolt();
+    this.combo = 0;
     const text = explainPlace(run!.target, why, sim.next, shell.lang(), run!.misses > 1);
     if (!costs) {
-      this.setHint(text.join(' '));
-      shell.say(this.hint);
-      return;
+      sim.dropping = null;
+      return this.rest(text);
     }
-    this.setHint('');
     shell.setMode('card');
     this.updateHud();
     this.after(() => {
-      if (run!.over) return this.stageOver(text.slice(0, 1), shell.heartsHtml(0), answerHtml('orbitals', run!.target));
+      if (run!.over) return this.stageOver(text.slice(0, 1), '', answerHtml('orbitals', run!.target));
       const fix = (): void => {
         sim.dropping = null;
         shell.resume();
@@ -242,7 +237,8 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     if (e.kind === 'jump') sfx.play('jump');
     else if (e.kind === 'placed') {
       sfx.play('e');
-      this.setHint('');
+      this.played = true;
+      this.good(e.x, e.y - 12, '#ffe14d');
     } else if (e.kind === 'nudge') {
       sfx.play('locked');
       this.pop(h.nudge[e.why], '#ffe14d', e.x, e.y);
@@ -275,8 +271,10 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     if (e.kind === 'send') {
       sfx.play('e');
       const verdict = judge(this.sim as HeightsSim, this.run!.target, e.slot);
-      if (verdict === 'over') this.tooMany(e.slot);
-      else if (verdict === 'built') {
+      if (verdict === 'over') return this.tooMany(e.slot);
+      this.played = true;
+      this.good(this.sim!.x + 10, this.sim!.h - 60, '#7de3ff');
+      if (verdict === 'built') {
         this.shell.setMode('card');
         this.right();
       }
@@ -287,7 +285,10 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     } else if (e.kind === 'spark') {
       sfx.play('spark');
       this.pop(!e.lost ? h.missPop : this.stage === 'trends' ? h.swapPop : h.lostPop, '#ffb0a6', e.x, e.y);
-    } else sfx.play(e.kind === 'grab' ? 'hook' : 'plank');
+    } else {
+      this.played = true;
+      sfx.play(e.kind === 'grab' ? 'hook' : 'plank');
+    }
   }
 
   /** What the student has built, as it is written on cards. */
@@ -304,6 +305,8 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     const { shell, run, h, stage } = this;
     const sim = this.sim as HeightsSim;
     shell.setMode('card');
+    shell.jolt();
+    this.combo = 0;
     const t = run!.target;
     run!.miss();
     shell.sfx.play('wrong');
@@ -312,7 +315,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     const why = this.wrong()!(run!.misses > 1);
     const table = `<p class="lead">${fill(h.yours, { x: this.yours() })}</p>`;
     this.after(() => {
-      if (run!.over) return this.stageOver(why, shell.heartsHtml(0) + table, answerHtml(stage, t));
+      if (run!.over) return this.stageOver(why, table, answerHtml(stage, t));
       const fix = (): void => {
         sim.undo(slot);
         shell.resume();
@@ -379,19 +382,20 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     this.pops = [];
     shell.sfx.play('right');
     this.updateHud();
-    const fresh = t.atoms.map((s) => shell.progress.find(this.id, s)).some(Boolean);
+    this.good(this.sim!.w / 2, this.sim!.h / 2, '#ffe14d', true);
+    const kept = this.keep(t.atoms);
     const go = (): void => {
       if (run!.last) return this.clear();
       run!.next();
-      this.beginTarget();
+      this.begin();
     };
     this.after(() => shell.showCard(
       `${shell.withLouie(h.done[stage], 'bark', run!.streak > 1)}
-       <div class="ecard tower">${fresh ? `<strong>${h.newCard}</strong>` : ''}${answerHtml(stage, t)}<b>${this.targetLine()}</b></div>
+       <div class="ecard tower${kept.gold ? ' gold' : ''}">${this.ribbon(kept, h.newCard)}${answerHtml(stage, t)}<b>${this.targetLine()}</b></div>
        <p>${learned(stage, t, shell.lang())}</p>
        ${shell.gainHtml(run!, this.ticks, xp)}
        <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
-      { next: go }, { tone: 'good', ...(run!.checked ? {} : { auto: go }) },
+      { next: go }, { tone: 'good', auto: go },
     ));
   }
 
@@ -403,7 +407,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     const calm = shell.calm();
     if (shell.mode() !== 'play' && !calm) this.seconds += DT;
     const { coat, goggles } = shell.progress.data;
-    const look = { coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, cheer: this.cheer, louie: this.louie };
+    const look = { coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, bursts: this.fly(), cheer: this.cheer, louie: this.louie };
     if (sim.mode === 'orbitals') {
       drawClimb(shell.ctx, sim, look);
       subLabels(sim).forEach(({ x, y }, i) => this.put(this.names[i]!, x, y));

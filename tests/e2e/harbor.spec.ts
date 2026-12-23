@@ -3,10 +3,10 @@
 // through the browser's own input.
 
 import { expect, test, type Page } from '@playwright/test';
-import { ALL_COMPOUNDS, HARBOR_STAGES, checkCargo, formulaOf, ratio, type Cargo, type Compound, type Side } from '../../src/ionic.ts';
-import { STAGE_SECONDS, keys, thumbs, type Hands } from './hands.ts';
+import { ALL_COMPOUNDS, HARBOR_STAGES, formulaOf, type Cargo, type Compound } from '../../src/ionic.ts';
+import { STAGE_SECONDS, keys, playStage, thumbs, type Hands } from './hands.ts';
 
-interface Hook { harbor: { sim: { cargo: Cargo } | null; run: { target: Compound; index: number } | null }; mode: string; harborInput(sim: unknown, target: unknown): { dir: number; jumpPressed: boolean } }
+interface Hook { harbor: { sim: { cargo: Cargo; x: number; judge: { overload: { x: number } | null } } | null; run: { target: Compound; index: number } | null }; mode: string; harborInput(sim: unknown, target: unknown): { dir: number; jumpPressed: boolean } }
 declare const rangers: Hook;
 
 const look = (page: Page) => page.evaluate(() => {
@@ -14,10 +14,6 @@ const look = (page: Page) => page.evaluate(() => {
   return sim && run && mode === 'play' ? { cargo: sim.cargo, target: run.target, index: run.index, ...rangers.harborInput(sim, run.target) } : null;
 });
 const ready = (page: Page) => page.waitForTimeout(420); // a new card ignores presses for a moment
-
-/** The bay with a wrong ion or one too many. */
-const surplus = (c: Compound, have: Cargo): Side | undefined =>
-  (['cation', 'anion'] as const).find((side) => have[side] && (have[side].ion.id !== c[side].id || have[side].n > ratio(c)[side]));
 
 async function openStage(page: Page, i: number, tap: (sel: string) => Promise<void>): Promise<void> {
   await tap(`#stage-${i}`);
@@ -27,34 +23,12 @@ async function openStage(page: Page, i: number, tap: (sel: string) => Promise<vo
   await tap('#go');
 }
 
-async function clearStage(page: Page, i: number, hands: Hands, pick: (sel: string) => Promise<void>): Promise<void> {
-  const end = Date.now() + STAGE_SECONDS * 1000;
-  while (Date.now() < end) {
-    const see = await look(page);
-    if (see && checkCargo(see.target, see.cargo).ok) {
-      await hands.move(0, false);
-      const now = await look(page);
-      if (!now || !checkCargo(now.target, now.cargo).ok) continue;
-      await hands.check();
-      if (HARBOR_STAGES[i]!.label) {
-        await expect(page.locator('.labels')).toBeVisible();
-        await ready(page);
-        const texts = await page.locator('.labels .btn').evaluateAll((all) => all.map((b) => b.innerHTML));
-        await pick(`#label-${texts.indexOf(formulaOf(see.target))}`);
-      }
-      await expect(page.locator('#next')).toBeVisible();
-      await ready(page);
-      await hands.next();
-      if (see.index === 4) return;
-    } else if (see && surplus(see.target, see.cargo)) {
-      // A late press can hook the ion next door. Taking it out again is free.
-      await hands.move(0, false);
-      await pick(`#bay-${surplus(see.target, see.cargo)}`);
-    } else if (see) await hands.move(see.dir, see.jumpPressed);
-    await page.waitForTimeout(8);
-  }
-  throw new Error('The stage was not cleared in time.');
-}
+const clearStage = (page: Page, i: number, hands: Hands, pick: (sel: string) => Promise<void>): Promise<void> =>
+  playStage(page, hands, pick, () => look(page), HARBOR_STAGES[i]!.label ? '.labels' : '', async () => {
+    const target = await page.evaluate(() => rangers.harbor.run!.target);
+    const texts = await page.locator('.labels .btn').evaluateAll((all) => all.map((b) => b.innerHTML));
+    return `#label-${texts.indexOf(formulaOf(target))}`;
+  });
 
 test.describe('Ion Harbor on a laptop, keyboard, English', () => {
   test.use({ viewport: { width: 1366, height: 650 } });
@@ -68,7 +42,7 @@ test.describe('Ion Harbor on a laptop, keyboard, English', () => {
       await openStage(page, i, (sel) => page.locator(sel).press('Enter'));
       await clearStage(page, i, keys(page), (sel) => page.locator(sel).press('Enter'));
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText('5 of 5 right on the first check');
+      await expect(page.locator('#card')).toContainText(/[345] of 5 with no mistakes/);
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Formula Blaster');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
@@ -77,18 +51,36 @@ test.describe('Ion Harbor on a laptop, keyboard, English', () => {
     });
   }
 
-  test('a wrong launch explains itself, and three end the stage', async ({ page }) => {
+  test('a wrong ion clears at the pad, costs a heart when time runs out, and three end the stage', async ({ page }) => {
     await page.goto('?lang=en&world=harbor');
     await openStage(page, 0, (sel) => page.click(sel));
+    await expect(page.locator('#check')).toHaveCount(0);
+    const wrong = async (): Promise<void> => {
+      await page.keyboard.press('ArrowRight', { delay: 60 });
+      // Every ion on the lines turns into one that no crate of this stage takes, and one is hooked by hand.
+      await expect.poll(async () => {
+        await page.evaluate((ion) => { for (const t of (rangers.harbor.sim as unknown as { tokens: { ion: unknown }[] }).tokens) t.ion = ion; }, ALL_COMPOUNDS.find((c) => c.id === 'NH4:PO4')!.cation);
+        await page.keyboard.press('Space');
+        return page.evaluate(() => rangers.harbor.sim?.judge.overload !== null);
+      }).toBe(true);
+      await expect(page.locator('#plan')).toContainText('does not belong in this crate! Reach the glowing pad or lose a heart.');
+    };
+    await wrong();
+    const key = await page.evaluate(() => { const sim = rangers.harbor.sim!; return sim.judge.overload!.x > sim.x ? 'ArrowRight' : 'ArrowLeft'; });
+    await page.keyboard.down(key);
+    await expect(page.locator('#plan.hint')).toContainText('Cleared.');
+    await page.keyboard.up(key);
+    await expect(page.locator('#hearts')).toHaveAttribute('aria-label', /^3 /);
     for (const left of [2, 1]) {
-      await page.keyboard.press('Enter');
-      await expect(page.locator('.why')).toContainText('The cation is missing');
+      await wrong();
+      await expect(page.locator('#card-title')).toHaveText('Time ran out', { timeout: 9000 });
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
       await ready(page);
       await page.keyboard.press('Enter');
+      await expect(page.locator('#overlay')).toBeHidden();
     }
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#card-title')).toHaveText('Out of hearts');
+    await wrong();
+    await expect(page.locator('#card-title')).toHaveText('Out of hearts', { timeout: 9000 });
   });
 
   test('the ion chart and pause stop play, and Escape returns to it', async ({ page }) => {
@@ -144,7 +136,7 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
           harbor.showTarget();
           harbor.updateHud();
           await new Promise(requestAnimationFrame);
-          const buttons = [...document.querySelectorAll('#counters button')].map((n) => n.getBoundingClientRect());
+          const buttons = [...document.querySelectorAll('#counters > *')].map((n) => n.getBoundingClientRect());
           if (buttons.some((r, i) => i > 0 && r.left < buttons[i - 1]!.right)) return ['buttons overlap'];
           return [...document.querySelectorAll<HTMLElement>('#hud button, #hud button *, #target, #target *, #status')].filter((n) => {
             const r = n.getBoundingClientRect();

@@ -27,23 +27,6 @@ export interface SorterStageBase {
   spark: number;
 }
 
-/** Where each card was sent, as a gate id, or null while it is unsorted. */
-export type Placed = readonly (string | null)[];
-
-export interface TrayResult {
-  ok: boolean;
-  /** Places on the tray of the cards at a wrong gate. */
-  wrong: readonly number[];
-  /** Places of the cards still to sort. A tray with any cannot be checked. */
-  unsorted: readonly number[];
-}
-
-export function checkTray(tray: Tray, placed: Placed): TrayResult {
-  const unsorted = tray.cards.flatMap((_, i) => (placed[i] ? [] : [i]));
-  const wrong = tray.cards.flatMap((c, i) => (placed[i] && placed[i] !== c.gate ? [i] : []));
-  return { ok: !unsorted.length && !wrong.length, wrong, unsorted };
-}
-
 /**
  * Draw cards for a tray. At least two gates are always needed, and each gate is
  * as likely as the next one however many cards the pool has for it, so sending

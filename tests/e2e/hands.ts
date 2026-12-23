@@ -1,6 +1,6 @@
 // Real key presses and emulated touches, shared by the browser tests.
 
-import type { CDPSession, Page } from '@playwright/test';
+import { expect, type CDPSession, type Page } from '@playwright/test';
 
 export const STAGE_SECONDS = 260;
 
@@ -55,4 +55,36 @@ export async function thumbs(page: Page): Promise<Hands> {
     next: () => page.tap('#next'),
   };
   return hands;
+}
+
+/** What a scripted player does next. `done` is only for stages with a Check button. */
+export interface Next { dir: number; jumpPressed: boolean; done?: boolean }
+
+/**
+ * Plays an open stage to its results. A right build moves on by itself, so this
+ * only presses Check where there is one, and answers a question when one comes.
+ */
+export async function playStage(page: Page, hands: Hands, press: (sel: string) => Promise<void>, look: () => Promise<Next | null>, question = '', answer: () => Promise<string> = async () => ''): Promise<void> {
+  const end = Date.now() + STAGE_SECONDS * 1000;
+  const ready = (): Promise<void> => page.waitForTimeout(420); // a new card ignores presses for a moment
+  while (Date.now() < end) {
+    const see = await look();
+    if (see?.done) {
+      await hands.move(0, false);
+      if ((await look())?.done) await hands.check();
+    } else if (see) await hands.move(see.dir, see.jumpPressed);
+    else {
+      await hands.move(0, false);
+      const now = await page.evaluate((q) => ({ title: document.querySelector('#card-title')?.textContent ?? '', card: !(document.querySelector('#overlay') as HTMLElement).hidden, ended: !!document.querySelector('#card #again'), fix: !!document.querySelector('#card #fix'), ask: !!q && !!document.querySelector(q), next: !!document.querySelector('#card #next') }), question);
+      if (/^(Stage clear|Etapa completada)/.test(now.title)) return;
+      if (now.card && now.ended) throw new Error(`The stage ended early: ${now.title}`);
+      if (now.card && (now.fix || now.ask)) {
+        await ready();
+        await press(now.fix ? '#fix' : await answer()); // a late press can slip, and only then is there something to fix
+        if (now.ask && !now.fix) await expect(page.locator(question)).toHaveCount(0);
+      } else if (now.card && now.next) await expect(page.locator('#next')).toHaveCount(0, { timeout: 12_000 }); // it leaves by itself
+    }
+    await page.waitForTimeout(8);
+  }
+  throw new Error('The stage was not cleared in time.');
 }

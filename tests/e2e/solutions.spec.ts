@@ -5,7 +5,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { BAY_SOLUTES, CURVES, MINE_BAY_STAGES, SORT_BAY_STAGES, type BayTray } from '../../src/solutions.ts';
-import { STAGE_SECONDS, keys, thumbs, type Hands } from './hands.ts';
+import { STAGE_SECONDS, keys, playStage, thumbs, type Hands } from './hands.ts';
 
 interface Move { dir: number; jumpPressed: boolean }
 interface Hook {
@@ -15,24 +15,19 @@ interface Hook {
   };
   mode: string;
   minerInput(sim: unknown, goal: unknown): Move;
-  minerExtra(picks: number[], goal: number[]): number;
   sorterInput(sim: unknown, tray: unknown): Move;
 }
 declare const rangers: Hook;
 
-/** What to do next, in whichever mode is up. `fix` is a button that takes something back. */
+/** What to do next, in whichever mode is up. */
 const look = (page: Page) => page.evaluate(() => {
   const { solutions: { miner, sorter }, mode } = rangers;
   if (mode !== 'play') return null;
   if (miner.sim && miner.run && miner.job) {
-    const { goal, choices } = miner.job;
-    const fix = rangers.minerExtra(miner.sim.picks, goal);
-    return { index: miner.run.index, fix, done: fix < 0 && miner.sim.picks.length === goal.length, value: choices.findIndex((o) => o.ok), ...rangers.minerInput(miner.sim, goal) };
+    return { index: miner.run.index, ...rangers.minerInput(miner.sim, miner.job.goal) };
   }
   if (!sorter.sim || !sorter.run) return null;
-  const { cards, gates } = sorter.run.target;
-  const sent = sorter.sim.placed.map((g) => (g === null ? null : gates[g]!));
-  return { index: sorter.run.index, fix: cards.findIndex((c, i) => sent[i] !== null && sent[i] !== c.gate), done: cards.every((c, i) => sent[i] === c.gate), value: -1, ...rangers.sorterInput(sorter.sim, sorter.run.target) };
+  return { index: sorter.run.index, ...rangers.sorterInput(sorter.sim, sorter.run.target) };
 });
 const ready = (page: Page) => page.waitForTimeout(420); // a new card ignores presses for a moment
 type Press = (sel: string) => Promise<void>;
@@ -45,32 +40,8 @@ async function openStage(page: Page, i: number, press: Press): Promise<void> {
   await press('#go');
 }
 
-async function clearStage(page: Page, hands: Hands, press: Press): Promise<void> {
-  const end = Date.now() + STAGE_SECONDS * 1000;
-  while (Date.now() < end) {
-    const see = await look(page);
-    if (see?.done) {
-      await hands.move(0, false);
-      if (!(await look(page))?.done) continue;
-      await hands.check();
-      if (see.value >= 0) {
-        await expect(page.locator('.values')).toBeVisible();
-        await ready(page);
-        await press(`#value-${see.value}`);
-      }
-      await expect(page.locator('#card.good')).toBeVisible();
-      await ready(page);
-      await hands.next();
-      if (see.index === 4) return;
-    } else if (see && see.fix >= 0) {
-      // A late press can take the wrong one. Undoing it is free.
-      await hands.move(0, false);
-      await press(`#slot-${see.fix}`);
-    } else if (see) await hands.move(see.dir, see.jumpPressed);
-    await page.waitForTimeout(8);
-  }
-  throw new Error('The stage was not cleared in time.');
-}
+const clearStage = (page: Page, hands: Hands, press: Press): Promise<void> =>
+  playStage(page, hands, press, () => look(page), '.values', async () => `#value-${await page.evaluate(() => rangers.solutions.miner.job!.choices.findIndex((o) => o.ok))}`);
 
 test.describe('Solution Bay on a laptop, keyboard, English', () => {
   test.use({ viewport: { width: 1366, height: 650 } });
@@ -82,7 +53,7 @@ test.describe('Solution Bay on a laptop, keyboard, English', () => {
     await page.click('#world-solutions');
     await openStage(page, 0, press(page));
     await clearStage(page, keys(page), press(page));
-    await expect(page.locator('#card')).toContainText('5 of 5 right on the first check');
+    await expect(page.locator('#card')).toContainText(/[345] of 5 with no mistakes/);
     await page.reload();
     await expect(page.locator('h1')).toHaveText('Miner and Sorter');
     await expect(page.locator('#stage-0')).toContainText('Best: ');
@@ -107,13 +78,13 @@ test.describe('Solution Bay on a laptop, keyboard, English', () => {
     await expect(page.locator('#hud')).toHaveClass(/sorter/);
     expect(await page.evaluate(() => rangers.solutions.miner.sim)).toBeNull();
     await clearStage(page, keys(page), press(page));
-    await expect(page.locator('#card')).toContainText('5 of 5 right on the first check');
+    await expect(page.locator('#card')).toContainText(/[345] of 5 with no mistakes/);
     await page.reload();
     for (const i of [1, 2]) await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
     expect(errors).toEqual([]);
   });
 
-  test('the graph stops the clock, and a second miss puts the cards on it', async ({ page }) => {
+  test('the graph stops the clock, and a second miss puts the card on it', async ({ page }) => {
     await page.goto('?lang=en&world=solutions');
     await openStage(page, 2, (sel) => page.click(sel));
     await page.keyboard.press('KeyC');
@@ -125,21 +96,27 @@ test.describe('Solution Bay on a laptop, keyboard, English', () => {
     await page.click('#curve');
     await ready(page);
     await page.click('#back');
-    // Everything goes to the gate he stands at. A tray always needs two or more.
-    for (let i = 0; i < 3; i++) {
-      await expect.poll(() => page.evaluate(() => rangers.solutions.sorter.sim!.sending)).toBeNull();
+    const wrong = async (): Promise<void> => {
+      await page.evaluate(() => {
+        const { sim, run } = rangers.solutions.sorter;
+        const s = sim as unknown as { x: number; gates: { x: number }[]; current: number };
+        const { cards, gates } = run!.target;
+        s.x = s.gates[gates.findIndex((g) => g !== cards[s.current]!.gate)]!.x - 10;
+      });
       await page.keyboard.press('Space');
-      await expect.poll(() => page.evaluate(() => rangers.solutions.sorter.sim!.placed.filter((p) => p !== null).length)).toBe(i + 1);
-    }
-    for (const dots of [0, 3]) {
-      await page.keyboard.press('Enter');
-      await expect(page.locator('.why')).toContainText('Below the curve is unsaturated');
-      await expect(page.locator('.why .curve circle')).toHaveCount(dots);
+    };
+    await wrong();
+    await expect(page.locator('#plan.hint')).toContainText('Below the curve is unsaturated');
+    for (let i = 0; i < 2; i++) {
+      await page.waitForTimeout(500);
+      await wrong();
+      await expect(page.locator('.why .curve circle')).toHaveCount(1);
       await ready(page);
       await page.keyboard.press('Enter');
       await expect(page.locator('#overlay')).toBeHidden();
     }
-    await page.keyboard.press('Enter');
+    await page.waitForTimeout(500);
+    await wrong();
     await expect(page.locator('#card-title')).toHaveText('Out of hearts');
   });
 
@@ -148,13 +125,11 @@ test.describe('Solution Bay on a laptop, keyboard, English', () => {
     await openStage(page, 1, (sel) => page.click(sel));
     await page.evaluate(() => {
       const { sim, job } = rangers.solutions.miner;
-      sim!.picks = [[0, 1, 2, 3].find((i) => i !== job!.goal[0])!];
+      const s = sim as unknown as { x: number; tunnels: { x: number }[] };
+      s.x = s.tunnels[[0, 1, 2, 3].find((i) => i !== job!.goal[0])!]!.x - 10;
     });
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#card')).toContainText('You have 2 left');
-    await expect(page.locator('.why')).toContainText(/That factor|is already the total/);
-    await ready(page);
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await expect(page.locator('#plan.hint')).toContainText(/That factor|is already the total/);
     await page.keyboard.press('KeyP');
     await expect(page.locator('#card-title')).toHaveText('Paused');
   });

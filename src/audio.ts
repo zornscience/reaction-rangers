@@ -2,7 +2,7 @@
 // the player turns the sound on, so the game starts silent and still works
 // where audio is blocked.
 
-export type Sound = 'p' | 'n' | 'e' | 'jump' | 'spark' | 'toss' | 'locked' | 'right' | 'wrong' | 'level' | 'click' | 'bark' | 'hook' | 'plank' | 'whistle';
+export type Sound = 'p' | 'n' | 'e' | 'jump' | 'spark' | 'toss' | 'locked' | 'right' | 'wrong' | 'level' | 'click' | 'bark' | 'hook' | 'plank' | 'whistle' | 'good' | 'burst';
 
 /** Each note: frequency, start time, length, wave, and an optional frequency to slide to. */
 type Note = [number, number, number, OscillatorType, number?];
@@ -22,6 +22,8 @@ const SOUNDS: Record<Sound, Note[]> = {
   hook: [[190, 0, 0.12, 'square', 520]],
   plank: [[210, 0, 0.05, 'square', 130], [140, 0.05, 0.07, 'triangle']],
   whistle: [[740, 0, 0.16, 'square'], [932, 0, 0.16, 'square'], [740, 0.22, 0.3, 'square'], [932, 0.22, 0.3, 'square']],
+  good: [[523, 0, 0.09, 'triangle'], [784, 0.05, 0.12, 'triangle']],
+  burst: [[140, 0, 0.18, 'sawtooth', 50], [900, 0, 0.12, 'sine', 300]],
   click: [[600, 0, 0.04, 'sine']],
 };
 
@@ -44,8 +46,8 @@ export class Sfx {
     }
   }
 
-  /** `wait` holds the sound back by some seconds, to follow another one. */
-  play(name: Sound, wait = 0): void {
+  /** `wait` holds the sound back by some seconds, to follow another one. `pitch` 2 is an octave higher. */
+  play(name: Sound, wait = 0, pitch = 1): void {
     const ctx = this.ctx;
     if (!this.on || !ctx || ctx.state !== 'running') return;
     for (const [freq, at, len, type, to] of SOUNDS[name]) {
@@ -53,8 +55,8 @@ export class Sfx {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freq, t);
-      if (to) osc.frequency.exponentialRampToValueAtTime(to, t + len);
+      osc.frequency.setValueAtTime(freq * pitch, t);
+      if (to) osc.frequency.exponentialRampToValueAtTime(to * pitch, t + len);
       const peak = type === 'square' || type === 'sawtooth' ? 0.045 : 0.12;
       gain.gain.setValueAtTime(0, t);
       gain.gain.linearRampToValueAtTime(peak, t + 0.008);

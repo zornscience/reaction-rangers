@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { contents, read } from '../src/equations.ts';
 import { FONT_CHARS } from '../src/font.ts';
 import { ALL_REDOX, REDOX_STAGES, changes, diagnose, numberCard, numbers, pickTrays, signed, solving, type NumberCard, type RedoxCard } from '../src/redox.ts';
-import { TRAY_MAX, checkTray, drawCards, type SortCard } from '../src/sorter.ts';
+import { TRAY_MAX, drawCards, type SortCard } from '../src/sorter.ts';
 import { SorterSim } from '../src/sorterSim.ts';
 import { SPARK, because, cardHtml, cardTag, explainCard, gateLabel } from '../src/sparkStrings.ts';
 import { sorterInput } from './bot.ts';
@@ -112,11 +112,6 @@ describe('trays', () => {
     expect(a / 9000).toBeGreaterThan(0.46);
     expect(a / 9000).toBeLessThan(0.54);
   });
-  it('tells wrong cards from cards not sorted yet', () => {
-    const tray = { gates: ['a', 'b'], cards: [{ id: '1', gate: 'a' }, { id: '2', gate: 'b' }, { id: '3', gate: 'b' }], finds: [] };
-    expect(checkTray(tray, ['a', 'b', 'b'])).toEqual({ ok: true, wrong: [], unsorted: [] });
-    expect(checkTray(tray, ['b', null, 'b'])).toEqual({ ok: false, wrong: [0], unsorted: [1] });
-  });
 });
 
 describe('the sorting floor', () => {
@@ -125,10 +120,10 @@ describe('the sorting floor', () => {
       const sim = new SorterSim(stage.spark, w, h, seeded(seed));
       for (const tray of pickTrays(stage, seeded(seed + 50))) {
         sim.setTray(tray.cards.length, tray.gates.length);
-        const sent = (): (string | null)[] => sim.placed.map((g) => (g === null ? null : tray.gates[g]!));
+        const sorted = (): boolean => tray.cards.every((c, i) => tray.gates[sim.placed[i]!] === c.gate);
         let steps = 0;
-        while (!checkTray(tray, sent()).ok && steps++ < 60 * 60) sim.step(sorterInput(sim, tray));
-        expect(checkTray(tray, sent()).ok, `${stage.id} at ${w}x${h}`).toBe(true);
+        while (!sorted() && steps++ < 60 * 60) sim.step(sorterInput(sim, tray));
+        expect(sorted(), `${stage.id} at ${w}x${h}`).toBe(true);
       }
     }
   });
@@ -171,7 +166,7 @@ describe('words', () => {
     const blanks = (s: string): string[] => (s.match(/\{\w+\}/g) ?? []).sort();
     for (const [k, v] of es) expect(blanks(v), k).toEqual(blanks(en.get(k)!));
     for (const line of [...en.values(), ...es.values()]) expect(line).not.toMatch(banned);
-    for (const lang of ['en', 'es'] as const) for (const key of ['emptyPop', 'sortPop', 'lostPop', 'missPop'] as const) for (const ch of SPARK[lang][key]) if (ch !== ' ') expect(FONT_CHARS, ch).toContain(ch);
+    for (const lang of ['en', 'es'] as const) for (const key of ['lostPop', 'missPop'] as const) for (const ch of SPARK[lang][key]) if (ch !== ' ') expect(FONT_CHARS, ch).toContain(ch);
   });
   it('explains every mistake, and holds the answer back the first time', () => {
     for (const stage of REDOX_STAGES) for (let seed = 1; seed <= 60; seed++) for (const tray of pickTrays(stage, seeded(seed))) for (const card of tray.cards) for (const gate of tray.gates) for (const lang of ['en', 'es'] as const) {

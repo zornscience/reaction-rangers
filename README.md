@@ -23,6 +23,23 @@ npm run play
 
 Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spanish and `?world=` with `heights`, `harbor`, `ridge`, `forest`, `spark`, `mines`, `solutions` or `volcano` to open a world directly. For a phone on the same Wi-Fi, run `npm run preview:lan` after a build and type in the address it prints.
 
+## One set of rules in every world
+
+- **The goal stays on screen.** A gold line at the top says what to do in one sentence, and a small strip shows the keys until the first right step. The stage card says what costs a heart. The sentences are in `src/goals.ts`, one for each stage in both languages.
+- **A right build moves on by itself.** It has to stand for 0.6 seconds, so somebody who only keeps pressing goes one too far. The result card leaves after a few seconds, and a tap on it holds it.
+- **Counting stages** (Ion Harbor, Reaction Ridge, Mole Mines 1, Lewis structures): one piece too many, or a wrong ion, starts a countdown. Reach the glowing pad in time and only that part is cleared. Too late costs a heart. The rule is in `src/judge.ts`. Atom City has its own copy in `src/sim.ts`.
+- **Sorting and conversion stages:** a wrong card or factor comes straight back with the reason. The first one on a tray or cart is a free warning, and each one after it costs a heart.
+- **Stages with a Check button:** molecular shapes, polarity, covalent names and periodic trends. There the answer is a setting or an order, and turning a dial until the game moved on would be a way around the question.
+- **Limits of this:** a student can still add one piece at a time and wait to see whether the game moves on. A clean build is what earns stars and gold cards.
+
+## Rewards
+
+- Right steps in a row build a combo with rising notes. It changes nothing but the show.
+- A card turns gold when it is built with no mistake. Gold cards stay on the device and are not in save codes.
+- Lab coats open at levels up to 13. There are eight, the most the save code can hold.
+- The first warm-up of a day earns 50 extra XP. A missed day costs nothing.
+- The large button on the menu opens the next stage without a star.
+
 ## Stars, bosses and the story
 
 - **Stars** are for accuracy only: three for five targets with no miss, two for four, one for three. Time never matters for them.
@@ -108,12 +125,12 @@ Each tower is an atom. Floors are energy levels and rooms are orbitals. The Grem
 
 ## Ion Harbor: Formula Blaster
 
-The Gremlin has locked every crate in the harbor. Each crate shows the name of an ionic compound. Hook its cation and its anion from the two rows of drifting ions, in the lowest ratio that makes the charges cancel, then press Launch.
+The Gremlin has locked every crate in the harbor. Each crate shows the name of an ionic compound. Hook its cation and its anion from the two rows of drifting ions, in the lowest ratio that makes the charges cancel. The crate then opens by itself.
 
 - Look-alikes float past with the right ions: a wrong charge, a reversed sign, nitrite for nitrate, iron(II) for iron(III). The right ions come no more often than the look-alikes.
-- The game never shows the charge total before a launch. The crane stays level while the student loads, and tips to the heavier side after a wrong launch.
-- A wrong launch costs a heart and explains the most likely mistake. The ions stay loaded. Taking an ion out is free.
-- In stages 1 and 2 the crane's sign writes the formula as ions are loaded. In stages 3 and 4 the student picks the written formula from four labels, and a wrong label also costs a heart.
+- The game never shows the charge total while the student loads. The crane stays level, and tips during a countdown.
+- A wrong ion, or more of a right one than the lowest ratio takes, starts the countdown. The gold outline marks the ion the hook will catch.
+- In stages 1 and 2 the crane's sign writes the formula as ions are loaded. In stages 3 and 4, once the charges cancel, the student picks the written formula from four labels, and a wrong label also costs a heart.
 - The ion chart stops the clock and costs nothing. For main-group ions it gives valence electrons and the rule, not the charge.
 - The Gremlin drops sparks from stage 2 on. Each hit knocks one ion out.
 
@@ -128,20 +145,17 @@ The Gremlin has locked every crate in the harbor. Each crate shows the name of a
 | --- | --- | --- |
 | Move | Arrow keys, or A and D | Arrow buttons |
 | Shoot the hook | Space, W or Up | Yellow button |
-| Launch the ions | Enter | Launch |
-| Take out a cation or an anion | 1, 2 | Tap its bay |
 | Ion chart | C | Ions |
 
 ## Reaction Ridge: Balance Bridge
 
-The Gremlin has broken every bridge on the mountain railway. Each bridge is an equation with one pier for each formula. Lay planks on a pier to raise its coefficient, and press Check when every atom matches.
+The Gremlin has broken every bridge on the mountain railway. Each bridge is an equation with one pier for each formula. Lay planks on a pier to raise its coefficient. The bridge is accepted when every atom matches in the lowest whole numbers.
 
 - Every pier starts with one plank, because a formula alone means 1 of it, and holds up to six. Some bridges are balanced as they stand.
 - Subscripts are locked. Pressing a formula's sign says why.
-- The atom table counts for the student in stages 1 and 2. In stages 3 and 4 it shows only what to count, and fills in after a wrong check on that bridge.
+- The atom table counts for the student in stages 1 and 2. In stages 3 and 4 it shows only what to count, and fills in after a mistake on that bridge.
 - A polyatomic ion that is the same on both sides is counted as one unit. If it changes, its atoms are counted.
-- A wrong check costs a heart, and the bridge sags on each side that is short of an atom. The first miss names the mistake and counts one element. A second miss gives the answer and counts it out. The planks stay.
-- Coefficients that balance but are not the lowest whole numbers are a wrong check with its own hint.
+- One plank more than the lowest whole numbers need starts the countdown, and the bridge sags. The first miss names the mistake and counts one element. A second miss gives the answer and counts it out. The other piers stay as they are.
 - After each bridge the student names the reaction type for 10 bonus XP. A wrong answer costs nothing and is explained.
 - The cart sets off with the first plank and takes 60 to 100 seconds. Finishing first earns 10 bonus XP. If the cart arrives early it waits, and only the bonus is lost.
 - From stage 2 on the Gremlin drops rocks. Each hit knocks one plank off the nearest pier.
@@ -157,15 +171,14 @@ The Gremlin has broken every bridge on the mountain railway. Each bridge is an e
 | --- | --- | --- |
 | Move | Arrow keys, or A and D | Arrow buttons |
 | Lay a plank | Space, W or Up | Yellow button |
-| Check the bridge | Enter | Check |
-| Take off a plank | 1 to 4 | Tap the formula at the top |
 
 ## Bond Forest: Molecule Forge
 
-The trees of the forest grow as molecules, and the Gremlin has bent their branches. Mr. Zorn stands at a stump to choose what to change, places pieces there, and presses Check.
+The trees of the forest grow as molecules, and the Gremlin has bent their branches. Mr. Zorn stands at a stump to choose what to change and places pieces there. A finished Lewis structure is accepted by itself, and the other three stages have a Check button.
 
 - The game never shows the number a target needs. The display gives only what a student could look up: valence electrons, electronegativities and their differences.
 - Every stump can be undone a step at a time, at no cost.
+- In Lewis structures, more electrons than the atoms bring starts the countdown. When all of them are placed but in the wrong spots, a free hint says so.
 - A wrong check costs a heart and names the mistake, such as leaving out the lone pairs when choosing a shape. A second miss on the same molecule works out the answer. The work stays.
 - After each molecule there is a bonus question for 10 XP: the kind of bond, the bond angle, the reason it is polar or not, or the spelling of the name. A wrong answer costs nothing and is explained.
 - The sun starts to set with the first piece and takes 45 to 70 seconds. Finishing before sundown earns 10 bonus XP. After that only the bonus is lost.
@@ -185,15 +198,14 @@ Stage 3 uses the lesson's rule that a difference under 0.5 is nonpolar. Molecule
 | Move | Arrow keys, or A and D | Arrow buttons |
 | Place a pair, or turn a dial (hold to keep placing) | Space, W or Up | Yellow button |
 | Undo a step at this stump | X, S or Down | Undo |
-| Check the molecule | Enter | Check |
+| Check the molecule (stages 2 to 4) | Enter | Check |
 
 ## Spark Station: Reaction Sorter
 
-The Gremlin has switched every label in the power station. Each card shows a change, a formula or a reaction. Walk to a gate, send the card there, and press Check when the tray is sorted.
+The Gremlin has switched every label in the power station. Each card shows a change, a formula or a reaction. Walk to a gate and send the card there. The tray is done when every card is at its gate.
 
-- A tray has two to four cards and is checked as a whole. It always needs at least two of its gates.
-- Checking an unfinished tray and bringing a card back are free.
-- A wrong check costs a heart. The first miss says how many cards are right and explains one mistake without giving the answer. A second miss marks every card and works out each wrong one.
+- A tray has two to four cards, and each is judged as it lands. It always needs at least two of its gates.
+- A wrong card comes back. The first on a tray is a free warning that explains the mistake without giving the answer. Each one after it costs a heart and works the card out. A card at the right gate stays there.
 - In stage 2 the four gates are the right numbers plus the numbers that common mistakes lead to, such as the total for all the atoms instead of one.
 - In stage 3 a tray is one reaction with a card for each element. Spectators, such as the oxygen in iron ore, are "no change" cards.
 - From stage 2 on the Gremlin drops sparks. Each hit brings the last card back.
@@ -210,15 +222,15 @@ The Gremlin has switched every label in the power station. Each card shows a cha
 | --- | --- | --- |
 | Move | Arrow keys, or A and D | Arrow buttons |
 | Send the card to the nearest gate | Space, W or Up | Yellow button |
-| Check the tray | Enter | Check |
-| Bring a card to the board | 1 to 4 | Tap it at the top |
+| Choose the card on the board | 1 to 4 | Tap it at the top |
 
 ## Mole Mines: Mole Miner
 
-The Gremlin has mixed up every cart in the crystal caves. Each tunnel has a sign. Stand at a tunnel and dig to load what the sign says, then press Check.
+The Gremlin has mixed up every cart in the crystal caves. Each tunnel has a sign. Stand at a tunnel and dig to load what the sign says.
 
-- In stage 1 the tunnels are elements, and each dig loads one atom. In stages 2 to 4 they are conversion factors, and the cart holds the setup. With a full cart, a new factor takes the place of the last one.
-- Check judges the setup first. Once it is right, a card asks for its value, with four choices. A mistake in either costs a heart and gets its own explanation. The second miss on a cart works it out.
+- In stage 1 the tunnels are elements, and each dig loads one atom. In stages 2 to 4 they are conversion factors, and the cart holds the setup.
+- One atom too many starts the countdown. A factor that leads nowhere drops back out with the reason: free the first time on a cart, a heart after that.
+- Once the setup is right, a card asks for its value, with four choices. A wrong value costs a heart. The second miss on a cart works it out.
 - Units cross themselves out in stages 1 and 2. In stages 3 and 4 that starts after a miss on that cart.
 - The factors may be dug in any order, since the order of a product does not matter.
 - No tunnel goes from grams straight to particles, so every such conversion passes through moles.
@@ -236,15 +248,13 @@ The Gremlin has mixed up every cart in the crystal caves. Each tunnel has a sign
 | --- | --- | --- |
 | Move | Arrow keys, or A and D | Arrow buttons |
 | Dig | Space, W or Up | Yellow button |
-| Check the cart | Enter | Check |
-| Take something back out | 1 to 4 | Tap its box at the top |
 
 ### Use Mole Miner in another world
 
 `src/convert.ts`, `src/minerSim.ts`, `src/minerStrings.ts`, `src/minerArt.ts` and `src/miner.ts` know nothing about moles. `src/mines.ts` is the example.
 
 1. Write each question as a `Conversion`: `start`, `want`, the `factors` on offer, and `path`, the right ones. Units are plain words. `mol/L` is read as mol over L, and a plain number has the unit `''`. For the molarity of 2 mol in 4 L, start with `2 mol`, want `mol/L`, and offer `factor(1, '', 4, 'L')`. For the moles in 3 L, start with `3 L` and offer `factor(2, 'mol', 1, 'L')`. Give a false factor a `slip` name.
-2. Extend `MinerGame`: `pick` chooses the five tasks, `makeJob` turns one into a `Job`, and `drawArena` calls `drawMiner` with the world's own backdrop. `chainJob` builds most of the `Job`: signs, slots, check, value choices and worked answer.
+2. Extend `MinerGame`: `pick` chooses the five tasks, `makeJob` turns one into a `Job`, and `drawArena` calls `drawMiner` with the world's own backdrop. `chainJob` builds most of the `Job`: signs, slots, the state of the cart, value choices and worked answer.
 3. Spread `MINER.en` and `MINER.es` into the world's words, and add the ones in `MinerWords` and `WorldWords`.
 4. In tests, `minerInput(sim, job.goal)` plays it.
 
@@ -278,7 +288,7 @@ The Gremlin's own workshop, where heat flows the wrong way through the machines.
 | Shift the balance | Le Châtelier's principle | Add or remove, heat or cool, volume, changes with no shift, Q against K |
 
 - The question on the screen follows the tray, because one stage asks more than one thing.
-- The first miss asks a question about one wrong card. The second miss on the same tray gives all the answers with reasons.
+- The first miss asks a question about the wrong card. A second miss on the same tray gives its answer with the reason.
 - Heats of reaction are rounded table values. Bond energies are averages.
 - The rules follow lessons 8.1, 8.5 and 9.1 on zornscience.org.
 
@@ -288,9 +298,9 @@ The files named `sorter` know nothing about redox. `src/spark.ts` is the example
 
 1. Cards extend `SortCard` (`src/sorter.ts`): an `id`, the `gate` it belongs at, and whatever your topic needs. A `Tray` is up to four gate ids, up to four cards, and the ids to collect. Stages extend `SorterStageBase`, which adds the seconds between sparks. `drawCards` picks a tray that needs at least two gates.
 2. Words start with `...SORTER.en` and `...SORTER.es` (`src/sorterStrings.ts`). `SorterWords` lists what is left to write.
-3. The screen extends `SorterGame` (`src/sorterGame.ts`) and gives `pick` (the five trays), `cardHtml`, `cardTag`, `gateLabel`, `explain`, `because` and `place`. The buttons, the check, the hint cards and the scoring are done.
+3. The screen extends `SorterGame` (`src/sorterGame.ts`) and gives `pick` (the five trays), `cardHtml`, `cardTag`, `gateLabel`, `explain`, `because` and `place`. The judging, the hint cards and the scoring are done.
 4. `place` is a `Place` (`src/sorterArt.ts`): your background, the color of the cables and the color of the gates.
-5. Then follow steps 6 and 7 below. `sorterInput` in `tests/bot.ts` already plays any sorting world.
+5. Then follow steps 6 to 8 below. `sorterInput` in `tests/bot.ts` already plays any sorting world.
 
 A gate name has to fit its sign: about 10 letters with three gates on a phone, and a number or a short word with four. Copy the last test in `tests/e2e/spark.spec.ts` to check yours.
 
@@ -304,7 +314,8 @@ Reaction Ridge is the example to follow. A world is five files and three short e
 4. The pictures, such as `src/ridgeArt.ts`: an arena and a menu picture.
 5. The screen, such as `src/ridge.ts`: a class that extends `WorldGame`, which already does the opening scene, stage card, pause, pop-ups, out of hearts and stage clear.
 6. Add the world to `REGISTRY` in `src/registry.ts` and to `guests` in `src/main.ts`. The menu, saves, `?world=` and the offline test pick it up from there. Its display gets the CSS classes `guest` and the world's id.
-7. Add a scripted player to `tests/bot.ts`, unit tests, and a browser test like `tests/e2e/ridge.spec.ts`. In the check build the page has `rangers.<world id>` and every function in `tests/bot.ts`.
+7. Give every stage a goal of at most 62 characters in `src/goals.ts`, in both languages.
+8. Add a scripted player to `tests/bot.ts`, unit tests, and a browser test like `tests/e2e/ridge.spec.ts`. In the check build the page has `rangers.<world id>` and every function in `tests/bot.ts`.
 
 Save what a student collects with `progress.find(worldId, itemId)`. The ids must be listed under `finds` in the registry, or they are dropped when the save is read.
 
@@ -313,7 +324,8 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/config.ts`: the game's name, and whether molar masses are rounded, each in one place.
 - `src/chem.ts`: elements, stages, targets and the check. No display code.
 - `src/sim.ts`: the arena in fixed 1/60 s steps. `src/run.ts`: one attempt at a stage.
-- `src/ionic.ts`: ions, compounds, formulas, look-alikes and the launch check. No display code.
+- `src/judge.ts`: judges a build while it is being made, with the countdown and the pad. `src/goals.ts`: the goal, the controls line and what costs a heart, for every stage.
+- `src/ionic.ts`: ions, compounds, formulas, look-alikes and the cargo check. No display code.
 - `src/harborSim.ts`: the dock in fixed steps. `src/harbor.ts`: its screen and cards. `src/harborArt.ts`: its pictures. `src/harborStrings.ts`: its words, in both languages.
 - `src/equations.ts`: equations, atom counts, reaction types and the bridge check. No display code.
 - `src/ridgeSim.ts`, `src/ridge.ts`, `src/ridgeArt.ts`, `src/ridgeStrings.ts`: the same four parts for Reaction Ridge.

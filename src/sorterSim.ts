@@ -23,6 +23,8 @@ export interface SorterSpark {
 
 export type SorterEvent =
   | { kind: 'send'; card: number; gate: number; x: number; y: number }
+  /** The card has reached its gate, where it is judged. */
+  | { kind: 'land'; card: number; gate: number; x: number; y: number }
   | { kind: 'empty'; x: number; y: number }
   | { kind: 'spark'; lost: number | null; x: number; y: number };
 
@@ -40,7 +42,7 @@ export class SorterSim {
   /** The card on the board, or null when all of them are sorted. */
   current: number | null = 0;
   /** The card running down a cable now, and the time it has left. */
-  sending: { gate: number; left: number } | null = null;
+  sending: { card: number; gate: number; left: number } | null = null;
   sparks: SorterSpark[] = [];
   gremlinX: number;
   sinceDrop = 9;
@@ -111,7 +113,7 @@ export class SorterSim {
     this.place();
   }
 
-  /** Put a card on the board. A card that was sent comes back. Costs nothing. */
+  /** Put a card on the board. One that was sent comes back. */
   pick(card: number): boolean {
     if (card < 0 || card >= this.placed.length || card === this.current) return false;
     this.placed[card] = null;
@@ -135,7 +137,11 @@ export class SorterSim {
   private movePlayer(input: SimInput): void {
     this.hurt = Math.max(0, this.hurt - DT);
     this.safe = Math.max(0, this.safe - DT);
-    if (this.sending && (this.sending.left -= DT) <= 0) this.sending = null;
+    if (this.sending && (this.sending.left -= DT) <= 0) {
+      const { card, gate } = this.sending;
+      this.sending = null;
+      this.events.push({ kind: 'land', card, gate, x: this.gates[gate]!.x, y: this.floorY - 48 });
+    }
     if (input.jumpPressed && !this.sending && this.hurt === 0) this.send();
     const dir = this.hurt > 0 || this.sending ? 0 : input.dir;
     this.running = dir !== 0;
@@ -154,7 +160,7 @@ export class SorterSim {
     }
     this.placed[card] = gate;
     this.sent.push(card);
-    this.sending = { gate, left: SEND };
+    this.sending = { card, gate, left: SEND };
     // The next unsorted card comes up, starting after this one.
     const n = this.placed.length;
     this.current = this.placed.map((_, i) => (card + 1 + i) % n).find((i) => this.placed[i] === null) ?? null;
@@ -185,7 +191,10 @@ export class SorterSim {
       const close = clamp(s.x, this.x, this.x + PLAYER.w);
       if (this.safe === 0 && s.y > top - 5 && Math.abs(s.x - close) <= 5) {
         const lost = this.sent[this.sent.length - 1] ?? null;
-        if (lost !== null) this.pick(lost);
+        if (lost !== null) {
+          if (this.sending?.card === lost) this.sending = null;
+          this.pick(lost);
+        }
         this.hurt = 0.35;
         this.safe = 1.3;
         this.events.push({ kind: 'spark', lost, x: s.x, y: s.y });

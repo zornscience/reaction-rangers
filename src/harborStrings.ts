@@ -4,7 +4,7 @@
 
 import type { Lang } from './chem.ts';
 import {
-  compoundName, formulaOf, ionHtml, isPoly, ratio, type Cargo, type CargoResult, type Compound, type HarborStageId, type Ion, type Label, type LabelMistake,
+  checkCargo, compoundName, formulaOf, ionHtml, isPoly, ratio, type Cargo, type CargoResult, type Compound, type HarborStageId, type Ion, type Label, type LabelMistake,
 } from './ionic.ts';
 import { capital } from './strings.ts';
 
@@ -26,8 +26,6 @@ const en = {
   lessonNames: ['Predicting Charge', 'Binary Compounds', 'Ternary Compounds', 'Transition Metals'],
   crate: 'Crate',
   shoot: 'Shoot the hook',
-  launch: 'Launch',
-  launchLabel: 'Launch the ions at the crate',
   chart: 'Ions',
   chartLabel: 'Open the ion chart. The clock stops.',
   chartTitle: 'Ion chart',
@@ -39,14 +37,11 @@ const en = {
   back: 'Back to the dock',
   emptyBay: { cation: 'Cation', anion: 'Anion' },
   bayEmpty: { cation: 'Cation bay, empty', anion: 'Anion bay, empty' },
-  bayLabel: 'Take out one {ion}. You have {n}.',
+  bayLabel: '{ion}: {n} loaded',
   group: '{x}: group {n}',
   plan: 'Plan first. The clock waits for you.',
-  busyPop: 'EMPTY THAT BAY FIRST',
-  fullPop: 'BAY FULL',
   lostPop: '-1 ION',
   arena: 'Mr. Zorn on the dock with a hook launcher, under two rows of drifting ions, with Louie the dog alongside',
-  heartLost: 'That launch cost a heart. You have {n} left. Your ions are still loaded, so you can fix them.',
   labelHeart: 'That label cost a heart. You have {n} left.',
   fix: 'Fix the ions',
   opened: 'Crate opened',
@@ -58,12 +53,12 @@ const en = {
   loaded: 'You loaded',
   nothing: 'nothing',
   stageOverNote: 'The Gremlin wins this round. The answer was {x}. You keep the XP and compounds you earned.',
-  keys: 'Arrow keys or A and D to move, Space to shoot the hook. Enter launches the ions. 1 and 2 take out a cation or an anion. C opens the ion chart. P pauses.',
-  touch: 'Use the arrows to move and the yellow button to shoot the hook. Tap a bay to take out one ion.',
+  keys: 'Arrow keys or A and D to move, Space to shoot the hook. C opens the ion chart. P pauses.',
+  touch: 'Use the arrows to move and the yellow button to shoot the hook. The ion with the gold outline is the one the hook will catch.',
   stageInfo: {
     equal: {
       name: 'Equal charges',
-      goal: 'Read the name on the crate. Hook its cation and its anion, then launch them.',
+      goal: 'Read the name on the crate. Hook its cation and its anion. The crate opens by itself when the charges cancel.',
       rules: ['Metals lose electrons: cation (+)', 'Nonmetals gain electrons: anion (−)', 'The charges must add to 0'],
       tip: 'Some ions float by with a wrong charge. Use the group number to spot them.',
     },
@@ -108,8 +103,6 @@ const es: HarborStrings = {
   lessonNames: ['Predicción de la carga', 'Compuestos binarios', 'Compuestos ternarios', 'Metales de transición'],
   crate: 'Caja',
   shoot: 'Lanzar el gancho',
-  launch: 'Lanzar',
-  launchLabel: 'Lanzar los iones a la caja',
   chart: 'Iones',
   chartLabel: 'Abrir la tabla de iones. El reloj se detiene.',
   chartTitle: 'Tabla de iones',
@@ -121,14 +114,11 @@ const es: HarborStrings = {
   back: 'Volver al puerto',
   emptyBay: { cation: 'Catión', anion: 'Anión' },
   bayEmpty: { cation: 'Compartimento de cationes, vacío', anion: 'Compartimento de aniones, vacío' },
-  bayLabel: 'Sacar un {ion}. Tienes {n}.',
+  bayLabel: '{ion}: {n} en el lanzador',
   group: '{x}: grupo {n}',
   plan: 'Primero planea. El reloj te espera.',
-  busyPop: 'PRIMERO SACA EL OTRO ION',
-  fullPop: 'LLENO',
   lostPop: '-1 ION',
   arena: 'Mr. Zorn en el muelle con un lanzador de gancho, debajo de dos filas de iones que flotan, con Louie a su lado',
-  heartLost: 'Ese lanzamiento te costó un corazón. Te quedan {n}. Tus iones siguen cargados para que los corrijas.',
   labelHeart: 'Esa etiqueta te costó un corazón. Te quedan {n}.',
   fix: 'Corregir los iones',
   opened: 'Caja abierta',
@@ -140,12 +130,12 @@ const es: HarborStrings = {
   loaded: 'Cargaste',
   nothing: 'nada',
   stageOverNote: 'El Gremlin gana esta ronda. La respuesta era {x}. Conservas los XP y los compuestos que ganaste.',
-  keys: 'Flechas o A y D para moverte, Espacio para lanzar el gancho. Enter lanza los iones. 1 y 2 sacan un catión o un anión. C abre la tabla de iones. P pone pausa.',
-  touch: 'Usa las flechas para moverte y el botón amarillo para lanzar el gancho. Toca un compartimento para sacar un ion.',
+  keys: 'Flechas o A y D para moverte, Espacio para lanzar el gancho. C abre la tabla de iones. P pone pausa.',
+  touch: 'Usa las flechas para moverte y el botón amarillo para lanzar el gancho. El gancho atrapa el ion con borde dorado.',
   stageInfo: {
     equal: {
       name: 'Cargas iguales',
-      goal: 'Lee el nombre en la caja. Engancha su catión y su anión, y luego lánzalos.',
+      goal: 'Lee el nombre en la caja. Engancha su catión y su anión. La caja se abre sola cuando las cargas se cancelan.',
       rules: ['Los metales pierden electrones: catión (+)', 'Los no metales ganan electrones: anión (−)', 'Las cargas deben sumar 0'],
       tip: 'Algunos iones pasan con una carga incorrecta. Usa el número del grupo para descubrirlos.',
     },
@@ -273,6 +263,37 @@ export function explainCargo(c: Compound, have: Cargo, result: CargoResult, lang
     case 'unbalanced':
       return [es ? `Las cargas no se cancelan. ${sums}` : `The charges do not cancel. ${sums}`, again ? solved : equal];
   }
+}
+
+/** Said while the countdown runs: which ion to get rid of. */
+export function overText(c: Compound, side: 'cation' | 'anion', have: Cargo, lang: Lang): string {
+  const { ion } = have[side]!;
+  const what = ionHtml(ion);
+  if (ion.id !== c[side].id) {
+    return lang === 'es' ? `¡${what} no va en esta caja! Llega a la plataforma brillante o pierdes un corazón.` : `${what} does not belong in this crate! Reach the glowing pad or lose a heart.`;
+  }
+  return lang === 'es' ? `¡Demasiados ${what}! Llega a la plataforma brillante o pierdes un corazón.` : `Too many ${what}! Reach the glowing pad or lose a heart.`;
+}
+
+/** Explain a bay that went over: a wrong ion, or more of the right one than the lowest ratio needs. */
+export function explainOver(c: Compound, side: 'cation' | 'anion', have: Cargo, lang: Lang, again: boolean): string[] {
+  const { ion, n } = have[side]!;
+  const need = ratio(c);
+  if (ion.id !== c[side].id) {
+    // Judged on its own, as if the other bay were right.
+    const other = side === 'cation' ? 'anion' : 'cation';
+    const alone = { [side]: have[side], [other]: { ion: c[other], n: need[other] } } as unknown as Cargo;
+    return explainCargo(c, alone, checkCargo(c, alone), lang, again);
+  }
+  const es = lang === 'es';
+  const [a, b] = [c.cation, c.anion];
+  const charge = (i: Ion): string => `${size(i)}${i.charge > 0 ? '+' : '−'}`;
+  const first = es ? `${n} de ${ionHtml(ion)} es más de lo que lleva este compuesto. Cada ${ionHtml(a)} es ${charge(a)} y cada ${ionHtml(b)} es ${charge(b)}.`
+    : `${n} of ${ionHtml(ion)} is more than this compound takes. Each ${ionHtml(a)} is ${charge(a)} and each ${ionHtml(b)} is ${charge(b)}.`;
+  if (!again) return [first, es ? 'Busca los números más pequeños que hacen iguales los dos totales.' : 'Find the smallest numbers that make the two totals equal.'];
+  return [first, es
+    ? `Necesitas ${need.cation} de ${ionHtml(a)} y ${need.anion} de ${ionHtml(b)}: ${need.cation} × ${size(a)} = ${need.cation * size(a)} y ${need.anion} × ${size(b)} = ${need.anion * size(b)}.`
+    : `You need ${need.cation} of ${ionHtml(a)} and ${need.anion} of ${ionHtml(b)}: ${need.cation} × ${size(a)} = ${need.cation * size(a)} and ${need.anion} × ${size(b)} = ${need.anion * size(b)}.`];
 }
 
 export function explainLabel(c: Compound, { mistake, ion }: Label, lang: Lang): string {

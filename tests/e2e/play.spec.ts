@@ -47,7 +47,7 @@ test.describe('laptop, keyboard, English', () => {
       await page.keyboard.press('Enter');
       await clearStage(page, keys(page));
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText(/[345] of 5 built with no mistakes/);
+      await expect(page.locator('#card')).toContainText(/[345] of 5 with no mistakes/);
       await expect(page.locator('#card')).toContainText('New personal best');
       await page.reload();
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
