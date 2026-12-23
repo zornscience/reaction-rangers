@@ -11,6 +11,7 @@
 .sorter .slot-tag { justify-self: start; font-size: 1.3rem; line-height: 1.1; white-space: nowrap; }
 .sorter .slot-tag mark { background: none; color: inherit; }
 .sorter .slot-gate { grid-column: 1 / -1; grid-row: 2; font-size: 1.2rem; line-height: 1; color: var(--soft); white-space: nowrap; }
+.sorter .slot-gate::after { content: attr(data-room); display: block; height: 0; overflow: hidden; visibility: hidden; }
 .sorter .slot.sent { --face: #245a55; --hi: #6fd0b8; --lo: #123833; }
 .sorter .slot.sent .slot-gate { color: #fff; }
 .sorter .slot.up { --hi: var(--gold); --lo: var(--gold-lo); }

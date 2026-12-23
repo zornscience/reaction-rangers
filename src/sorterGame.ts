@@ -84,9 +84,11 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
   private showTarget(): void {
     const { shell, run, h } = this;
     const { cards, gates } = run!.target;
+    // Every card keeps room for the longest gate name, so the display and the arena stay the same size when a card lands.
+    const room = gates.map((g) => this.gateLabel(g)).reduce((a, b) => (b.length > a.length ? b : a));
     shell.hud.innerHTML = `
       <div id="target"><div>${this.mission(h.target)}<h2>${this.targetLine()}</h2></div></div>
-      <div id="counters" style="--cards:${cards.length}">${cards.map((c, i) => `<button type="button" class="counter slot" id="slot-${i}"><span class="slot-tag">${this.cardTag(c) || fill(h.card, { n: i + 1 })}</span><span class="slot-gate"></span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>
+      <div id="counters" style="--cards:${cards.length}">${cards.map((c, i) => `<button type="button" class="counter slot" id="slot-${i}"><span class="slot-tag">${this.cardTag(c) || fill(h.card, { n: i + 1 })}</span><span class="slot-gate" data-room="${room}"></span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}</div>
       ${shell.statusHtml()}`;
     cards.forEach((_, i) => ($(`#slot-${i}`).onclick = () => this.bring(i)));
     $('#pause').onclick = () => this.pause();
