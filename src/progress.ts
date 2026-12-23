@@ -47,7 +47,7 @@ export interface Save {
   world: WorldId;
   /** The worlds whose opening scene has been shown. */
   seen: WorldId[];
-  /** Cards built with no mistake, as "world/id". Like best times, they stay on this device and are not in the save code. */
+  /** Cards built with no mistake, as "world/id". The long save code holds them, the short one does not. */
   gold: string[];
   /** The day the last warm-up bonus was earned, counted from 1970. */
   bonusDay: number;

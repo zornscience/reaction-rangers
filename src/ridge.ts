@@ -1,5 +1,6 @@
 // The Reaction Ridge screen: Balance Bridge's heads-up display, cards and play.
 
+import { bridgeCall, type Call } from './calls.ts';
 import {
   ALL_EQUATIONS, RIDGE_STAGES, TYPES, classify, equationHtml, formulaHtml, pickEquations, tally, termHtml, type Equation, type ReactionType, type RidgeStage,
 } from './equations.ts';
@@ -86,6 +87,12 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
   private level(): void {
     this.short = { left: false, right: false };
     this.sag = 0;
+  }
+
+  /** Only once the table stops counting for the student. Before that, trying planks is the way to learn it. */
+  protected override call(): Call | null {
+    const { id } = this.run!.stage;
+    return id === 'burn' || id === 'units' ? bridgeCall(this.run!.target, this.shell.lang(), Math.random) : null;
   }
 
   protected targetLine(): string {

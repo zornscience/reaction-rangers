@@ -1,6 +1,7 @@
 // Progress as a code to copy or photograph, for a cleared Chromebook or another
 // device. The short code has 28 letters and numbers: stars, machines, XP, outfit
 // and longest streak. The long one adds every card and is meant to be pasted.
+// Once a card is gold, the long code also says which ones are.
 // Neither holds a name or a date. Best times stay on the device.
 //
 // The order of everything below is part of the format. Adding or moving a stage,
@@ -15,6 +16,8 @@ import { REGISTRY, WORLDS } from './registry.ts';
 const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const SHORT = 1;
 const LONG = 2;
+/** The long code, and after the cards which of them are gold. */
+const GOLD = 3;
 const XP_BITS = 16;
 const CHECK_BITS = 16;
 export const SHORT_LENGTH = 28;
@@ -34,6 +37,7 @@ export interface Loaded {
   goggles: string;
   bestStreak: number;
   cards: typeof CODE_CARDS;
+  gold: typeof CODE_CARDS;
 }
 
 /** A 16-bit checksum (CRC-16), so a mistyped letter is caught. */
@@ -48,7 +52,8 @@ const toBits = (n: number, size: number): number[] => Array.from({ length: size 
 export function makeCode(save: Save, withCards = false): string {
   const bits: number[] = [];
   const put = (n: number, size: number): void => void bits.push(...toBits(Math.min(n, 2 ** size - 1), size));
-  put(withCards ? LONG : SHORT, 4);
+  const withGold = withCards && save.gold.length > 0;
+  put(withGold ? GOLD : withCards ? LONG : SHORT, 4);
   for (const s of ALL_STAGES) put(save.stars[s] ?? 0, 2);
   for (const b of CODE_BOSSES) put(save.bosses[b] ?? 0, 2);
   put(save.xp, XP_BITS);
@@ -57,6 +62,7 @@ export function makeCode(save: Save, withCards = false): string {
   put(save.bestStreak, 6);
   if (withCards) {
     for (const { world, id } of CODE_CARDS) put(Number((world === 'atom' ? save.forms : save.found[world])?.includes(id) ?? false), 1);
+    if (withGold) for (const { world, id } of CODE_CARDS) put(Number(save.gold.includes(`${world}/${id}`)), 1);
     while ((bits.length + CHECK_BITS) % 5) bits.push(0);
   }
   bits.push(...toBits(checksum(bits), CHECK_BITS));
@@ -78,8 +84,8 @@ export function readCode(text: string): Loaded | null {
     return n;
   };
   const kind = take(4);
-  const long = Math.ceil((bitsBeforeCards() + CODE_CARDS.length + CHECK_BITS) / 5);
-  if (letters.length !== (kind === SHORT ? SHORT_LENGTH : kind === LONG ? long : -1)) return null;
+  const long = (lists: number): number => Math.ceil((bitsBeforeCards() + lists * CODE_CARDS.length + CHECK_BITS) / 5);
+  if (letters.length !== (kind === SHORT ? SHORT_LENGTH : kind === LONG ? long(1) : kind === GOLD ? long(2) : -1)) return null;
   if (checksum(bits) !== all.slice(-CHECK_BITS).reduce((n, b) => n * 2 + b, 0)) return null;
   const read = <K extends string>(ids: readonly K[]): Partial<Record<K, Stars>> =>
     Object.fromEntries(ids.map((id) => [id, take(2)] as const).filter(([, n]) => n > 0)) as Partial<Record<K, Stars>>;
@@ -89,7 +95,9 @@ export function readCode(text: string): Loaded | null {
   const coat = COATS[take(3)]?.id ?? 'white';
   const goggles = GOGGLES[take(3)]?.id ?? 'cyan';
   const bestStreak = take(6);
-  return { stars, bosses, xp, coat, goggles, bestStreak, cards: kind === LONG ? CODE_CARDS.filter(() => take(1) === 1) : [] };
+  const list = (): typeof CODE_CARDS => CODE_CARDS.filter(() => take(1) === 1);
+  const cards = kind === SHORT ? [] : list();
+  return { stars, bosses, xp, coat, goggles, bestStreak, cards, gold: kind === GOLD ? list() : [] };
 }
 const bitsBeforeCards = (): number => 4 + 2 * (ALL_STAGES.length + CODE_BOSSES.length) + XP_BITS + 3 + 3 + 6;
 
@@ -107,6 +115,7 @@ export function mergeCode(progress: Progress, code: Loaded, day = today()): void
     const list = world === 'atom' ? d.forms : (d.found[world] ??= []);
     if (!list.includes(id)) list.push(id);
   }
+  for (const { world, id } of code.gold) if (code.cards.some((c) => c.world === world && c.id === id)) progress.gild(world, id);
   // The outfit only changes on a device where nobody has picked one yet.
   const level = levelFor(d.xp);
   if (fresh && COATS.some((g) => g.id === code.coat && g.level <= level)) d.coat = code.coat;

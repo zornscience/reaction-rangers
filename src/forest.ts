@@ -1,5 +1,6 @@
 // The Bond Forest screen: Molecule Forge's heads-up display, cards and play.
 
+import { electronCall, type Call } from './calls.ts';
 import { formulaHtml } from './equations.ts';
 import { drawForestArena, drawForestScene } from './forestArt.ts';
 import { ForestSim, type ForestEvent } from './forestSim.ts';
@@ -71,6 +72,11 @@ export class ForestGame extends WorldGame<ForestStage, ForestTarget, ForestSim, 
     shell.layout();
     shell.resume();
     shell.say(`${this.targetLine().replace(/<[^>]+>/g, '')}. ${h.plan}`);
+  }
+
+  protected override call(): Call | null {
+    const t = this.run!.target;
+    return t.kind === 'lewis' ? electronCall(t.mol, this.shell.lang()) : null;
   }
 
   protected targetLine(): string {

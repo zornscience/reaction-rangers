@@ -1,6 +1,7 @@
 // The Ion Harbor screen: Formula Blaster's heads-up display, cards and play.
 // The page around it (menu, cards, input, sound, saving) comes in as a shell.
 
+import { ionCall, type Call } from './calls.ts';
 import { drawHarborArena, drawHarborScene, signSpot } from './harborArt.ts';
 import { HarborSim, SIDES, type HarborEvent } from './harborSim.ts';
 import { HARBOR, answer, balance, explainLabel, explainOver, overText, ionName, type HarborStrings } from './harborStrings.ts';
@@ -77,6 +78,10 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     shell.layout();
     shell.resume();
     shell.say(`${this.targetLine()}. ${h.plan}`);
+  }
+
+  protected override call(): Call | null {
+    return this.run!.stage.id === 'equal' ? null : ionCall(this.run!.target, this.shell.lang()); // there every ratio is 1 to 1
   }
 
   protected targetLine(): string {

@@ -21,6 +21,9 @@ export class Attempt<S, T> {
   misses = 0;
   /** Targets finished with no miss. */
   firstTry = 0;
+  /** Numbers asked for before a build, and how many were called right. */
+  asked = 0;
+  called = 0;
   /** Running total of ticks at the end of each target. */
   splits: number[] = [];
 
@@ -57,6 +60,14 @@ export class Attempt<S, T> {
   slip(): void {
     this.streak = 0;
     this.misses += 1;
+  }
+
+  /** A number called before the build. A wrong one costs the clean build and no heart. */
+  call(right: boolean, xp: number): void {
+    this.asked += 1;
+    if (!right) return this.slip();
+    this.called += 1;
+    this.xp += xp;
   }
 
   /** A right answer. `ticks` is the play time so far in this attempt. */

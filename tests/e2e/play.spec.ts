@@ -3,7 +3,7 @@
 // move goes through the browser's own input.
 
 import { expect, test, type Page } from '@playwright/test';
-import { STAGE_SECONDS, breather, keys, thumbs, type Hands } from './hands.ts';
+import { STAGE_SECONDS, breather, callIt, keys, thumbs, type Hands } from './hands.ts';
 
 interface Hook { sim: never; run: { target: unknown; index: number } | null; mode: string; botInput(sim: never, target: unknown): { dir: number; jumpHeld: boolean } }
 declare const rangers: Hook;
@@ -23,6 +23,7 @@ async function clearStage(page: Page, hands: Hands): Promise<void> {
     if (see) await hands.move(see.dir, see.jumpHeld);
     else {
       await hands.move(0, false);
+      if (await callIt(page, (sel) => page.locator(sel).click())) continue;
       // Read in one go: a built atom's card may close at any moment.
       const now = await page.evaluate(() => ({ title: document.querySelector('#card-title')?.textContent ?? '', ended: !!document.querySelector('#card #again') }));
       if (/^(Stage clear|Etapa completada)/.test(now.title)) return;

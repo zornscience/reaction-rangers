@@ -30,12 +30,13 @@ Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spa
 - **Counting stages** (Ion Harbor, Reaction Ridge, Mole Mines 1, Lewis structures): one piece too many, or a wrong ion, starts a countdown. Reach the glowing pad in time and only that part is cleared. Too late costs a heart. The rule is in `src/judge.ts`. Atom City has its own copy in `src/sim.ts`.
 - **Sorting and conversion stages:** a wrong card or factor comes straight back with the reason. The first one on a tray or cart is a free warning, and each one after it costs a heart.
 - **Stages with a Check button:** molecular shapes, polarity, covalent names and periodic trends. There the answer is a setting or an order, and turning a dial until the game moved on would be a way around the question.
-- **Limits of this:** a student can still add one piece at a time and wait to see whether the game moves on. A clean build is what earns stars and gold cards.
+- **Call it before you build.** In the counting stages, from the second target on, a card asks for one number first: the neutrons, the ratio of the ions, a coefficient, the atoms of one element, or the valence electrons. A right call earns 5 XP. A wrong one shows the rule without the number and costs the clean build, never a heart, so adding pieces until the game moves on no longer earns three stars or gold. The stage results say how many calls were right. The questions are in `src/calls.ts`.
+- **Stages without a call:** Ion Harbor 1, where every ratio is 1 to 1, and Reaction Ridge 1 and 2, where the table counts for the student and trying planks is how balancing is learned.
 
 ## Rewards
 
 - Right steps in a row build a combo with rising notes. It changes nothing but the show.
-- A card turns gold when it is built with no mistake. Gold cards stay on the device and are not in save codes.
+- A card turns gold when it is built with no mistake, and the call before it was right. The long save code holds gold cards. The 28-letter one has no room for them.
 - Lab coats open at levels up to 13. There are eight, the most the save code can hold.
 - The first warm-up of a day earns 50 extra XP. A missed day costs nothing.
 - The large button on the menu opens the next stage without a star.
@@ -47,7 +48,7 @@ Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spa
 - **A world is restored** with a star on all four stages and its machine repaired. The main story moves on at two, four, six and nine worlds. With all nine, the final battle opens: two questions from every world, then the ending.
 - **Warm-Up Mission:** five mixed questions from stages already played, with no hearts, no scenes and no clock pressure.
 - **Tune-ups:** a stage not practiced for three weeks shows a wrench. Playing it, or a right answer in a warm-up, takes care of it. Warm-ups ask about those stages first.
-- **Save codes:** 28 letters and numbers hold the stars, repaired machines, XP, outfit and longest streak. A longer code, meant for copy and paste, also holds the cards. Neither holds a name or a date. Loading a code keeps the better result of each kind. Best times stay on the device. Codes can be shared, so stars and XP should not count as a grade.
+- **Save codes:** 28 letters and numbers hold the stars, repaired machines, XP, outfit and longest streak. A longer code, meant for copy and paste, also holds the cards and which of them are gold. Neither holds a name or a date. Loading a code keeps the better result of each kind. Best times stay on the device. Codes can be shared, so stars and XP should not count as a grade.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -330,6 +331,7 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/config.ts`: the game's name, and whether molar masses are rounded, each in one place.
 - `src/chem.ts`: elements, stages, targets and the check. No display code.
 - `src/sim.ts`: the arena in fixed 1/60 s steps. `src/run.ts`: one attempt at a stage.
+- `src/calls.ts`: the number asked for before a build.
 - `src/judge.ts`: judges a build while it is being made, with the countdown and the pad. `src/goals.ts`: the goal, the controls line and what costs a heart, for every stage.
 - `src/ionic.ts`: ions, compounds, formulas, look-alikes and the cargo check. No display code.
 - `src/harborSim.ts`: the dock in fixed steps. `src/harbor.ts`: its screen and cards. `src/harborArt.ts`: its pictures. `src/harborStrings.ts`: its words, in both languages.
