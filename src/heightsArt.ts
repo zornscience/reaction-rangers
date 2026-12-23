@@ -5,7 +5,7 @@ import { drawScenery } from './scenery.ts';
 
 import { drawPops, drawZorn, gremlin, spark, sprite, type Ctx, type Look, type Pose } from './art.ts';
 import { INK, blank, ditherSky, pixelDisc } from './backdrop.ts';
-import { ORDER, SIDES, atom, level, type Sub } from './electrons.ts';
+import { SIDES, atom, level, type Sub } from './electrons.ts';
 import { SEND, TUBES, type HeightsSim } from './heightsSim.ts';
 import { LOUIE_FOLLOW_GAP, drawLouie } from './louie.ts';
 import { FLOOR, PLAYER, seeded } from './sim.ts';
@@ -14,10 +14,10 @@ const SLIDE = { far: 3, near: 7 };
 const DUSK = ['#2a1b5c', '#4a2a7a', '#7a3a86', '#b04f80', '#e07a6c', '#f8b46a'];
 const GOLD = '#ffcf3f';
 /** Colours of the sublevels: lit wall and trim. */
-const KIND: Record<string, readonly [string, string]> = { s: ['#2f6fb0', '#8fd0ff'], p: ['#2c7a5c', '#8df0b8'], d: ['#8a4a86', '#f0a8e6'] };
+export const KIND: Record<string, readonly [string, string]> = { s: ['#2f6fb0', '#8fd0ff'], p: ['#2c7a5c', '#8df0b8'], d: ['#8a4a86', '#f0a8e6'] };
 
-type Paint = (color: string, x: number, y: number, w: number, h: number) => void;
-const painter = (g: Ctx): Paint => (color, x, y, w, h) => {
+export type Paint = (color: string, x: number, y: number, w: number, h: number) => void;
+export const painter = (g: Ctx): Paint => (color, x, y, w, h) => {
   g.fillStyle = color;
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 };
@@ -26,9 +26,6 @@ const painter = (g: Ctx): Paint => (color, x, y, w, h) => {
 
 /** The ledge over Mr. Zorn's head where the stations are. */
 const ledgeY = (floor: number): number => floor - 64;
-/** The height of one floor of the tower, and the bottom of the first. */
-const storey = (floor: number, levels: number): number => Math.min(34, Math.floor((ledgeY(floor) - 40) / levels));
-export const roomY = (floor: number, levels: number, n: number): number => ledgeY(floor) - 4 - storey(floor, levels) * (n - 1) - Math.floor(storey(floor, levels) / 2);
 /** The middle of the signs on the ledge. */
 export const plateY = (floor: number): number => ledgeY(floor) - 9;
 /** The middle of the rooftop sign. */
@@ -142,7 +139,7 @@ function pad(box: Paint, x: number, w: number, floor: number, near: boolean): vo
 }
 
 /** An electron: a small bright ball. */
-const ball = (): HTMLCanvasElement => sprite('tower-electron', 9, 9, (set) => {
+export const ball = (): HTMLCanvasElement => sprite('tower-electron', 9, 9, (set) => {
   for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
     const d = Math.hypot(x, y);
     if (d < 4.5) set(x + 4, y + 4, d > 3.4 ? INK : x + y < -2 ? '#e8f8ff' : x + y > 3 ? '#2f7fd0' : '#6fc0ff');
@@ -150,7 +147,7 @@ const ball = (): HTMLCanvasElement => sprite('tower-electron', 9, 9, (set) => {
 });
 
 /** The arrow for one electron in a room. Its direction is the spin. */
-function arrow(box: Paint, x: number, y: number, tall: number, up: boolean, color: string): void {
+export function arrow(box: Paint, x: number, y: number, tall: number, up: boolean, color: string): void {
   const top = y - Math.floor(tall / 2);
   box(INK, x - 1, top - 1, 4, tall + 2);
   box(color, x, top, 2, tall);
@@ -158,46 +155,6 @@ function arrow(box: Paint, x: number, y: number, tall: number, up: boolean, colo
     const row = up ? top + i : top + tall - 1 - i;
     box(color, x - i, row, 1, 2);
     box(color, x + 1 + i, row, 1, 2);
-  }
-}
-
-function drawRooms(ctx: Ctx, box: Paint, sim: HeightsSim, look: HeightsLook): void {
-  const floor = sim.floorY;
-  const levels = level(sim.rooms[sim.rooms.length - 1]!.sub);
-  const tall = storey(floor, levels);
-  const [first, last] = [sim.stations[0]!, sim.stations[sim.stations.length - 1]!];
-  const left = first.x - first.w / 2 - (sim.w > 400 ? 24 : 14);
-  const width = last.x + last.w / 2 + 8 - left;
-  const top = roomY(floor, levels, levels) - Math.ceil(tall / 2) - 3;
-  wall(box, left, width, top, floor);
-  for (let n = 1; n <= levels; n++) {
-    const y = roomY(floor, levels, n) + Math.ceil(tall / 2);
-    box('#4a3266', left + 2, y - 1, width - 4, 2);
-  }
-  sim.rooms.forEach((r, i) => {
-    const { x, w } = sim.stations[r.col]!;
-    const y = roomY(floor, levels, level(r.sub));
-    const [high, half] = [tall - 5, w / 2];
-    const n = sim.slots[i]! - (sim.sending > 0 && sim.sentTo === i ? 1 : 0);
-    const [lit, trim] = KIND[r.sub[1]!]!;
-    const next = !look.cheer && sim.stations[r.col] === sim.stations[sim.near] && sim.slotFor(r.col) === i;
-    box(next ? GOLD : INK, x - half, y - high / 2 - 1, w, high + 2);
-    box(n ? lit : '#1d1638', x - half + 1, y - high / 2, w - 2, high);
-    if (n) box(trim, x - half + 1, y - high / 2, w - 2, 1);
-    const color = sim.base[i]! > 0 ? '#c3d2ea' : '#ffffff';
-    const long = Math.min(15, high - 5);
-    if (n === 1) arrow(box, x - 7, y, long, true, color);
-    if (n === 2) {
-      arrow(box, x - 7, y, long, true, color);
-      arrow(box, x + 5, y, long, false, color);
-    }
-  });
-  sim.stations.forEach((s, i) => pad(box, s.x, s.w, floor, !look.cheer && i === sim.near));
-  if (sim.sending > 0 && sim.sentTo >= 0) {
-    const r = sim.rooms[sim.sentTo]!;
-    const k = 1 - sim.sending / SEND;
-    const from = ledgeY(floor);
-    ctx.drawImage(ball(), sim.stations[r.col]!.x - 4, Math.round(from + (roomY(floor, levels, level(r.sub)) - from) * k) - 4);
   }
 }
 
@@ -320,8 +277,7 @@ export function drawHeightsArena(ctx: Ctx, sim: HeightsSim, look: HeightsLook): 
   const me = Math.round(sim.x + PLAYER.w / 2);
   ctx.imageSmoothingEnabled = false;
   drawCity(ctx, w, h, look.calm ? 0 : me / w - 0.5);
-  if (sim.mode === 'orbitals') drawRooms(ctx, box, sim, look);
-  else if (sim.mode === 'shorthand') drawTubes(ctx, box, sim, look);
+  if (sim.mode === 'shorthand') drawTubes(ctx, box, sim, look);
   else if (sim.mode === 'valence') drawSign(ctx, box, sim, look);
   else drawStands(box, sim, look);
   drawStreet(ctx, h);
@@ -377,14 +333,4 @@ export function drawHeightsScene(ctx: Ctx, w: number, h: number, look: Pick<Look
   ctx.drawImage(ball(), Math.round(half * 0.3), Math.round(floor * 0.55));
   drawZorn(ctx, half * 0.13, floor + 2, 1, 'thumb', look.coat, look.goggles);
   drawLouie(ctx, half * 0.13 + LOUIE_FOLLOW_GAP, floor + 3, 1, 'bark');
-}
-
-/** Where the name of each sublevel goes in the tower. */
-export function subLabels(sim: HeightsSim): { sub: Sub; x: number; y: number }[] {
-  const levels = level(sim.rooms[sim.rooms.length - 1]!.sub);
-  return ORDER.filter((s) => sim.rooms.some((r) => r.sub === s)).map((sub) => {
-    const { x, w } = sim.stations[sim.rooms.find((r) => r.sub === sub)!.col]!;
-    // Beside the first room of the sublevel, in the gap the tower leaves for it.
-    return { sub, x: x - w / 2 - (sim.w > 400 ? 12 : 6), y: roomY(sim.floorY, levels, level(sub)) };
-  });
 }

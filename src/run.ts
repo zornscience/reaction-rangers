@@ -8,6 +8,8 @@ export const HEARTS = 3;
 /** The scoring every mode shares. A mode decides what a right answer is. */
 export class Attempt<S, T> {
   stage: S;
+  /** False where a build is judged as it is made, with no Check button. */
+  checked = true;
   targets: T[];
   index = 0;
   hearts = HEARTS;
@@ -78,4 +80,6 @@ export class Attempt<S, T> {
   }
 }
 
-export class Run extends Attempt<Stage, Target> {}
+export class Run extends Attempt<Stage, Target> {
+  override checked = false;
+}

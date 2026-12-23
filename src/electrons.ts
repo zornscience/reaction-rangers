@@ -73,7 +73,6 @@ const total = (c: Config): number => Object.values(c).reduce((a, b) => a + b, 0)
 export type FillMistake =
   | { mistake: 'over'; sub: Sub }
   | { mistake: 'order'; open: Sub; later: Sub }
-  | { mistake: 'hund'; sub: Sub }
   | { mistake: 'many' | 'few'; have: number };
 export type Checked<M> = { ok: true } | ({ ok: false } & M);
 
@@ -88,34 +87,33 @@ export function checkConfig(z: number, have: Config): Checked<FillMistake> {
   return n === z ? { ok: true } : { ok: false, mistake: n > z ? 'many' : 'few', have: n };
 }
 
-export interface Room {
-  sub: Sub;
-  /** The column of the tower: 0 is s, 1 to 3 are p, 4 to 8 are d. */
-  col: number;
-}
+// Placing electrons one at a time ------------------------------------------------
 
-/** The rooms of the tower. The low tower has levels 1 to 3 without 3d. */
-export function roomsFor(z: number): Room[] {
-  const subs: Sub[] = z > 18 ? ['1s', '2s', '2p', '3s', '3p', '3d', '4s', '4p'] : ['1s', '2s', '2p', '3s', '3p'];
-  return subs.flatMap((sub) => Array.from({ length: orbitals(sub) }, (_, i) => ({ sub, col: (sub[1] === 's' ? 0 : sub[1] === 'p' ? 1 : 4) + i })));
-}
+/** The orbitals above an atom's noble gas core, lowest energy first. The last sublevel is often one too far. */
+export const climbFor = (z: number): Sub[] => (z <= 10 ? ['1s', '2s', '2p'] : z <= 18 ? ['3s', '3p', '4s'] : ['4s', '3d', '4p']);
 
-/** Electrons in each room when the first `z` are where they belong. */
-export function housed(rooms: readonly Room[], z: number): number[] {
-  const config = fillUp(z);
-  const seen: Partial<Record<Sub, number>> = {};
-  return rooms.map(({ sub }) => spread(sub, config[sub] ?? 0)[(seen[sub] = (seen[sub] ?? -1) + 1)]!);
-}
+export type Spin = 'up' | 'down';
+export type PlaceMistake =
+  /** A lower sublevel still has room. */
+  | { mistake: 'order'; open: Sub; at: Sub }
+  /** Another orbital of the sublevel is still empty. */
+  | { mistake: 'hund'; at: Sub }
+  /** Two electrons in one orbital with the same spin. */
+  | { mistake: 'spin'; at: Sub };
+/** `full` and `first` are nudges, not mistakes: no room left, and the custom of drawing the first arrow up. */
+export type Placed = 'ok' | 'full' | 'first' | PlaceMistake;
 
-/** Check an orbital diagram. Which room of a sublevel is used first does not matter. */
-export function checkRooms(z: number, rooms: readonly Room[], have: readonly number[]): Checked<FillMistake> {
-  const config: Config = {};
-  rooms.forEach((r, i) => (config[r.sub] = (config[r.sub] ?? 0) + have[i]!));
-  for (const sub of ORDER) {
-    const inside = have.filter((_, i) => rooms[i]!.sub === sub);
-    if (inside.includes(2) && inside.includes(0)) return { ok: false, mistake: 'hund', sub };
+/** May the next electron go into orbital `i`? `subs` names the sublevel of each orbital and `have` its electrons. */
+export function checkPlace(subs: readonly Sub[], have: readonly number[], i: number, spin: Spin): Placed {
+  const at = subs[i]!;
+  if (have[i] === 2) return 'full';
+  const open = ORDER.slice(0, ORDER.indexOf(at)).find((s) => subs.some((x, k) => x === s && have[k]! < 2));
+  if (open) return { mistake: 'order', open, at };
+  if (have[i] === 1) {
+    if (subs.some((s, k) => s === at && have[k] === 0)) return { mistake: 'hund', at };
+    return spin === 'down' ? 'ok' : { mistake: 'spin', at };
   }
-  return checkConfig(z, config);
+  return spin === 'up' ? 'ok' : 'first';
 }
 
 // Valence electrons -----------------------------------------------------------
@@ -130,17 +128,14 @@ export function outer(z: number): Config {
   return Object.fromEntries(Object.entries(config).filter(([s]) => level(s as Sub) === top));
 }
 
-export type DotMistake = { mistake: 'part' | 'many' | 'few' | 'pairs'; have: number };
+export type DotMistake = { mistake: 'many' | 'few' | 'pairs'; have: number };
 
 export function checkDots(a: Atom, dots: readonly number[]): Checked<DotMistake> {
   const have = dots.reduce((x, y) => x + y, 0);
   const want = valence(a);
-  if (have !== want) {
-    // Two s electrons and the rest p: stopping at either one is counting part of the level.
-    const mistake = want > 2 && (have === want - 2 || have === 2) ? 'part' : have > want ? 'many' : 'few';
-    return { ok: false, mistake, have };
-  }
-  return dots.includes(2) && dots.includes(0) ? { ok: false, mistake: 'pairs', have } : { ok: true };
+  if (have > want) return { ok: false, mistake: 'many', have };
+  if (dots.includes(2) && dots.includes(0)) return { ok: false, mistake: 'pairs', have };
+  return have === want ? { ok: true } : { ok: false, mistake: 'few', have };
 }
 
 // Trends ----------------------------------------------------------------------

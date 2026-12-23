@@ -3,7 +3,7 @@
 // and knows nothing about the page.
 
 import {
-  SIDES, atom, fillUp, housed, placeDots, roomsFor, scramble, valence, type Config, type HeightsStage, type HeightsStageId, type Room, type Sub, type Target,
+  SIDES, atom, fillUp, holds, placeDots, scramble, valence, type Config, type HeightsStage, type HeightsStageId, type Sub, type Target,
 } from './electrons.ts';
 import { DT } from './loop.ts';
 import { FLOOR, PLAYER, clamp, type SimInput } from './sim.ts';
@@ -11,10 +11,8 @@ import { FLOOR, PLAYER, clamp, type SimInput } from './sim.ts';
 const GREMLIN_Y = 30;
 /** Seconds one electron takes to go up. */
 export const SEND = 0.14;
-/** Holding the button sends more after this many seconds, in the shorthand stage. */
+/** Holding the button sends one more each time this many seconds pass, in the shorthand stage. Slow enough to let go in time. */
 const HOLD = 0.3;
-/** Most electrons one tube can hold. More than any sublevel takes, so seven in 2p is a mistake the student can make. */
-export const TUBE_MAX = 12;
 /** The tubes of the shorthand stage by energy level. Which one fills first is for the student to know. */
 export const TUBES: readonly Sub[] = ['1s', '2s', '2p', '3s', '3p', '3d', '4s'];
 
@@ -30,7 +28,7 @@ export interface Bolt {
 }
 
 export type HeightsEvent =
-  /** `slot` is a room, a tube or a side of the symbol. */
+  /** `slot` is a tube or a side of the symbol. */
   | { kind: 'send'; slot: number; x: number; y: number }
   | { kind: 'full'; x: number; y: number }
   | { kind: 'grab' | 'put'; x: number; y: number }
@@ -44,14 +42,10 @@ export class HeightsSim {
   running = false;
   hurt = 0;
   safe = 0;
-  readonly mode: HeightsStageId;
+  readonly mode: Exclude<HeightsStageId, 'orbitals'>;
   stations: Station[] = [];
-  /** The rooms of the tower, in the orbital stage only. */
-  rooms: Room[] = [];
-  /** Electrons in each room, tube or side. */
+  /** Electrons in each tube or side. */
   slots: number[] = [];
-  /** Electrons that were there from the start and stay. */
-  base: number[] = [];
   /** Trend stage: the atoms as they stand, and the place of the one he is holding. */
   order: string[] = [];
   held: number | null = null;
@@ -76,7 +70,7 @@ export class HeightsSim {
 
   constructor(stage: HeightsStage, target: Target, w: number, h: number, rng: () => number, speed = 1) {
     this.stage = stage;
-    this.mode = stage.id;
+    this.mode = stage.id as HeightsSim['mode']; // the orbital stage has its own arena, in climbSim.ts
     this.w = w;
     this.h = h;
     this.rng = rng;
@@ -102,10 +96,7 @@ export class HeightsSim {
   }
 
   setTarget(t: Target): void {
-    const { z } = atom(t.atoms[0]!);
-    this.rooms = this.mode === 'orbitals' ? roomsFor(z) : [];
-    this.base = this.mode === 'orbitals' ? housed(this.rooms, t.core) : (this.mode === 'shorthand' ? TUBES : SIDES).map(() => 0);
-    this.slots = [...this.base];
+    this.slots = (this.mode === 'shorthand' ? TUBES : SIDES).map(() => 0);
     this.order = this.mode === 'trends' ? scramble(t, this.rng) : [];
     this.held = null;
     this.bolts = [];
@@ -118,16 +109,6 @@ export class HeightsSim {
 
   private place(): void {
     const { w } = this;
-    const wide = w > 400;
-    if (this.mode === 'orbitals') {
-      const box = wide ? 30 : 24;
-      const [inside, between] = [2, wide ? 26 : 13];
-      const cols = Math.max(...this.rooms.map((r) => r.col)) + 1;
-      const xs = Array.from({ length: cols }, (_, c) => c * (box + inside) + (c > 0 ? between : 0) + (c > 3 ? between : 0) + box / 2);
-      const left = Math.round((w - xs[cols - 1]! - box / 2) / 2);
-      this.stations = xs.map((x) => ({ x: left + x, w: box }));
-      return;
-    }
     const [n, most] = this.mode === 'shorthand' ? [TUBES.length, 52] : this.mode === 'valence' ? [4, 92] : [this.order.length, 84];
     const pitch = Math.min(most, (w - 20) / n);
     this.stations = Array.from({ length: n }, (_, i) => ({ x: Math.round(w / 2 + (i - (n - 1) / 2) * pitch), w: Math.round(Math.min(pitch - 6, 54)) }));
@@ -144,32 +125,10 @@ export class HeightsSim {
     this.place();
   }
 
-  /** Where the next electron from a station goes, or null when there is no space. A full room sends it one level up. */
-  slotFor(station: number): number | null {
-    if (this.mode === 'orbitals') {
-      const i = this.rooms.findIndex((r, k) => r.col === station && this.slots[k]! < 2);
-      return i < 0 ? null : i;
-    }
-    return this.slots[station]! < (this.mode === 'shorthand' ? TUBE_MAX : 2) ? station : null;
-  }
-
-  /** The electron that comes back from a station: the last one up. */
-  private lastAt(station: number): number {
-    if (this.mode !== 'orbitals') return this.slots[station]! > this.base[station]! ? station : -1;
-    return this.rooms.reduce((last, r, k) => (r.col === station && this.slots[k]! > this.base[k]! ? k : last), -1);
-  }
-
-  get canTake(): boolean {
-    return this.mode !== 'trends' && this.lastAt(this.near) >= 0;
-  }
-
-  /** Bring one electron back from the station he is at. Costs nothing. */
-  take(): boolean {
-    if (this.mode === 'trends') return false;
-    const i = this.lastAt(this.near);
-    if (i < 0) return false;
-    this.slots[i]! -= 1;
-    return true;
+  /** Send the last electron back to the street. */
+  undo(slot: number): void {
+    this.slots[slot]! -= 1;
+    this.sending = 0;
   }
 
   step(input: SimInput): void {
@@ -189,7 +148,8 @@ export class HeightsSim {
     this.safe = Math.max(0, this.safe - DT);
     this.sending = Math.max(0, this.sending - DT);
     this.heldFor = input.jumpHeld ? this.heldFor + DT : 0;
-    const again = this.mode === 'shorthand' && this.heldFor > HOLD && input.dir === 0;
+    // Holding never goes past what a sublevel can take. That mistake needs a press of its own.
+    const again = this.mode === 'shorthand' && this.heldFor > HOLD && input.dir === 0 && this.slots[this.near]! < holds(TUBES[this.near]!);
     if ((input.jumpPressed || again) && this.sending === 0 && this.hurt === 0) this.act();
     const dir = this.hurt > 0 || this.sending > 0 ? 0 : input.dir;
     this.running = dir !== 0;
@@ -198,6 +158,7 @@ export class HeightsSim {
   }
 
   private act(): void {
+    this.heldFor = 0;
     const { near } = this;
     const { x } = this.stations[near]!;
     const y = this.floorY - 60;
@@ -213,15 +174,15 @@ export class HeightsSim {
       }
       return;
     }
-    const slot = this.slotFor(near);
-    if (slot === null) {
-      if (this.heldFor <= HOLD) this.events.push({ kind: 'full', x, y });
+    // A side holds two dots. A tube takes too many, so 2p with seven is a mistake the student can make.
+    if (this.mode === 'valence' && this.slots[near] === 2) {
+      this.events.push({ kind: 'full', x, y });
       return;
     }
-    this.slots[slot]! += 1;
+    this.slots[near]! += 1;
     this.sending = SEND;
-    this.sentTo = slot;
-    this.events.push({ kind: 'send', slot, x, y });
+    this.sentTo = near;
+    this.events.push({ kind: 'send', slot: near, x, y });
   }
 
   private moveGremlin(): void {
@@ -257,7 +218,11 @@ export class HeightsSim {
   }
 
   private jolt(): boolean {
-    if (this.mode !== 'trends') return this.take();
+    if (this.mode !== 'trends') {
+      if (this.slots[this.near] === 0) return false;
+      this.slots[this.near]! -= 1;
+      return true;
+    }
     this.held = null;
     const { near, order } = this;
     const other = near === 0 ? 1 : near - 1;
@@ -270,8 +235,19 @@ export class HeightsSim {
 export function solution(sim: HeightsSim, t: Target): number[] {
   const a = atom(t.atoms[0]!);
   if (sim.mode === 'trends') return [];
-  if (sim.mode === 'orbitals') return housed(sim.rooms, a.z);
   if (sim.mode === 'valence') return placeDots(valence(a));
   const config = fillUp(a.z);
   return TUBES.map((s) => config[s] ?? 0);
+}
+
+/** What the last electron did, sent to `slot`: one too many for that sublevel or side, the last one needed, or neither. */
+export function judge(sim: HeightsSim, t: Target, slot: number): 'over' | 'built' | null {
+  const { mode, slots } = sim;
+  const goal = solution(sim, t);
+  const sum = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0);
+  /** The four sides of a symbol fill one by one before any of them takes a pair. */
+  const group = slots.flatMap((_, i) => (mode === 'valence' || i === slot ? [i] : []));
+  const early = mode === 'valence' && slots[slot] === 2 && group.some((i) => slots[i] === 0);
+  if (early || sum(group.map((i) => slots[i]!)) > sum(group.map((i) => goal[i]!))) return 'over';
+  return sum(slots) === sum(goal) ? 'built' : null;
 }
