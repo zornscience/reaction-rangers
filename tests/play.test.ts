@@ -114,7 +114,7 @@ describe('overloads and finished atoms', () => {
       for (let i = 0; i < 60 * 1.5; i++) sim.step(STILL); // time to read the first one
       let t = 0;
       while (sim.overload && t++ < 600) sim.step({ ...STILL, dir: pad.x > sim.x + PLAYER.w / 2 ? 1 : -1 });
-      expect([kinds(sim), sim.halt, sim.started, sim.counts]).toEqual([['cleared'], null, false, { p: 0, n: 0, e: 0 }]);
+      expect([kinds(sim), sim.halt, sim.started, sim.counts]).toEqual([['cleared'], null, true, { p: 0, n: 0, e: 0 }]);
     }
   });
 

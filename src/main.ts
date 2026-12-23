@@ -9,7 +9,7 @@ import { BattleGame, DAILY_BONUS } from './battleGame.ts';
 import { BayGame } from './bay.ts';
 import {
   ELEMENTS, STAGES, chargeOnSymbol, chargeText, elementFor, formId, isRadioactive, pickTargets, solve,
-  type Lang, type Counts, type Particle, type StageId, type Target,
+  type Lang, type Particle, type StageId, type Target,
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
 import { ForestGame } from './forest.ts';
@@ -76,9 +76,6 @@ const q = (): (typeof QUEST)['en'] => QUEST[lang];
 let sim: Sim | null = null;
 let run: Run | null = null;
 let stageIndex = 0;
-/** The counts at the last overload, and the rule shown after its atom was cleared. */
-let had: Counts = { p: 0, n: 0, e: 0 };
-let padHint = '';
 let ticks = 0; // play time of this attempt, over all its targets
 let louie = new Louie(0);
 let pops: Pop[] = [];
@@ -488,7 +485,11 @@ function mute(): void {
 
 // Cards ---------------------------------------------------------------------
 
-/** Leave a card by itself after the time it takes to read, shown as the button filling up. A press anywhere else on the card keeps it open. */
+/**
+ * Leave a card by itself after the time it takes to read, shown as the button filling up.
+ * A press anywhere else on the card keeps it open, but not in the first moment: a thumb still
+ * playing when the card comes up would otherwise hold it there.
+ */
 function leaveSoon(go: () => void): void {
   const words = card.textContent!.trim().split(/\s+/).length;
   const wait = Math.max(card.querySelector('.levelup') ? 5000 : 3000, Math.min(9000, 1200 + words * 160));
@@ -496,8 +497,9 @@ function leaveSoon(go: () => void): void {
   main?.style.setProperty('--wait', `${wait}ms`);
   main?.classList.add('filling');
   moveOn = setTimeout(go, wait);
+  const opened = performance.now();
   card.onpointerdown = (e) => {
-    if ((e.target as HTMLElement).closest('button')) return;
+    if (performance.now() - opened < 600 || (e.target as HTMLElement).closest('button')) return;
     clearTimeout(moveOn);
     main?.classList.remove('filling');
   };
@@ -616,7 +618,6 @@ function beginTarget(): void {
   sim!.setTarget(run!.target);
   pops = [];
   cheer = false;
-  padHint = '';
   showTarget();
   layout();
   resume();
@@ -678,10 +679,7 @@ function updateHud(): void {
     counter.disabled = fixed || n === 0;
     counter.classList.toggle('locked', locked);
   }
-  if (sim.overload) had = { ...sim.counts };
-  else if (sim.started) padHint = '';
-  if (padHint) updateStatus(run, ticks, `${s().cleared} ${padHint}`, 'hint');
-  else if (sim.overload) {
+  if (sim.overload) {
     updateStatus(run, ticks, '');
     showCountdown(sim.overload, overloadText(sim.overload.type));
   } else if (!played) updateStatus(run, ticks, controlsHtml(GOALS[lang][run.stage.id], s().move, false));
@@ -784,10 +782,7 @@ function onEvent(e: SimEvent): void {
       say(`${overloadText(e.type)} ${s().particles[e.type]}: ${sim!.counts[e.type]}.`);
       break;
     case 'cleared':
-      padHint = tooMany(run!.target, had, e.type, lang, run!.misses > 1).join(' ');
       sfx.play('toss');
-      input.clearAll(); // so a key still held from the run does not hide the hint
-      say(`${s().cleared} ${padHint}`);
       break;
     case 'late':
       ranOut(e.type);

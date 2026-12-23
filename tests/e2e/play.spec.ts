@@ -76,15 +76,15 @@ test.describe('laptop, keyboard, English', () => {
       await expect(page.locator('#plan')).toContainText('Too many protons! Reach the glowing pad or lose a heart.');
       await expect(page.locator('#fuse')).toHaveText(/^[2-5]$/);
     };
-    // In time: no card and no heart lost, and the rule stays up until the next move.
+    // In time: the counters go back to zero and play goes on, with no card, no message and no heart lost.
     await tooMany();
     const key = await page.evaluate(() => { const sim = rangers.sim as { x: number; overload: { x: number } }; return sim.overload.x > sim.x ? 'ArrowRight' : 'ArrowLeft'; });
     await page.keyboard.down(key);
-    await expect(page.locator('#plan')).toContainText('Cleared. Protons decide the element');
-    await page.waitForTimeout(300);
-    await expect(page.locator('#plan')).toBeVisible();
-    await page.keyboard.up(key);
     await expect(page.locator('#count-p')).toHaveText('0');
+    await expect(page.locator('#plan')).toBeHidden();
+    await expect(page.locator('#overlay')).toBeHidden();
+    expect(await page.evaluate(() => (rangers.sim as { started: boolean }).started)).toBe(true);
+    await page.keyboard.up(key);
     await expect(page.locator('#hearts')).toHaveAttribute('aria-label', /^3 /);
     for (const left of [2, 1]) {
       await tooMany();
@@ -117,6 +117,31 @@ test.describe('laptop, keyboard, English', () => {
     }
     await tooMany();
     await expect(page.locator('#card-title')).toHaveText('Out of hearts', { timeout: 9000 });
+  });
+
+  test('a press as the card comes up does not hold it, and a later one does', async ({ page }) => {
+    await page.goto('?lang=en');
+    await page.click('#stage-0');
+    await page.waitForTimeout(420);
+    await page.click('#go');
+    // Build the first atom at once, and press the card's title after `wait` ms.
+    const build = (wait: number) => page.evaluate(async (ms) => {
+      const { sim, run, solve } = rangers as unknown as { sim: { counts: unknown; halt: unknown; started: boolean; events: unknown[] }; run: { target: unknown }; solve(t: unknown): unknown };
+      sim.counts = solve(run.target);
+      sim.started = true;
+      sim.halt = 'built';
+      sim.events.push({ kind: 'built' });
+      while (!document.querySelector('#card #next')) await new Promise(requestAnimationFrame);
+      await new Promise((done) => setTimeout(done, ms));
+      document.querySelector('#card-title')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    }, wait);
+    await build(100);
+    await expect(page.locator('#next')).toHaveClass(/filling/);
+    await expect(page.locator('.calls')).toBeVisible({ timeout: 12000 }); // on to the second atom by itself
+    await callIt(page, (sel) => page.locator(sel).click());
+    await expect(page.locator('#overlay')).toBeHidden();
+    await build(900);
+    await expect(page.locator('#next')).not.toHaveClass(/filling/);
   });
 
   test('pauses, and Escape resumes', async ({ page }) => {
