@@ -59,10 +59,16 @@ export function botInput(sim: Sim, target: Target): SimInput {
   return { dir, jumpHeld: jump || sim.vy < 0, jumpPressed: jump };
 }
 
-/** A scripted player for the dock. It never hooks a wrong ion, so a wrong launch in a test is the game's fault. */
+/** One too many: run for the pad. In a browser a press can land late, so even a careful player slips. */
+const toPad = (sim: { judge: { overload: { x: number } | null } }, me: number): SimInput | null =>
+  (sim.judge.overload ? { dir: sim.judge.overload.x > me ? 1 : -1, jumpHeld: false, jumpPressed: false } : null);
+
+/** A scripted player for the dock. It never aims at a wrong ion. */
 export function harborInput(sim: HarborSim, target: Compound): SimInput {
   const need = ratio(target);
   const me = sim.x + PLAYER.w / 2;
+  const run = toPad(sim, me);
+  if (run) return run;
   const go = (dir: -1 | 0 | 1, shoot = false): SimInput => ({ dir, jumpHeld: shoot, jumpPressed: shoot });
   if (!sim.started) return go(me < sim.w / 2 ? 1 : -1);
   const danger = sim.sparks.find((s) => Math.abs(s.x - me) < 24 && s.y > sim.floorY - PLAYER.h - 70);
@@ -82,6 +88,8 @@ export function harborInput(sim: HarborSim, target: Compound): SimInput {
 /** A scripted player for the gorge. It lays only planks the answer needs. */
 export function ridgeInput(sim: RidgeSim, eq: Equation): SimInput {
   const me = sim.x + PLAYER.w / 2;
+  const run = toPad(sim, me);
+  if (run) return run;
   const go = (dir: -1 | 0 | 1, lay = false): SimInput => ({ dir, jumpHeld: lay, jumpPressed: lay });
   const danger = sim.rocks.find((r) => Math.abs(r.x - me) < 24 && r.y > sim.floorY - PLAYER.h - 70);
   if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
@@ -106,6 +114,8 @@ export function minerExtra(picks: readonly number[], goal: readonly number[]): n
 /** A scripted player for Mole Miner. `goal` is the tunnels a right cart comes from. */
 export function minerInput(sim: MinerSim, goal: readonly number[]): SimInput {
   const me = sim.x + PLAYER.w / 2;
+  const run = toPad(sim, me);
+  if (run) return run;
   const go = (dir: -1 | 0 | 1, dig = false): SimInput => ({ dir, jumpHeld: dig, jumpPressed: dig });
   const danger = sim.rocks.find((r) => Math.abs(r.x - me) < 24 && r.y > sim.floorY - PLAYER.h - 70);
   if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);
@@ -178,6 +188,8 @@ export function heightsInput(sim: HeightsSim, t: HeightsTarget): SimInput {
 /** A scripted player for the clearing. It places only what the answer needs. */
 export function forestInput(sim: ForestSim, target: ForestTarget): SimInput {
   const me = sim.x + PLAYER.w / 2;
+  const run = toPad(sim, me);
+  if (run) return run;
   const go = (dir: -1 | 0 | 1, put = false): SimInput => ({ dir, jumpHeld: put, jumpPressed: put });
   const danger = sim.burrs.find((b) => Math.abs(b.x - me) < 24 && b.y > sim.floorY - PLAYER.h - 70);
   if (danger) return go(me < 40 ? 1 : me > sim.w - 40 ? -1 : danger.x > me ? -1 : 1);

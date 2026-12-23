@@ -57,6 +57,19 @@ export async function thumbs(page: Page): Promise<Hands> {
   return hands;
 }
 
+/**
+ * Lets go of everything every second and a half, as a person does. After a hint
+ * the game waits for a fresh press, and a held button is not one.
+ */
+export function breather(hands: Hands): () => Promise<void> {
+  let last = Date.now();
+  return async () => {
+    if (Date.now() - last < 1500) return;
+    last = Date.now();
+    await hands.move(0, false);
+  };
+}
+
 /** What a scripted player does next. `done` is only for stages with a Check button. */
 export interface Next { dir: number; jumpPressed: boolean; done?: boolean }
 
@@ -67,7 +80,9 @@ export interface Next { dir: number; jumpPressed: boolean; done?: boolean }
 export async function playStage(page: Page, hands: Hands, press: (sel: string) => Promise<void>, look: () => Promise<Next | null>, question = '', answer: () => Promise<string> = async () => ''): Promise<void> {
   const end = Date.now() + STAGE_SECONDS * 1000;
   const ready = (): Promise<void> => page.waitForTimeout(420); // a new card ignores presses for a moment
+  const breathe = breather(hands);
   while (Date.now() < end) {
+    await breathe();
     const see = await look();
     if (see?.done) {
       await hands.move(0, false);

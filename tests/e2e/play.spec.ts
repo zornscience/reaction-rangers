@@ -3,7 +3,7 @@
 // move goes through the browser's own input.
 
 import { expect, test, type Page } from '@playwright/test';
-import { STAGE_SECONDS, keys, thumbs, type Hands } from './hands.ts';
+import { STAGE_SECONDS, breather, keys, thumbs, type Hands } from './hands.ts';
 
 interface Hook { sim: never; run: { target: unknown; index: number } | null; mode: string; botInput(sim: never, target: unknown): { dir: number; jumpHeld: boolean } }
 declare const rangers: Hook;
@@ -16,7 +16,9 @@ const look = (page: Page) => page.evaluate(() => {
 /** Plays a stage with movement alone: every built atom has to move on by itself. */
 async function clearStage(page: Page, hands: Hands): Promise<void> {
   const end = Date.now() + STAGE_SECONDS * 1000;
+  const breathe = breather(hands);
   while (Date.now() < end) {
+    await breathe();
     const see = await look(page);
     if (see) await hands.move(see.dir, see.jumpHeld);
     else {
