@@ -79,44 +79,10 @@ export const isRadioactive = (t: Target): boolean => RADIOACTIVE.has(`${t.z}-${t
 
 export const formId = (t: Target): string => `${t.z}-${t.a}-${t.charge}`;
 
-/**
- * What went wrong, as the mistake a student most likely made. The order
- * matters: protons first, because they decide the element.
- */
-export type Mistake =
-  | 'protonsForCharge' // changed the protons to make the charge
-  | 'protons'
-  | 'neutronsMass' // used the mass number as the neutrons
-  | 'neutronsAverage' // used the average atomic mass, not this isotope's mass number
-  | 'neutrons'
-  | 'leftNeutral' // an ion with as many electrons as protons
-  | 'signReversed' // added electrons for a cation, or removed them for an anion
-  | 'electrons';
-
-export interface CheckResult {
-  ok: boolean;
-  wrong: Particle[];
-  mistake?: Mistake;
-}
-
-export function check(t: Target, have: Counts): CheckResult {
+/** Only the exact counts make the target. */
+export function isBuilt(t: Target, have: Counts): boolean {
   const need = solve(t);
-  const wrong = (['p', 'n', 'e'] as const).filter((k) => have[k] !== need[k]);
-  return wrong.length === 0 ? { ok: true, wrong } : { ok: false, wrong, mistake: diagnose(t, have, need) };
-}
-
-function diagnose(t: Target, have: Counts, need: Counts): Mistake {
-  if (have.p !== need.p) {
-    return t.charge !== 0 && have.e === t.z && have.p - have.e === t.charge ? 'protonsForCharge' : 'protons';
-  }
-  if (have.n !== need.n) {
-    if (have.n === t.a) return 'neutronsMass';
-    const avg = elementFor(t.z)!.avg;
-    return avg !== t.a && have.n === avg - t.z ? 'neutronsAverage' : 'neutrons';
-  }
-  if (t.charge !== 0 && have.e === t.z) return 'leftNeutral';
-  if (t.charge !== 0 && have.e === t.z + t.charge) return 'signReversed';
-  return 'electrons';
+  return have.p === need.p && have.n === need.n && have.e === need.e;
 }
 
 /** Electrons in each energy level for the atom picture: 2, 8, 8, then the rest. */

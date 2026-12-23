@@ -1,7 +1,7 @@
 // One attempt at a stage: which target is up, hearts, streak, score and the
 // split times against the player's own best run.
 
-import { check, type CheckResult, type Counts, type Stage, type Target } from './chem.ts';
+import type { Stage, Target } from './chem.ts';
 
 export const HEARTS = 3;
 
@@ -17,7 +17,7 @@ export class Attempt<S, T> {
   xp = 0;
   /** Misses on the target that is up now. */
   misses = 0;
-  /** Targets built on the first check. */
+  /** Targets finished with no miss. */
   firstTry = 0;
   /** Running total of ticks at the end of each target. */
   splits: number[] = [];
@@ -39,20 +39,25 @@ export class Attempt<S, T> {
     return this.hearts <= 0;
   }
 
-  /** Three stars for every target on the first check, two for one short of that. */
+  /** Three stars for every target with no miss, two for one short of that. */
   get stars(): 1 | 2 | 3 {
     const short = this.targets.length - this.firstTry;
     return short <= 0 ? 3 : short === 1 ? 2 : 1;
   }
 
-  /** A wrong check: it costs a heart and ends the streak. */
+  /** A wrong answer: it costs a heart and ends the streak. */
   miss(): void {
+    this.slip();
     this.hearts -= 1;
+  }
+
+  /** A mistake that costs no heart by itself. It still ends the streak and the clean build. */
+  slip(): void {
     this.streak = 0;
     this.misses += 1;
   }
 
-  /** A right check. `ticks` is the play time so far in this attempt. */
+  /** A right answer. `ticks` is the play time so far in this attempt. */
   hit(ticks: number): { points: number; xp: number } {
     const clean = this.misses === 0;
     if (clean) this.firstTry += 1;
@@ -73,12 +78,4 @@ export class Attempt<S, T> {
   }
 }
 
-export class Run extends Attempt<Stage, Target> {
-  /** Check the atom. `ticks` is the play time so far in this attempt. */
-  check(have: Counts, ticks: number): CheckResult & { points: number; xp: number } {
-    const result = check(this.target, have);
-    if (result.ok) return { ...result, ...this.hit(ticks) };
-    this.miss();
-    return { ...result, points: 0, xp: 0 };
-  }
-}
+export class Run extends Attempt<Stage, Target> {}

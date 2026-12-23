@@ -8,7 +8,7 @@ import { BattleGame } from './battleGame.ts';
 import { BayGame } from './bay.ts';
 import {
   ELEMENTS, STAGES, chargeOnSymbol, chargeText, elementFor, formId, isRadioactive, pickTargets, solve,
-  type Lang, type Particle, type StageId, type Target,
+  type Lang, type Counts, type Particle, type StageId, type Target,
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
 import { ForestGame } from './forest.ts';
@@ -28,7 +28,7 @@ import { makeCode, mergeCode, readCode } from './saveCode.ts';
 import { PLAYER, Sim, type SimEvent } from './sim.ts';
 import { SparkGame } from './spark.ts';
 import { SCENES, STORY, bossName, milestones, type SceneId } from './story.ts';
-import { STRINGS, capital, explain, fill, formName, recipe } from './strings.ts';
+import { STRINGS, capital, fill, formName, recipe, some, tooMany } from './strings.ts';
 import { VolcanoGame } from './volcano.ts';
 import { talkHtml, type Playable, type Shell, type Standing, type World } from './world.ts';
 
@@ -72,6 +72,9 @@ const q = (): (typeof QUEST)['en'] => QUEST[lang];
 let sim: Sim | null = null;
 let run: Run | null = null;
 let stageIndex = 0;
+/** The counts at the last overload, and the rule shown after its atom was cleared. */
+let had: Counts = { p: 0, n: 0, e: 0 };
+let padHint = '';
 let ticks = 0; // play time of this attempt, over all its targets
 let louie = new Louie(0);
 let pops: Pop[] = [];
@@ -418,7 +421,11 @@ function toggleSound(): void {
 
 // Cards ---------------------------------------------------------------------
 
+/** The timer that leaves a built atom's card by itself. */
+let moveOn: ReturnType<typeof setTimeout> | undefined;
+
 function showCard(html: string, buttons: Record<string, () => void>, options: { tone?: string; escape?: () => void } = {}): void {
+  clearTimeout(moveOn);
   input.clearAll();
   card.className = options.tone ?? '';
   card.innerHTML = html;
@@ -439,6 +446,7 @@ function showCard(html: string, buttons: Record<string, () => void>, options: { 
 }
 
 function hideCard(): void {
+  clearTimeout(moveOn);
   overlay.hidden = true;
   home.inert = play.inert = false;
   card.innerHTML = '';
@@ -519,6 +527,7 @@ function beginTarget(): void {
   sim!.setTarget(run!.target);
   pops = [];
   cheer = false;
+  padHint = '';
   showTarget();
   layout();
   resume();
@@ -538,11 +547,9 @@ function resume(): void {
 function buildHud(): void {
   hud.innerHTML = `
     <div id="target"></div>
-    <div id="counters">${PARTICLES.map((k, i) => `<button type="button" class="counter" id="toss-${k}" style="--c:${PARTICLE_COLORS[k].base}">${glyph(k)}<b id="count-${k}">0</b><span class="minus" aria-hidden="true">−1</span><kbd aria-hidden="true">${i + 1}</kbd></button>`).join('')}
-      <button type="button" class="btn go" id="check" aria-label="${s().checkLabel}">${s().check}</button></div>
+    <div id="counters">${PARTICLES.map((k, i) => `<button type="button" class="counter" id="toss-${k}" style="--c:${PARTICLE_COLORS[k].base}">${glyph(k)}<b id="count-${k}">0</b>${run!.stage.startNeutral ? `<span class="minus" aria-hidden="true">−1</span><kbd aria-hidden="true">${i + 1}</kbd>` : ''}</button>`).join('')}</div>
     ${statusHtml()}`;
   for (const k of PARTICLES) $(`#toss-${k}`).onclick = () => toss(k);
-  $('#check').onclick = checkAtom;
   $('#pause').onclick = pause;
   canvas.setAttribute('aria-label', s().rotate);
   for (const pad of document.querySelectorAll<HTMLElement>('[data-pad]')) pad.setAttribute('aria-label', s()[pad.dataset.pad as Action]);
@@ -572,15 +579,33 @@ function updateHud(): void {
   for (const k of PARTICLES) {
     const n = sim.counts[k];
     const locked = sim.locked && k !== 'e';
+    const fixed = !sim.locked || locked;
     const counter = $<HTMLButtonElement>(`#toss-${k}`);
     set($(`#count-${k}`), String(n));
-    const label = locked ? fill(s().nucleusLocked, { n, what: s().particles[k] }) : fill(s().toss, { n, what: s().one[k] });
+    const label = locked ? fill(s().nucleusLocked, { n, what: s().particles[k] }) : fixed ? some(n, k, lang) : fill(s().toss, { n, what: s().one[k] });
     if (counter.getAttribute('aria-label') !== label) counter.setAttribute('aria-label', label);
-    counter.disabled = locked || n === 0;
+    counter.disabled = fixed || n === 0;
     counter.classList.toggle('locked', locked);
   }
-  updateStatus(run, ticks, sim.started, s().plan);
+  if (sim.overload) had = { ...sim.counts };
+  else if (sim.started) padHint = '';
+  plan.classList.toggle('hint', padHint !== '');
+  plan.classList.toggle('alarm', !!sim.overload);
+  $('#hearts').classList.toggle('risk', !!sim.overload);
+  updateStatus(run, ticks, sim.started, padHint ? `${s().cleared} ${padHint}` : s().plan);
+  if (sim.overload) showCountdown(sim.overload);
 }
+
+/** The overload's own note: the seconds left, large, what to do and what is at stake. */
+function showCountdown(o: NonNullable<Sim['overload']>): void {
+  if (!plan.querySelector('#fuse')) plan.innerHTML = `<b id="fuse"></b><span>${overloadText(o.type)}</span><i></i>`;
+  set($('#fuse'), String(Math.max(0, Math.ceil(o.left))));
+  $('i', plan).style.width = `${(100 * Math.max(0, o.left)) / o.total}%`;
+  plan.hidden = false;
+}
+
+/** The hearts on a card, with the one just lost going out. */
+const heartsHtml = (left: number): string => `<p class="hearts" role="img" aria-label="${fill(s().hearts, { n: left })}">${Array.from({ length: HEARTS }, (_, i) => icon('heart', i < left ? '' : i === left ? 'gone lost' : 'gone')).join('')}</p>`;
 
 /** Hearts, streak, clock and rival time, and the note shown before the first move. */
 function updateStatus(run: Standing, ticks: number, started: boolean, planText: string): void {
@@ -609,6 +634,7 @@ function toss(k: Particle): void {
   if (mode !== 'play' || !sim?.toss(k)) return;
   sfx.play('toss');
   updateHud();
+  for (const e of sim.events.splice(0)) onEvent(e);
 }
 
 function pop(text: string, color: string, x: number, y: number): void {
@@ -634,6 +660,24 @@ function onEvent(e: SimEvent): void {
       break;
     case 'jump':
       sfx.play('jump');
+      break;
+    case 'built':
+      atomBuilt();
+      break;
+    case 'over':
+      run!.slip();
+      sfx.play('wrong');
+      sfx.play('bark', 0.45);
+      say(`${overloadText(e.type)} ${s().particles[e.type]}: ${sim!.counts[e.type]}.`);
+      break;
+    case 'cleared':
+      padHint = tooMany(run!.target, had, e.type, lang, run!.misses > 1).join(' ');
+      sfx.play('toss');
+      input.clearAll(); // so a key still held from the run does not hide the hint
+      say(`${s().cleared} ${padHint}`);
+      break;
+    case 'late':
+      ranOut(e.type);
       break;
     case 'drop':
       break;
@@ -676,36 +720,43 @@ function pause(): void {
   );
 }
 
-function checkAtom(): void {
-  if (mode !== 'play' || !sim || !run) return;
+const overloadText = (k: Particle): string => fill(s().overload, { what: s().particles[k] });
+
+/** The overload ran out of time: play stops, a heart is lost and the card says why. */
+function ranOut(k: Particle): void {
+  if (!sim || !run) return;
+  mode = 'card';
+  const have = sim.counts;
+  run.hearts -= 1; // the mistake itself was counted when the overload began
+  sfx.play('wrong');
+  const why = tooMany(run.target, have, k, lang, run.misses > 1);
+  const table = `<ul class="tally">${PARTICLES.map((p) => `<li class="${p === k ? 'bad' : 'open'}">${glyph(p)}<b>${have[p]}</b><span>${have[p] === 1 ? s().one[p] : s().particles[p]}</span></li>`).join('')}</ul>`;
+  updateHud();
+  if (run.over) return stageOver(why, table);
+  const again = (): void => {
+    sim!.restart();
+    resume();
+  };
+  showCard(
+    `${withLouie(s().timeUp, 'hint', true)}${heartsHtml(run.hearts)}<p>${fill(s().heartLost, { n: run.hearts })}</p>${table}
+     <div class="why"><p class="over">${s().louieHint}</p>${why.map(line).join('')}</div>
+     <div class="row">${button('fix', s().fix, 'main')}</div>`,
+    { fix: again }, { tone: 'bad', escape: again },
+  );
+}
+
+/** The atom is right: show it for a moment, then go on without a press. The button only skips the wait. */
+function atomBuilt(): void {
+  if (!sim || !run) return;
   mode = 'card';
   const t = run.target;
-  const have = { ...sim.counts };
-  const result = run.check(have, ticks);
-  const table = (bad: readonly Particle[]): string =>
-    `<ul class="tally">${PARTICLES.map((k) => `<li class="${bad.includes(k) ? 'bad' : 'good'}">${glyph(k)}<b>${have[k]}</b><span>${have[k] === 1 ? s().one[k] : s().particles[k]}</span></li>`).join('')}</ul>`;
-
-  if (!result.ok) {
-    sfx.play('wrong');
-    sfx.play('bark', 0.45);
-    const why = explain(t, have, result.mistake!, lang, run.misses > 1);
-    if (run.over) return stageOver(why, table(result.wrong));
-    updateHud();
-    showCard(
-      `${withLouie(s().notYet, 'hint', true)}${table(result.wrong)}
-       <div class="why"><p class="over">${s().louieHint}</p>${why.map(line).join('')}</div>
-       <p>${fill(s().heartLost, { n: run.hearts })}</p>
-       <div class="row">${button('fix', s().fix, 'main')}</div>`,
-      { fix: resume }, { tone: 'bad', escape: resume },
-    );
-    return;
-  }
-
+  const { xp } = run.hit(ticks);
   cheer = true;
   sfx.play('right');
   if (run.streak > 1) sfx.play('bark', 0.6);
   updateHud();
   const fresh = progress.collect(t);
+  const level = levelFor(progress.data.xp);
   const e = elementFor(t.z)!;
   const kind = t.charge > 0 ? ` (${s().cation})` : t.charge < 0 ? ` (${s().anion})` : '';
   const go = (): void => {
@@ -718,11 +769,12 @@ function checkAtom(): void {
   };
   showCard(
     `${withLouie(t.charge ? s().builtIon : s().built, 'bark', run.streak > 1)}
-     <div class="ecard big g${e.col}">${fresh ? `<strong>${s().newCard}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}${kind}</b><span>${recipe(have, lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</div>
-     ${gainHtml(run, ticks, result.xp)}
+     <div class="ecard big g${e.col}">${fresh ? `<strong>${s().newCard}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}${kind}</b><span>${recipe(sim.counts, lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</div>
+     ${gainHtml(run, ticks, xp)}
      <div class="row">${button('next', run.last ? s().results : s().next, 'main')}</div>`,
     { next: go }, { tone: 'good' },
   );
+  moveOn = setTimeout(go, levelFor(progress.data.xp) > level ? 5000 : 3000);
 }
 
 /** Save a right answer's XP, and say what it brought. */
@@ -758,7 +810,7 @@ function stageOver(why: string[], table: string): void {
   const t = run!.target;
   const again = (): void => startStage(stageIndex);
   showCard(
-    `${withLouie(s().stageOver, 'hint', false)}${table}
+    `${withLouie(s().stageOver, 'hint', false)}${heartsHtml(0)}${table}
      <div class="why">${why.map(line).join('')}</div>
      <p>${fill(s().stageOverNote, { x: recipe(solve(t), lang) })}</p>
      <div class="row">${button('again', s().again, 'main')}${button('quit', s().home)}</div>`,
@@ -776,7 +828,7 @@ function stageClear(r: Attempt<{ id: AnyStageId }, unknown>, ticks: number, name
     `<h2 id="card-title">${s().stageClear}</h2><p class="lead">${name}</p>
      ${starsHtml(r.stars)}<p class="bigtime">${time(ticks)}</p>
      <p class="${isBest ? 'ahead' : ''}">${!timed ? s().slowRun : isBest ? s().newBest : fill(s().rivalTime, { t: time(old!.ticks) })}</p>
-     <ul class="facts"><li>${fill(s().firstTry, { n: r.firstTry, m: r.targets.length })}</li><li>${fill(s().bestStreak, { n: r.bestStreak })}</li><li>${fill(s().score, { n: r.score })}</li><li>${fill(s().xpGained, { n: r.xp })}</li></ul>
+     <ul class="facts"><li>${fill(r instanceof Run ? s().firstBuild : s().firstTry, { n: r.firstTry, m: r.targets.length })}</li><li>${fill(s().bestStreak, { n: r.bestStreak })}</li><li>${fill(s().score, { n: r.score })}</li><li>${fill(s().xpGained, { n: r.xp })}</li></ul>
      <div class="row">${next ? button('onward', s().nextStage, 'main') : ''}${button('again', s().again, next ? '' : 'main')}${button('quit', s().home)}</div>`,
     {
       ...(next ? { onward: next } : {}),
@@ -873,16 +925,13 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const guest = visiting();
   if (guest) {
-    if (e.code === 'Enter' || e.code === 'NumpadEnter') e.preventDefault(); // as below
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') e.preventDefault(); // or the new card's button would be pressed by this same key
     guest.key(e.code);
     return;
   }
   const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code.replace('Numpad', 'Digit'));
   if (digit >= 0) toss(PARTICLES[digit]!);
-  else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-    e.preventDefault(); // or the new card's button would be pressed by this same key
-    checkAtom();
-  } else if (e.code === 'KeyP' || e.code === 'Escape') pause();
+  else if (e.code === 'KeyP' || e.code === 'Escape') pause();
 });
 addEventListener('keyup', (e) => input.keyUp(e.code));
 

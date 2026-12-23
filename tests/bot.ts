@@ -1,6 +1,6 @@
 // A scripted player for the arena: goes under drops it needs, steps away from
-// ones it does not, jumps sparks (or runs into them when it has electrons to
-// lose), and puts back what it caught by accident.
+// ones it does not, and jumps sparks (or runs into them when it has electrons
+// to lose).
 
 export { solution } from '../src/heightsSim.ts';
 import { solve, type Particle, type Target } from '../src/chem.ts';
@@ -15,19 +15,16 @@ import { answerFor, type ForestTarget } from '../src/molecules.ts';
 import type { RidgeSim } from '../src/ridgeSim.ts';
 import type { Tray } from '../src/sorter.ts';
 import type { SorterSim } from '../src/sorterSim.ts';
-import { PLAYER, type Sim, type SimInput } from '../src/sim.ts';
+import { PLAYER, dropRadius, type Sim, type SimInput } from '../src/sim.ts';
 
 export function botInput(sim: Sim, target: Target): SimInput {
   const goal = solve(target);
   const me = sim.x + PLAYER.w / 2;
+  if (sim.overload) return { dir: sim.overload.x > me ? 1 : -1, jumpHeld: false, jumpPressed: false };
   const short = (k: Particle): number => goal[k] - sim.counts[k];
-  for (const k of ['p', 'n', 'e'] as const) {
-    // Putting electrons back is always allowed, but in the ion stage the bot uses sparks.
-    while (short(k) < 0 && !(sim.locked && k === 'e') && sim.toss(k));
-  }
   const wantSpark = sim.locked && short('e') < 0;
   const spark = sim.sparks.find((s) => s.dir !== 0 && Math.sign(me - s.x) === s.dir && Math.abs(s.x - me) < 34);
-  const jump = !wantSpark && spark !== undefined && sim.onFloor;
+  const hop = !wantSpark && spark !== undefined && sim.onFloor;
   let goTo: number | null = null;
   if (wantSpark && sim.sparks.length > 0) goTo = sim.sparks[0]!.x;
   else {
@@ -37,9 +34,25 @@ export function botInput(sim: Sim, target: Target): SimInput {
       .sort((a, b) => b.y - a.y)[0];
     if (good) goTo = good.x;
   }
-  const bad = sim.drops.find((d) => d.n > short(d.type) && d.y > sim.floorY - PLAYER.h - 40 && Math.abs(d.x - me) < 26);
-  let dir: -1 | 0 | 1 = goTo === null ? 0 : goTo > me + 3 ? 1 : goTo < me - 3 ? -1 : 0;
-  if (bad && !(goTo !== null && Math.abs(goTo - me) < 8)) dir = bad.x > me ? -1 : 1;
+  // One particle too many stops the game, so it never walks into, or waits under, a drop it cannot use.
+  const bad = sim.drops.filter((d) => d.bounced === undefined && d.n > short(d.type) && !(sim.locked && d.type !== 'e'));
+  const top = sim.floorY - PLAYER.h;
+  /** Seconds until this move meets one, up to a second. */
+  const clear = (dir: number, up = !sim.onFloor): number => {
+    for (let t = 0; t < 1; t += 0.03) {
+      const x = Math.max(PLAYER.w / 2, Math.min(sim.w - PLAYER.w / 2, me + dir * PLAYER.speed * t));
+      const hit = bad.some((d) => {
+        const y = d.y + d.vy * t;
+        return y < sim.floorY && y > top - 18 - (up ? 62 : 0) && Math.abs(d.x - x) < PLAYER.w / 2 + dropRadius(d) + 4;
+      });
+      if (hit) return t;
+    }
+    return 1;
+  };
+  const want = goTo === null ? 0 : goTo > me + 3 ? 1 : goTo < me - 3 ? -1 : 0;
+  let dir: -1 | 0 | 1 = want;
+  if (clear(want) < 0.8) for (const d of [0, 1, -1] as const) if (clear(d) > clear(dir)) dir = d;
+  const jump = hop && clear(dir, true) >= 0.8; // or it lets the spark hit
   if (!sim.started) dir = 1;
   return { dir, jumpHeld: jump || sim.vy < 0, jumpPressed: jump };
 }

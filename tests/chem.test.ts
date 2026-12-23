@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ELEMENTS, STAGES, chargeOnSymbol, chargeText, check, elementFor, isRadioactive, levels, solve, type Counts, type Target,
+  ELEMENTS, STAGES, chargeOnSymbol, chargeText, elementFor, isBuilt, isRadioactive, levels, solve, type Counts, type Target,
 } from '../src/chem.ts';
 import { ALL_FORMS } from '../src/progress.ts';
 
@@ -56,25 +56,11 @@ describe('targets', () => {
 });
 
 describe('check', () => {
-  const mistake = (t: Target, have: Counts): unknown => check(t, have).mistake;
   it('accepts only the exact counts', () => {
     for (const t of ALL_FORMS) {
       const need = solve(t);
-      expect(check(t, need)).toEqual({ ok: true, wrong: [] });
-      for (const k of ['p', 'n', 'e'] as const) expect(check(t, { ...need, [k]: need[k] + 1 })).toMatchObject({ ok: false, wrong: [k] });
+      expect(isBuilt(t, need)).toBe(true);
+      for (const k of ['p', 'n', 'e'] as const) expect(isBuilt(t, { ...need, [k]: need[k] + 1 })).toBe(false);
     }
-  });
-  it('names the mistake a student most likely made', () => {
-    expect(mistake(T(11, 23, 1), c(12, 12, 11))).toBe('protonsForCharge');
-    expect(mistake(T(9, 19, -1), c(8, 10, 9))).toBe('protonsForCharge');
-    expect(mistake(T(6, 12), c(7, 6, 6))).toBe('protons');
-    expect(mistake(T(6, 14), c(6, 14, 6))).toBe('neutronsMass');
-    expect(mistake(T(6, 14), c(6, 6, 6))).toBe('neutronsAverage');
-    expect(mistake(T(6, 12), c(6, 5, 6))).toBe('neutrons');
-    expect(mistake(T(12, 24, 2), c(12, 12, 12))).toBe('leftNeutral');
-    expect(mistake(T(12, 24, 2), c(12, 12, 14))).toBe('signReversed');
-    expect(mistake(T(16, 32, -2), c(16, 16, 14))).toBe('signReversed');
-    expect(mistake(T(12, 24, 2), c(12, 12, 11))).toBe('electrons');
-    expect(mistake(T(6, 12), c(6, 6, 4))).toBe('electrons');
   });
 });

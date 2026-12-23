@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { elementFor, type Mistake, type Target } from '../src/chem.ts';
+import { elementFor, type Target } from '../src/chem.ts';
 import { FONT_CHARS } from '../src/font.ts';
-import { STRINGS, explain, formName, recipe } from '../src/strings.ts';
+import { STRINGS, formName, recipe, tooMany } from '../src/strings.ts';
 
 function flat(v: unknown, path = ''): [string, string][] {
   if (typeof v === 'string') return [[path, v]];
   return Object.entries(v as object).flatMap(([k, x]) => flat(x, `${path}.${k}`));
 }
 const T = (z: number, a: number, charge = 0): Target => ({ z, a, charge });
-const MISTAKES: Mistake[] = ['protonsForCharge', 'protons', 'neutronsMass', 'neutronsAverage', 'neutrons', 'leftNeutral', 'signReversed', 'electrons'];
 
 describe('strings', () => {
   const en = new Map(flat(STRINGS.en));
@@ -21,9 +20,9 @@ describe('strings', () => {
   it('follows the Style Kit: no em dashes, ion without an accent, tú', () => {
     const said = [...en.values(), ...es.values()];
     for (const lang of ['en', 'es'] as const)
-      for (const m of MISTAKES)
+      for (const k of ['p', 'n', 'e'] as const)
         for (const t of [T(6, 14), T(12, 24, 2), T(16, 32, -2)])
-          for (const again of [true, false]) said.push(...explain(t, { p: 5, n: 1, e: 1 }, m, lang, again));
+          for (const again of [true, false]) said.push(...tooMany(t, { p: t.z + 1, n: t.a, e: t.z + 3 }, k, lang, again));
     for (const line of said) {
       expect(line).not.toMatch(/—|Zorn Science|\bión\b|\busted\b/i);
        expect(line).not.toMatch(/undefined|NaN/);
@@ -44,11 +43,14 @@ describe('names and explanations', () => {
     expect(recipe({ p: 1, n: 0, e: 1 }, 'es')).toBe('1 protón, 0 neutrones, 1 electrón');
   });
   it('gives the setup first and works it out on a second miss', () => {
-    const have = { p: 16, n: 16, e: 16 };
-    expect(explain(T(16, 32, -2), have, 'leftNeutral', 'en', false).join(' ')).toContain('2 more electrons than protons: 16 + 2.');
-    expect(explain(T(16, 32, -2), have, 'leftNeutral', 'en', true).join(' ')).toContain('16 + 2 = 18.');
-    expect(explain(T(12, 24, 2), { p: 12, n: 12, e: 12 }, 'leftNeutral', 'es', true).join(' ')).toContain('2 electrones menos que protones: 12 − 2 = 10.');
-    expect(explain(T(11, 23), { p: 12, n: 12, e: 11 }, 'protons', 'en', false)[0]).toContain('12 protons makes magnesium. Sodium has 11');
+    const have = { p: 16, n: 16, e: 19 };
+    expect(tooMany(T(16, 32, -2), have, 'e', 'en', false).join(' ')).toContain('2 more electrons than protons: 16 + 2.');
+    expect(tooMany(T(16, 32, -2), have, 'e', 'en', true).join(' ')).toContain('16 + 2 = 18.');
+    expect(tooMany(T(12, 24, 2), { p: 12, n: 12, e: 13 }, 'e', 'es', true).join(' ')).toContain('2 electrones menos que protones: 12 − 2 = 10.');
+    expect(tooMany(T(11, 23), { p: 12, n: 0, e: 0 }, 'p', 'en', false)[0]).toContain('12 protons make magnesium. Sodium has 11');
+    // Play can stop with the rest of the atom unbuilt, so a hint only speaks about the particle that went over.
+    expect(tooMany(T(6, 14), { p: 0, n: 9, e: 0 }, 'n', 'en', false)[1]).toBe('Neutrons = mass number − atomic number = 14 − 6.');
+    expect(tooMany(T(6, 14), { p: 0, n: 9, e: 0 }, 'n', 'en', true)[1]).toContain('14 − 6 = 8.');
     expect(elementFor(12)!.name.es).toBe('magnesio');
   });
 });
