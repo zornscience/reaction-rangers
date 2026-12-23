@@ -53,7 +53,7 @@ An unlisted copy for trying the game on real devices. Once published, it is at h
 The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neutrons and electrons to build each target.
 
 - The game never shows the counts a target needs. The student works them out before moving.
-- One particle too many overloads Mr. Zorn. Nothing falls, a pad lights up on the far side and a bar shows the time left. Reaching it clears the whole atom and shows the rule with this target's numbers; a second miss on the same target works it out. Running out of time costs one of three hearts. Either way the target no longer counts as built with no mistakes, so stars still measure accuracy.
+- One particle too many overloads Mr. Zorn. Nothing falls, a pad lights up on the far side and a large countdown shows the time left. The first overload of a stage leaves 2.5 spare seconds on top of the run, later ones 1.4. Reaching it clears the whole atom and shows the rule with this target's numbers; a second miss on the same target works it out. Running out of time costs one of three hearts. Either way the target no longer counts as built with no mistakes, so stars still measure accuracy.
 - When the atom is right, its card shows for three seconds (five with a new level) and the next one starts without a press. There is no Check button in this world.
 - Right after a spark hits, a drop that would be too many passes by, so a spark never starts an overload.
 - In the ion stage, extra electrons at the start are not a mistake. Only catching one more than the ion needs is.

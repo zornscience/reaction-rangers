@@ -111,11 +111,20 @@ describe('overloads and finished atoms', () => {
       expect([kinds(sim), sim.drops, sim.halt]).toEqual([['over'], [], null]);
       const pad = sim.overload!;
       expect(Math.abs(pad.x - at)).toBeGreaterThan(150);
-      for (let i = 0; i < 60 * 1.5; i++) sim.step(STILL); // time to read and react
+      for (let i = 0; i < 60 * 1.5; i++) sim.step(STILL); // time to read the first one
       let t = 0;
       while (sim.overload && t++ < 600) sim.step({ ...STILL, dir: pad.x > sim.x + PLAYER.w / 2 ? 1 : -1 });
       expect([kinds(sim), sim.halt, sim.started, sim.counts]).toEqual([['cleared'], null, false, { p: 0, n: 0, e: 0 }]);
     }
+  });
+
+  it('leaves less time after the first overload of a stage', () => {
+    const sim = new Sim(STAGES[0]!, helium, 480, 270, seeded(1));
+    feed(sim, 'p', 5);
+    const { total } = sim.overload!;
+    sim.restart();
+    feed(sim, 'p', 5);
+    expect(total - sim.overload!.total).toBeCloseTo(1.1);
   });
 
   it('stops when the time runs out', () => {

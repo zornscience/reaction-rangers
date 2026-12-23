@@ -17,7 +17,8 @@ const GREMLIN_Y = 30;
 /** The clearing pad: its width, how far its middle is from the wall, and the spare seconds on top of the run. */
 export const PAD_W = 40;
 const PAD_X = 34;
-const REACT_SECONDS = 2.5;
+/** The first overload of a stage leaves time to read what is happening. Later ones are a real race. */
+const REACT_SECONDS = [2.5, 1.4] as const;
 const SPARK = { w: 14, h: 14, fall: 130, roll: 90 };
 const HURT_SECONDS = 0.35;
 const SAFE_SECONDS = 1.3;
@@ -94,6 +95,7 @@ export class Sim {
   private dropIn = 0.5;
   private sparkIn = 0;
   private ids = 0;
+  private overloads = 0;
   /** Drops since each particle last appeared, so none stays away for long. */
   private dry: Counts = { p: 0, n: 0, e: 0 };
 
@@ -173,7 +175,8 @@ export class Sim {
       // The pad lights up on the far side: time to run there, and some to react.
       const me = this.x + PLAYER.w / 2;
       const x = me < this.w / 2 ? this.w - PAD_X : PAD_X;
-      const total = (Math.abs(x - me) / PLAYER.speed + REACT_SECONDS) / this.speed;
+      const total = (Math.abs(x - me) / PLAYER.speed + REACT_SECONDS[this.overloads === 0 ? 0 : 1]) / this.speed;
+      this.overloads += 1;
       this.overload = { type: caught, x, left: total, total };
       this.events.push({ kind: 'over', type: caught });
     } else if (isBuilt(this.target, this.counts)) {

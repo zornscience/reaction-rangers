@@ -346,7 +346,17 @@ footer a { color: #fff; }
 .talk .who-gremlin dt { color: #d7a6ff; }
 .groups { border-collapse: collapse; font: 400 1.25rem/1.15 var(--pix); }
 #plan.hint { font: 400 1.05rem/1.4 var(--font); }
-#plan.alarm { bottom: auto; top: 22%; }
+#plan.alarm { bottom: auto; top: 4%; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 14px; max-width: 94%; color: #fff; text-align: left; font-size: 1.45rem; --face: #a3122f; --hi: #ff7a80; --lo: #4d1631; }
+#plan.alarm[hidden] { display: none; }
+#plan #fuse { font-size: 4rem; line-height: .8; min-width: .6em; text-align: center; color: var(--gold); }
+#plan.alarm i { grid-column: 1 / -1; height: 8px; background: var(--gold); }
+#hearts.risk svg:not(.gone):not(:has(~ svg:not(.gone))) { animation: risk .8s ease-in-out infinite alternate; }
+@keyframes risk { to { transform: scale(1.35); } }
+.hearts { display: flex; gap: 6px; }
+.hearts svg { width: 40px; color: var(--ink); --fill: #f0384c; }
+.hearts .gone { --fill: #34376f; }
+.hearts .lost { animation: lost 1.2s .3s ease-in backwards; }
+@keyframes lost { 0% { --fill: #f0384c; transform: scale(1.5); } 60% { --fill: #f0384c; transform: scale(1.5); } }
 .guest ~ #arena #plan { bottom: 2%; max-width: 98%; }
 .groups th { font-weight: 400; text-align: left; color: var(--gold); }
 .groups th, .groups td { padding: 7px 10px 7px 0; border-bottom: 3px solid var(--ink); }

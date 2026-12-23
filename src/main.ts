@@ -591,8 +591,21 @@ function updateHud(): void {
   else if (sim.started) padHint = '';
   plan.classList.toggle('hint', padHint !== '');
   plan.classList.toggle('alarm', !!sim.overload);
-  updateStatus(run, ticks, sim.started && !sim.overload, sim.overload ? overloadText(sim.overload.type) : padHint ? `${s().cleared} ${padHint}` : s().plan);
+  $('#hearts').classList.toggle('risk', !!sim.overload);
+  updateStatus(run, ticks, sim.started, padHint ? `${s().cleared} ${padHint}` : s().plan);
+  if (sim.overload) showCountdown(sim.overload);
 }
+
+/** The overload's own note: the seconds left, large, what to do and what is at stake. */
+function showCountdown(o: NonNullable<Sim['overload']>): void {
+  if (!plan.querySelector('#fuse')) plan.innerHTML = `<b id="fuse"></b><span>${overloadText(o.type)}</span><i></i>`;
+  set($('#fuse'), String(Math.max(0, Math.ceil(o.left))));
+  $('i', plan).style.width = `${(100 * Math.max(0, o.left)) / o.total}%`;
+  plan.hidden = false;
+}
+
+/** The hearts on a card, with the one just lost going out. */
+const heartsHtml = (left: number): string => `<p class="hearts" role="img" aria-label="${fill(s().hearts, { n: left })}">${Array.from({ length: HEARTS }, (_, i) => icon('heart', i < left ? '' : i === left ? 'gone lost' : 'gone')).join('')}</p>`;
 
 /** Hearts, streak, clock and rival time, and the note shown before the first move. */
 function updateStatus(run: Standing, ticks: number, started: boolean, planText: string): void {
@@ -725,9 +738,8 @@ function ranOut(k: Particle): void {
     resume();
   };
   showCard(
-    `${withLouie(fill(s().tooMany, { what: s().particles[k] }), 'hint', true)}${table}
+    `${withLouie(s().timeUp, 'hint', true)}${heartsHtml(run.hearts)}<p>${fill(s().heartLost, { n: run.hearts })}</p>${table}
      <div class="why"><p class="over">${s().louieHint}</p>${why.map(line).join('')}</div>
-     <p>${fill(s().heartLost, { n: run.hearts })}</p>
      <div class="row">${button('fix', s().fix, 'main')}</div>`,
     { fix: again }, { tone: 'bad', escape: again },
   );
@@ -798,7 +810,7 @@ function stageOver(why: string[], table: string): void {
   const t = run!.target;
   const again = (): void => startStage(stageIndex);
   showCard(
-    `${withLouie(s().stageOver, 'hint', false)}${table}
+    `${withLouie(s().stageOver, 'hint', false)}${heartsHtml(0)}${table}
      <div class="why">${why.map(line).join('')}</div>
      <p>${fill(s().stageOverNote, { x: recipe(solve(t), lang) })}</p>
      <div class="row">${button('again', s().again, 'main')}${button('quit', s().home)}</div>`,

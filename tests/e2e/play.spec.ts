@@ -70,7 +70,8 @@ test.describe('laptop, keyboard, English', () => {
         const sim = rangers.sim as { x: number; y: number; drops: unknown[] };
         sim.drops = [{ id: 900, type: 'p', n: 5, x: sim.x + 8, y: sim.y, vy: 0 }];
       });
-      await expect(page.locator('#plan')).toHaveText('Overloaded: too many protons! Run to the glowing pad.');
+      await expect(page.locator('#plan')).toContainText('Too many protons! Reach the glowing pad or lose a heart.');
+      await expect(page.locator('#fuse')).toHaveText(/^[2-5]$/);
     };
     // In time: no card and no heart lost, and the rule stays up until the next move.
     await tooMany();
@@ -84,7 +85,7 @@ test.describe('laptop, keyboard, English', () => {
     await expect(page.locator('#hearts')).toHaveAttribute('aria-label', /^3 /);
     for (const left of [2, 1]) {
       await tooMany();
-      await expect(page.locator('#card-title')).toHaveText('Too many protons', { timeout: 9000 });
+      await expect(page.locator('#card-title')).toHaveText('Time ran out', { timeout: 9000 });
       await expect(page.locator('.why')).toContainText('Protons decide the element');
       const hintDog = page.getByAltText('Louie brought a hint');
       await expect(hintDog).toBeVisible();
