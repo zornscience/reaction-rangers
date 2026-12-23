@@ -1,4 +1,4 @@
-// Short synthesized sounds. There are no audio files. Nothing is created until
+// Short synthesized sounds. They need no audio files; the music is in music.ts. Nothing is created until
 // the player turns the sound on, so the game starts silent and still works
 // where audio is blocked.
 
@@ -27,6 +27,16 @@ const SOUNDS: Record<Sound, Note[]> = {
   click: [[600, 0, 0.04, 'sine']],
 };
 
+/** Which parts of the game may be heard. */
+const heard = { effects: false, music: false };
+
+/** iPhone: play through the silent switch only while the player has turned some sound on. */
+export function ownSound(part: keyof typeof heard, on: boolean): void {
+  heard[part] = on;
+  const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = heard.effects || heard.music ? 'playback' : 'ambient';
+}
+
 export class Sfx {
   private ctx: AudioContext | null = null;
   on = false;
@@ -35,9 +45,7 @@ export class Sfx {
   set(on: boolean): void {
     this.on = on;
     try {
-      // iPhone: play through the silent switch only while the game's sound is on.
-      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-      if (session) session.type = on ? 'playback' : 'ambient';
+      ownSound('effects', on);
       if (on && !this.ctx) this.ctx = new AudioContext();
       if (on) void this.ctx?.resume().catch(() => {});
       else void this.ctx?.suspend().catch(() => {});

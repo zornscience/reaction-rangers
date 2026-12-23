@@ -6,7 +6,7 @@ import { GAME_TITLE, TEST_PAGE_MODE } from './src/config.ts';
 
 /**
  * Makes the built game an installable app that works offline: a manifest, and a
- * service worker holding every file of this build.
+ * service worker holding every file of this build except the music, which it keeps once played.
  */
 function installable(name: string): Plugin {
   return {
@@ -26,7 +26,7 @@ function installable(name: string): Plugin {
       for (const file of Object.values(bundle)) hash.update(file.type === 'chunk' ? file.code : file.source);
       const extra = readdirSync('public');
       for (const name of extra) hash.update(readFileSync(`public/${name}`));
-      const files = ['./', ...new Set([...Object.keys(bundle).filter((f) => f !== 'index.html'), 'app.webmanifest', ...extra].map((f) => `./${f}`))];
+      const files = ['./', ...new Set([...Object.keys(bundle).filter((f) => f !== 'index.html' && !f.endsWith('.mp3')), 'app.webmanifest', ...extra].map((f) => `./${f}`))];
       const worker = readFileSync('src/sw.js', 'utf8')
         .replace('__VERSION__', hash.digest('hex').slice(0, 12))
         .replace('__FILES__', JSON.stringify(files));

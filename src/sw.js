@@ -27,5 +27,14 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(e.request, { cache: 'no-cache' }).catch(async () => (await caches.match('./', { cacheName: CACHE })) ?? Response.error()));
     return;
   }
-  e.respondWith(caches.match(e.request, { cacheName: CACHE }).then((hit) => hit ?? fetch(e.request)));
+  e.respondWith(caches.match(e.request, { cacheName: CACHE }).then(async (hit) => {
+    if (hit) return hit;
+    const got = await fetch(e.request);
+    // Music is 7 MB in all, so a track is kept only once it has been played.
+    if (got.status === 200 && url.pathname.endsWith('.mp3')) {
+      const copy = got.clone();
+      e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => undefined));
+    }
+    return got;
+  }));
 });

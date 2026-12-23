@@ -10,6 +10,11 @@ Attribution-NonCommercial-ShareAlike 4.0 International** license
 embedded in source files. The project code is covered by the [MIT License](LICENSE).
 Third-party material remains subject to its applicable terms.
 
+**Exception: music.** The tracks in `src/assets/music` were generated with Google
+Gemini and edited into loops. They are not offered under this license, and no
+copyright in the generated music is claimed. Please credit them as "Music
+generated with Google Gemini".
+
 You may share and adapt the licensed content under these conditions.
 
 - **Attribution.** Give appropriate credit, link to the license, and note any

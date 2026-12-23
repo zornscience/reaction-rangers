@@ -96,7 +96,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     shell.hideCard();
     shell.hud.className = 'battle';
     this.layer.replaceChildren();
-    const size = shell.openPlay();
+    const size = shell.openPlay(kind === 'final' ? 'final' : kind === 'warmup' ? 'map' : 'boss');
     this.sim = new BattleSim(kind === 'warmup' ? 0 : SPARK_EVERY, size.w, size.h, Math.random, data.slow ? 0.6 : 1);
     this.louie = new Louie(this.sim.x - LOUIE_FOLLOW_GAP);
     shell.canvas.setAttribute('aria-label', this.q.arena);
