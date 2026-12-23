@@ -3,6 +3,7 @@
 
 import { BURST_SECONDS, type Burst, type Ctx, type Look, type Pop } from './art.ts';
 import type { Sfx } from './audio.ts';
+import { CALL_XP, type Call } from './calls.ts';
 import type { Lang } from './chem.ts';
 import { GOALS, type Goal } from './goals.ts';
 import { icon } from './icons.ts';
@@ -31,7 +32,7 @@ export interface Standing {
 export interface Shell {
   lang(): Lang;
   /** The words shared by every world. */
-  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak' | 'move' | 'risk' | 'gotFar' | 'combo' | 'gold' | 'cleared' | 'timeUp' | 'lostHeart' | 'goOn', string>;
+  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak' | 'move' | 'risk' | 'gotFar' | 'combo' | 'gold' | 'cleared' | 'timeUp' | 'lostHeart' | 'goOn' | 'callTitle' | 'callStake' | 'callRight' | 'callWrong', string>;
   progress: Progress;
   sfx: Sfx;
   canvas: HTMLCanvasElement;
@@ -264,6 +265,45 @@ export abstract class ArenaGame<M extends WorldSim<E>, E> implements Playable {
   }
 }
 
+/** The call that is on a card now. The browser check reads it to know the answer. */
+export let openCall: Call | null = null;
+
+/** Ask for a number before the build. A right one goes straight to play, a wrong one explains the rule first. */
+export function askCall(shell: Shell, run: Attempt<{ id: AnyStageId }, unknown>, call: Call): void {
+  const s = shell.s();
+  const answer = (i: number) => (): void => {
+    openCall = null;
+    const right = i === call.right;
+    run.call(right, CALL_XP);
+    if (right) {
+      const gained = shell.progress.addXp(CALL_XP);
+      shell.sfx.play('good');
+      const up = shell.levelUp(gained);
+      if (!up) {
+        shell.resume();
+        return shell.say(fill(s.callRight, { n: CALL_XP }));
+      }
+      const go = (): void => shell.resume();
+      return shell.showCard(`<h2 id="card-title">${fill(s.callRight, { n: CALL_XP })}</h2>${up}<div class="row">${shell.button('fix', s.goOn, 'main')}</div>`, { fix: go }, { tone: 'good', escape: go, auto: go });
+    }
+    shell.sfx.play('wrong');
+    const go = (): void => shell.resume();
+    shell.showCard(
+      `${shell.withLouie(s.callWrong, 'hint', true)}<p class="lead">${call.show}</p><div class="why">${call.why(i).map(shell.line).join('')}</div>
+       <div class="row">${shell.button('fix', s.goOn, 'main')}</div>`,
+      { fix: go }, { escape: go },
+    );
+  };
+  openCall = call;
+  shell.setMode('card');
+  shell.showCard(
+    `<p class="over">${s.callTitle}</p><p class="lead called">${call.show}</p><h2 id="card-title">${call.ask}</h2>
+     <div class="labels values calls">${call.options.map((o, i) => `<button type="button" class="btn" id="call-${i}"><kbd aria-hidden="true">${'ABCD'[i]}</kbd><span${/^\d+$/.test(o) ? ' class="num"' : ''}>${o}</span></button>`).join('')}</div>
+     <p class="stake">${fill(s.callStake, { n: CALL_XP })}</p>`,
+    Object.fromEntries(call.options.map((_, i) => [`call-${i}`, answer(i)])),
+  );
+}
+
 export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends WorldSim<E>, E, W extends WorldWords> extends ArenaGame<M, E> implements World {
   abstract readonly id: WorldId;
   abstract readonly lessons: World['lessons'];
@@ -470,6 +510,14 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     this.quiet = 0;
     this.surge = null;
     this.beginTarget();
+    // The first target of a stage shows how it plays. From the second on, a number is called before building.
+    const call = this.run!.index > 0 ? this.call() : null;
+    if (call) askCall(this.shell, this.run!, call);
+  }
+
+  /** The number to work out before this target is built, in stages where pieces are counted. */
+  protected call(): Call | null {
+    return null;
   }
 
   // Play ----------------------------------------------------------------------

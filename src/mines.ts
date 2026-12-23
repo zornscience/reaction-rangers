@@ -2,6 +2,7 @@
 // the collection. Play itself is in miner.ts.
 
 import type { Ctx } from './art.ts';
+import { formulaCall, type Call } from './calls.ts';
 import { WHOLE_MASSES } from './config.ts';
 import { ALL_EQUATIONS, equationHtml, formulaHtml } from './equations.ts';
 import { MinerGame, chainJob, type Job } from './miner.ts';
@@ -62,6 +63,11 @@ export class MinesGame extends MinerGame<MineStage, MineTask, MinesStrings> {
 
   protected makeJob(t: MineTask, stage: MineStage, rng: () => number): Job {
     return t.kind === 'mass' ? this.massJob(t, rng) : t.kind === 'mole' ? this.moleJob(t, stage, rng) : this.ratioJob(t, stage, rng);
+  }
+
+  protected override call(): Call | null {
+    const t = this.run!.target;
+    return t.kind === 'mass' ? formulaCall(t.formula, this.shell.lang()) : null;
   }
 
   /** The card of one substance: its name, its molar mass, and the value used in class. */

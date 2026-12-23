@@ -1,6 +1,7 @@
 // The page: menu, heads-up display, cards, input and the frame loop.
 
 import { BURST_SECONDS, PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait, loadArt, louieImage, particleImage, type Burst, type Ctx, type Pop } from './art.ts';
+import { atomCall } from './calls.ts';
 import { Sfx } from './audio.ts';
 import { ALL_STAGES, isRestored, today, needsTuneUp, restoredWorlds, worldOf } from './battle.ts';
 import { MACHINE, drawMachine, drawStory } from './battleArt.ts';
@@ -32,7 +33,7 @@ import { SparkGame } from './spark.ts';
 import { SCENES, STORY, bossName, milestones, type SceneId } from './story.ts';
 import { STRINGS, capital, fill, formName, recipe, some, tooMany } from './strings.ts';
 import { VolcanoGame } from './volcano.ts';
-import { controlsHtml, missionHtml, riskHtml, talkHtml, type Playable, type Shell, type Standing, type World } from './world.ts';
+import { askCall, controlsHtml, missionHtml, openCall, riskHtml, talkHtml, type Playable, type Shell, type Standing, type World } from './world.ts';
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector<T>(sel)!;
 const home = $('#home');
@@ -621,6 +622,8 @@ function beginTarget(): void {
   resume();
   const start = formName(run!.target, lang);
   say(`${s().build}: ${start}. ${s().plan}`);
+  // The first atom shows how a stage plays. From the second on, a number is called before building.
+  if (run!.index > 0) askCall(shell, run!, atomCall(run!.stage.id, run!.target, lang, Math.random));
 }
 
 function resume(): void {
@@ -945,7 +948,7 @@ function stageClear(r: Attempt<{ id: AnyStageId }, unknown>, ticks: number, name
     `<h2 id="card-title">${s().stageClear}</h2><p class="lead">${name}</p>
      ${starsHtml(r.stars)}<p class="bigtime">${time(ticks)}</p>
      <p class="${isBest ? 'ahead' : ''}">${!timed ? s().slowRun : isBest ? s().newBest : fill(s().rivalTime, { t: time(old!.ticks) })}</p>
-     <ul class="facts"><li>${fill(r.checked ? s().firstTry : s().firstBuild, { n: r.firstTry, m: r.targets.length })}</li><li>${fill(s().bestStreak, { n: r.bestStreak })}</li><li>${fill(s().score, { n: r.score })}</li><li>${fill(s().xpGained, { n: r.xp })}</li></ul>
+     <ul class="facts"><li>${fill(r.checked ? s().firstTry : s().firstBuild, { n: r.firstTry, m: r.targets.length })}</li>${r.asked ? `<li>${fill(s().callScore, { n: r.called, m: r.asked })}</li>` : ''}<li>${fill(s().bestStreak, { n: r.bestStreak })}</li><li>${fill(s().score, { n: r.score })}</li><li>${fill(s().xpGained, { n: r.xp })}</li></ul>
      <div class="row">${next ? button('onward', s().nextStage, 'main') : ''}${button('again', s().again, next ? '' : 'main')}${button('quit', s().home)}</div>`,
     {
       ...(next ? { onward: next } : {}),
@@ -1029,6 +1032,8 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (!overlay.hidden) {
+    // Letters, not digits: the answers are often numbers themselves.
+    if (!e.repeat) card.querySelectorAll<HTMLButtonElement>('.calls .btn')[['KeyA', 'KeyB', 'KeyC', 'KeyD'].indexOf(e.code)]?.click();
     trapTab(e);
     return;
   }
@@ -1169,6 +1174,6 @@ if (import.meta.env.PROD && import.meta.env.MODE !== 'single') navigator.service
 // The browser check's own build (npm run build:check) can see the arena. The published build cannot.
 if (import.meta.env.MODE === 'check') {
   void import('../tests/bot.ts').then((bots) => {
-    Object.assign(window, { rangers: { ...bots, ...guests, battle, music, tracks: TRACKS, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; } } });
+    Object.assign(window, { rangers: { ...bots, ...guests, battle, music, tracks: TRACKS, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; }, get call() { return openCall; } } });
   });
 }

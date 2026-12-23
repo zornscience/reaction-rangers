@@ -208,13 +208,28 @@ describe('save codes', () => {
   it('are 28 letters and numbers, and come back the same', () => {
     const code = makeCode(rich());
     expect(code.replace(/-/g, '')).toHaveLength(SHORT_LENGTH);
-    expect(readCode(code)).toEqual({ stars: rich().stars, bosses: rich().bosses, xp: 5210, bestStreak: 17, coat: 'gold', goggles: 'lime', cards: [] });
+    expect(readCode(code)).toEqual({ stars: rich().stars, bosses: rich().bosses, xp: 5210, bestStreak: 17, coat: 'gold', goggles: 'lime', cards: [], gold: [] });
   });
   it('can carry every card in the longer code', () => {
     const p = new Progress(null);
     mergeCode(p, readCode(makeCode(rich(), true))!);
     expect(p.data.forms.sort()).toEqual(rich().forms.sort());
     expect(p.data.found).toMatchObject({ harbor: rich().found.harbor, volcano: rich().found.volcano });
+  });
+  it('say which cards are gold in the longer code, and still read long codes from before that', () => {
+    const save = rich();
+    const before = makeCode(save, true); // no gold card, so this is the older format
+    save.gold = [`harbor/${save.found.harbor![0]}`, 'atom/6-14-0'];
+    const code = makeCode(save, true);
+    const load = (text: string): string[] => {
+      const p = new Progress(null);
+      mergeCode(p, readCode(text)!);
+      return p.data.gold.sort();
+    };
+    expect(load(code)).toEqual([...save.gold].sort());
+    expect(load(before)).toEqual([]);
+    expect(load(makeCode(save))).toEqual([]);
+    expect(readCode(code.slice(0, -1) + (code.endsWith('0') ? '1' : '0'))).toBeNull();
   });
   it('forgive how they are typed: spaces, small letters, I and L for 1, O for 0', () => {
     const code = makeCode(rich());

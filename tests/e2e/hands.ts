@@ -70,6 +70,16 @@ export function breather(hands: Hands): () => Promise<void> {
   };
 }
 
+/** Answer the number asked for before a build, if one is up. */
+export async function callIt(page: Page, press: (sel: string) => Promise<void>): Promise<boolean> {
+  const right = await page.evaluate(() => (window as unknown as { rangers: { call: { right: number } | null } }).rangers.call?.right ?? null);
+  if (right === null) return false;
+  await page.waitForTimeout(420);
+  await press(`#call-${right}`);
+  await expect(page.locator('.calls')).toHaveCount(0);
+  return true;
+}
+
 /** What a scripted player does next. `done` is only for stages with a Check button. */
 export interface Next { dir: number; jumpPressed: boolean; done?: boolean }
 
@@ -90,6 +100,7 @@ export async function playStage(page: Page, hands: Hands, press: (sel: string) =
     } else if (see) await hands.move(see.dir, see.jumpPressed);
     else {
       await hands.move(0, false);
+      if (await callIt(page, press)) continue;
       const now = await page.evaluate((q) => ({ title: document.querySelector('#card-title')?.textContent ?? '', card: !(document.querySelector('#overlay') as HTMLElement).hidden, ended: !!document.querySelector('#card #again'), fix: !!document.querySelector('#card #fix'), ask: !!q && !!document.querySelector(q), next: !!document.querySelector('#card #next') }), question);
       if (/^(Stage clear|Etapa completada)/.test(now.title)) return;
       if (now.card && now.ended) throw new Error(`The stage ended early: ${now.title}`);
