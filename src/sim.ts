@@ -2,7 +2,7 @@
 // position. Runs in fixed 1/60 s steps with its own random numbers, and knows
 // nothing about the page, so a test can play it.
 
-import { solve, type Counts, type Particle, type Stage, type Target } from './chem.ts';
+import { isBuilt, solve, type Counts, type Particle, type Stage, type Target } from './chem.ts';
 import { DT } from './loop.ts';
 
 export interface SimInput {
@@ -43,6 +43,10 @@ export type SimEvent =
   | { kind: 'locked'; type: Particle; x: number; y: number }
   | { kind: 'spark'; lost: boolean; x: number; y: number }
   | { kind: 'drop' }
+  /** The atom matches the target. */
+  | { kind: 'built' }
+  /** A catch took one particle past its target. */
+  | { kind: 'over'; type: Particle; n: number }
   | { kind: 'jump' };
 
 export const dropRadius = (d: Pick<Drop, 'type' | 'n'>): number => (d.type === 'e' ? 8 : 10) + (d.n > 1 ? 3 : 0);
@@ -66,6 +70,8 @@ export class Sim {
   counts: Counts = { p: 0, n: 0, e: 0 };
   /** Nothing falls and no time counts until the player first moves. */
   started = false;
+  /** The last catch, when it was one too many, or 'built' once the atom is right. Play stands still until the next move is chosen. */
+  halt: 'built' | { type: Particle; n: number } | null = null;
   ticks = 0;
   events: SimEvent[] = [];
 
@@ -101,13 +107,24 @@ export class Sim {
   /** Begin a target: a clear arena, planning time, and the starting atom. */
   setTarget(target: Target): void {
     this.target = target;
+    this.clear();
+    this.dry = { p: 0, n: 0, e: 0 };
+    this.counts = this.stage.startNeutral ? solve({ ...target, charge: 0 }) : { p: 0, n: 0, e: 0 };
+  }
+
+  /** After one too many: put that catch back and clear the arena, so nothing lands before the player is ready. */
+  retry(): void {
+    if (this.halt && this.halt !== 'built') this.counts[this.halt.type] -= this.halt.n;
+    this.clear();
+  }
+
+  private clear(): void {
+    this.halt = null;
     this.drops = [];
     this.sparks = [];
     this.started = false;
     this.dropIn = 0.4;
     this.sparkIn = this.stage.spark * 0.8;
-    this.dry = { p: 0, n: 0, e: 0 };
-    this.counts = this.stage.startNeutral ? solve({ ...target, charge: 0 }) : { p: 0, n: 0, e: 0 };
   }
 
   get locked(): boolean {
@@ -131,14 +148,31 @@ export class Sim {
     }
   }
 
-  /** Put one particle back. Costs nothing. */
+  /** Let one electron go in the ion stage. Elsewhere there is never an extra particle to remove. */
   toss(type: Particle): boolean {
-    if (this.counts[type] <= 0 || (this.locked && type !== 'e')) return false;
-    this.counts[type] -= 1;
+    if (this.halt || !this.locked || type !== 'e' || this.counts.e <= 0) return false;
+    this.counts.e -= 1;
+    this.settle();
     return true;
   }
 
+  private isOver(d: { type: Particle; n: number }): boolean {
+    return this.counts[d.type] + d.n > solve(this.target)[d.type];
+  }
+
+  /** Stop play when the atom is right, or when this catch took a particle past its target. */
+  private settle(caught?: { type: Particle; n: number }): void {
+    if (caught && this.counts[caught.type] > solve(this.target)[caught.type]) {
+      this.halt = caught;
+      this.events.push({ kind: 'over', ...caught });
+    } else if (isBuilt(this.target, this.counts)) {
+      this.halt = 'built';
+      this.events.push({ kind: 'built' });
+    }
+  }
+
   step(input: SimInput): void {
+    if (this.halt) return;
     if (!this.started) {
       if (input.dir === 0 && !input.jumpPressed) return;
       this.started = true;
@@ -148,7 +182,7 @@ export class Sim {
     this.movePlayer(input);
     this.moveGremlin();
     this.moveDrops();
-    this.moveSparks();
+    if (!this.halt) this.moveSparks();
   }
 
   private movePlayer(input: SimInput): void {
@@ -246,7 +280,9 @@ export class Sim {
       }
       d.y += d.vy * DT;
       const r = dropRadius(d);
-      if (this.hurt === 0 && this.touches(d.x, d.y, r - 2)) {
+      // A spark costs an electron, not a heart: right after one, a drop that would be too many passes by.
+      const spared = this.safe > 0 && this.isOver(d);
+      if (this.hurt === 0 && !this.halt && !spared && this.touches(d.x, d.y, r - 2)) {
         if (this.locked && d.type !== 'e') {
           d.bounced = (d.x < this.x + PLAYER.w / 2 ? -1 : 1) * 90;
           d.vy = -130;
@@ -255,6 +291,7 @@ export class Sim {
         } else {
           this.counts[d.type] += d.n;
           this.events.push({ kind: 'catch', type: d.type, n: d.n, x: d.x, y: d.y });
+          this.settle({ type: d.type, n: d.n });
         }
         continue;
       }
@@ -273,12 +310,13 @@ export class Sim {
           s.dir = this.x + PLAYER.w / 2 < s.x ? -1 : 1;
         }
       } else s.x += s.dir * SPARK.roll * this.speed * DT;
-      if (this.safe === 0 && this.touches(s.x, s.y, SPARK.w / 2 - 2)) {
+      if (this.safe === 0 && !this.halt && this.touches(s.x, s.y, SPARK.w / 2 - 2)) {
         const lost = this.counts.e > 0;
         if (lost) this.counts.e -= 1;
         this.hurt = this.locked ? 0.12 : HURT_SECONDS;
         this.safe = this.locked ? 0.6 : SAFE_SECONDS;
         this.events.push({ kind: 'spark', lost, x: s.x, y: s.y });
+        if (lost) this.settle();
         continue;
       }
       if (s.x > -12 && s.x < this.w + 12) keep.push(s);

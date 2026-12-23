@@ -10,30 +10,24 @@ declare const rangers: Hook;
 
 const look = (page: Page) => page.evaluate(() => {
   const { sim, run, mode } = rangers;
-  if (!sim || !run || mode !== 'play') return null;
-  // The bot puts extras back by itself; here it plays on a copy so that only real input counts.
-  const s = sim as { counts: Record<string, number>; locked: boolean };
-  const t = run.target as { z: number; a: number; charge: number };
-  const goal: Record<string, number> = { p: t.z, n: t.a - t.z, e: t.z - t.charge };
-  const extra = ['p', 'n', 'e'].find((k) => s.counts[k]! > goal[k]! && !(s.locked && k === 'e'));
-  const done = ['p', 'n', 'e'].every((k) => s.counts[k] === goal[k]);
-  return { extra, done, ...(extra || done ? { dir: 0, jumpHeld: false } : rangers.botInput(sim, t)) };
+  return !sim || !run || mode !== 'play' ? null : rangers.botInput(sim, run.target);
 });
 
+/** Plays a stage with movement alone: every built atom has to move on by itself. */
 async function clearStage(page: Page, hands: Hands): Promise<void> {
   const end = Date.now() + STAGE_SECONDS * 1000;
   while (Date.now() < end) {
     const see = await look(page);
-    if (see?.done) {
+    if (see) await hands.move(see.dir, see.jumpHeld);
+    else {
       await hands.move(0, false);
-      if (!(await look(page))?.done) continue;
-      await hands.check();
-      await page.waitForTimeout(420);
-      const last = await page.evaluate(() => rangers.run!.index === 4);
-      await hands.next();
-      if (last) return;
-    } else if (see?.extra) await hands.toss(see.extra);
-    else if (see) await hands.move(see.dir, see.jumpHeld);
+      // Read in one go: a built atom's card may close at any moment.
+      const now = await page.evaluate(() => ({ title: document.querySelector('#card-title')?.textContent ?? '', ended: !!document.querySelector('#card #again') }));
+      if (/^(Stage clear|Etapa completada)/.test(now.title)) return;
+      if (now.ended) throw new Error(`The stage ended early: ${now.title}`);
+      // Real presses arrive late, so the scripted player may slip. Only then is a press needed.
+      if (await page.locator('#fix').count()) await page.locator('#fix').click();
+    }
     await page.waitForTimeout(12);
   }
   throw new Error('The stage was not cleared in time.');
@@ -53,7 +47,7 @@ test.describe('laptop, keyboard, English', () => {
       await page.keyboard.press('Enter');
       await clearStage(page, keys(page));
       await expect(page.locator('#card')).toContainText('Stage clear');
-      await expect(page.locator('#card')).toContainText('5 of 5 right on the first check');
+      await expect(page.locator('#card')).toContainText(/[345] of 5 built with no mistakes/);
       await expect(page.locator('#card')).toContainText('New personal best');
       await page.reload();
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
@@ -63,14 +57,25 @@ test.describe('laptop, keyboard, English', () => {
     });
   }
 
-  test('a wrong check explains itself, costs a heart, and three end the stage', async ({ page }) => {
+  test('one too many stops the game, explains itself, costs a heart, and three end the stage', async ({ page }) => {
     await page.goto('?lang=en');
-    await page.click('#stage-2');
+    await page.click('#stage-0');
     await page.waitForTimeout(420);
     await page.click('#go');
+    await expect(page.locator('#check')).toHaveCount(0);
+    // The first atom has at most 2 protons. A bundle of five lands on Mr. Zorn after a real key press.
+    const tooMany = async (): Promise<void> => {
+      await page.keyboard.press('ArrowRight', { delay: 60 });
+      await page.evaluate(() => {
+        const sim = rangers.sim as { x: number; y: number; drops: unknown[] };
+        sim.drops = [{ id: 900, type: 'p', n: 5, x: sim.x + 8, y: sim.y, vy: 0 }];
+      });
+      await expect(page.locator('#card')).toBeVisible();
+    };
     for (const left of [2, 1]) {
-      await page.keyboard.press('Enter');
-      await expect(page.locator('.why')).toContainText('this atom is neutral');
+      await tooMany();
+      await expect(page.locator('#card-title')).toHaveText('Too many protons');
+      await expect(page.locator('.why')).toContainText('Protons decide the element');
       const hintDog = page.getByAltText('Louie brought a hint');
       await expect(hintDog).toBeVisible();
       // The feedback card uses the same native pixel sprite at exactly 2x.
@@ -91,10 +96,13 @@ test.describe('laptop, keyboard, English', () => {
       });
       expect(pixels).toEqual({ width: 48, height: 30, displayWidth: 96, displayHeight: 60, cornerAlpha: 0, hasSemiTransparentPixels: false });
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
+      // It waits for the player here, and gives the extra protons back.
       await page.waitForTimeout(420);
       await page.keyboard.press('Enter');
+      await expect(page.locator('#overlay')).toBeHidden();
+      await expect(page.locator('#count-p')).toHaveText('0');
     }
-    await page.keyboard.press('Enter');
+    await tooMany();
     await expect(page.locator('#card-title')).toHaveText('Out of hearts');
   });
 

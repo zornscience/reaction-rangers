@@ -189,6 +189,7 @@ footer a { color: #fff; }
 .tally { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 3px; text-align: center; }
 .tally li { display: grid; justify-items: center; gap: 3px; padding: 11px 4px; --face: var(--well); --hi: #35c98a; --lo: #1b8a68; }
 .tally b { font-size: 2.1rem; line-height: .9; }
+.tally .open { --hi: #3b3f7c; --lo: var(--ink); }
 .tally .bad { --face: #4d1631; --hi: #ff7a80; --lo: #c22c46; }
 .tally .bad span:last-child::after { content: " ✕"; font-family: var(--font); font-weight: 800; color: var(--bad); }
 .tally .good span:last-child::after { content: " ✓"; font-family: var(--font); font-weight: 800; color: var(--good); }

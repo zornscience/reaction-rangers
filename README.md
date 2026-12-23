@@ -25,7 +25,7 @@ Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spa
 
 ## Stars, bosses and the story
 
-- **Stars** are for accuracy only: three for five targets on the first check, two for four, one for three. Time never matters for them.
+- **Stars** are for accuracy only: three for five targets with no miss, two for four, one for three. Time never matters for them.
 - **Bosses.** Each world ends with one of the Gremlin's broken machines, open from the start. Ten right answers repair it. Half of the questions are spread over the world's four stages, and half lean toward the stages with the most recent mistakes. A wrong answer costs a heart, shows the rule, and brings back a question of the same kind two turns later. Three right in a row give a heart back.
 - **A world is restored** with a star on all four stages and its machine repaired. The main story moves on at two, four, six and nine worlds. With all nine, the final battle opens: two questions from every world, then the ending.
 - **Warm-Up Mission:** five mixed questions from stages already played, with no hearts, no scenes and no clock pressure.
@@ -50,12 +50,14 @@ An unlisted copy for trying the game on real devices. Once published, it is at h
 
 ## Atom City: Atom Builder Arcade
 
-The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neutrons and electrons to build each target, then press Check.
+The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neutrons and electrons to build each target.
 
-- The game never shows the counts a target needs. The student works them out and decides when the atom is done.
-- A wrong check costs one of three hearts and explains the most likely mistake. The first miss gives the rule with this target's numbers. A second miss works it out.
-- Extra catches can be put back at no cost.
-- Louie, Mr. Zorn's dog, follows along, brings the hint after a wrong check and barks at a streak. Louie never touches a particle or a spark.
+- The game never shows the counts a target needs. The student works them out before moving.
+- One particle too many stops the game and costs one of three hearts. The card gives the rule with this target's numbers, and a second miss on the same target works it out. Then the last catch goes back, the arena is cleared and the rest of the atom stays.
+- When the atom is right, its card shows for three seconds (five with a new level) and the next one starts without a press. There is no Check button in this world.
+- Right after a spark hits, a drop that would be too many passes by, so a spark never leads to a lost heart.
+- In the ion stage, extra electrons at the start are not a mistake. Only catching one more than the ion needs is.
+- Louie, Mr. Zorn's dog, follows along, brings the hint after a mistake and barks at a streak. Louie never touches a particle or a spark.
 - Sparks knock off one electron. In the ion stage that is how a cation forms.
 - Planning time is not counted. The clock starts at the first move, and it only matters for the personal best. Slow speed earns XP but no best time.
 
@@ -70,8 +72,7 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 | --- | --- | --- |
 | Move | Arrow keys, or A and D | Arrow buttons (slide between them) |
 | Jump | Space, W or Up | Jump button |
-| Check the atom | Enter | Check |
-| Remove a proton, neutron or electron | 1, 2, 3 | Tap its counter |
+| Remove an electron (ion stage) | 3 | Tap its counter |
 | Pause, sound | P, M | Pause button, menu |
 
 ## Electron Heights: Electron Stacker
