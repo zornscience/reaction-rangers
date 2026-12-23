@@ -3,6 +3,7 @@
 // to lose).
 
 export { solution } from '../src/heightsSim.ts';
+export { solve } from '../src/chem.ts';
 import { solve, type Particle, type Target } from '../src/chem.ts';
 import type { Target as HeightsTarget } from '../src/electrons.ts';
 import type { Equation } from '../src/equations.ts';

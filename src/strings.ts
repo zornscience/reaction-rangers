@@ -82,7 +82,6 @@ const en = {
   notYet: 'Not yet',
   heartLost: 'You lost a heart. You have {n} left. This atom starts over.',
   overload: 'Too many {what}! Reach the glowing pad or lose a heart.',
-  cleared: 'Cleared.',
   move: 'Move',
   risk: 'What costs a heart',
   gotFar: 'You finished {n} of {m}.',
@@ -131,7 +130,7 @@ const en = {
       name: 'Neutral atoms',
       goal: 'Catch the right number of protons, neutrons and electrons.',
       rules: ['Protons = atomic number', 'Neutrons = mass number − atomic number', 'Electrons = protons, in a neutral atom'],
-      tip: 'Work out the counts before you move. One particle too many overloads you: reach the glowing pad before the countdown ends to clear the whole atom, or lose a heart. When the atom is right, the next one starts by itself.',
+      tip: 'Work out the counts before you move. One particle too many overloads you: reach the glowing pad before the countdown ends to reset the counts and try again, or lose a heart. When the atom is right, the next one starts by itself.',
     },
     isotopes: {
       name: 'Isotopes',
@@ -234,7 +233,6 @@ const es: Strings = {
   notYet: 'Todavía no',
   heartLost: 'Perdiste un corazón. Te quedan {n}. Este átomo empieza de nuevo.',
   overload: '¡Demasiados {what}! Llega a la plataforma brillante o pierdes un corazón.',
-  cleared: 'Despejado.',
   move: 'Moverte',
   risk: 'Qué cuesta un corazón',
   gotFar: 'Terminaste {n} de {m}.',
@@ -283,7 +281,7 @@ const es: Strings = {
       name: 'Átomos neutros',
       goal: 'Atrapa el número correcto de protones, neutrones y electrones.',
       rules: ['Protones = número atómico', 'Neutrones = número de masa − número atómico', 'Electrones = protones, en un átomo neutro'],
-      tip: 'Calcula las cantidades antes de moverte. Una partícula de más te sobrecarga: llega a la plataforma brillante antes de que termine la cuenta para vaciar todo el átomo, o pierdes un corazón. Cuando el átomo está bien, el siguiente empieza solo.',
+      tip: 'Calcula las cantidades antes de moverte. Una partícula de más te sobrecarga: llega a la plataforma brillante antes de que termine la cuenta para reiniciar las cantidades e intentarlo otra vez, o pierdes un corazón. Cuando el átomo está bien, el siguiente empieza solo.',
     },
     isotopes: {
       name: 'Isótopos',

@@ -68,7 +68,10 @@ test.describe('Ion Harbor on a laptop, keyboard, English', () => {
     await wrong();
     const key = await page.evaluate(() => { const sim = rangers.harbor.sim!; return sim.judge.overload!.x > sim.x ? 'ArrowRight' : 'ArrowLeft'; });
     await page.keyboard.down(key);
-    await expect(page.locator('#plan.hint')).toContainText('Cleared.');
+    // The slot is empty again and play goes on. The strip is back to the controls, with no message about the ion.
+    await expect.poll(() => page.evaluate(() => rangers.harbor.sim!.judge.overload)).toBeNull();
+    await expect(page.locator('#plan')).not.toHaveClass(/alarm|hint/);
+    await expect(page.locator('#overlay')).toBeHidden();
     await page.keyboard.up(key);
     await expect(page.locator('#hearts')).toHaveAttribute('aria-label', /^3 /);
     for (const left of [2, 1]) {

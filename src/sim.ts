@@ -52,7 +52,7 @@ export type SimEvent =
   | { kind: 'built' }
   /** A catch took one particle past its target: the overload begins. */
   | { kind: 'over'; type: Particle }
-  /** Mr. Zorn reached the pad in time, and the atom was cleared. */
+  /** Mr. Zorn reached the pad in time: the counters went back to the start and play goes on. */
   | { kind: 'cleared'; type: Particle }
   /** Time ran out before the pad. */
   | { kind: 'late'; type: Particle }
@@ -205,6 +205,7 @@ export class Sim {
     o.left -= DT;
     if (Math.abs(this.x + PLAYER.w / 2 - o.x) < PAD_W / 2 && this.onFloor) {
       this.restart();
+      this.started = true; // the counters are back at the start, and play goes on at once
       this.events.push({ kind: 'cleared', type: o.type });
     } else if (o.left <= 0) {
       this.halt = 'late';

@@ -32,7 +32,7 @@ export interface Standing {
 export interface Shell {
   lang(): Lang;
   /** The words shared by every world. */
-  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak' | 'move' | 'risk' | 'gotFar' | 'combo' | 'gold' | 'cleared' | 'timeUp' | 'lostHeart' | 'goOn' | 'callTitle' | 'callStake' | 'callRight' | 'callWrong', string>;
+  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak' | 'move' | 'risk' | 'gotFar' | 'combo' | 'gold' | 'timeUp' | 'lostHeart' | 'goOn' | 'callTitle' | 'callStake' | 'callRight' | 'callWrong', string>;
   progress: Progress;
   sfx: Sfx;
   canvas: HTMLCanvasElement;
@@ -383,7 +383,8 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
   }
 
   /**
-   * One part of the build went over, was cleared, or was not cleared in time.
+   * One part of the build went over, was reset at the pad, or was not reset in time.
+   * At the pad play goes on at once: the countdown has already said what was wrong.
    * `surge` puts it into words, `clear` empties the part after a lost heart,
    * and `built` goes on once the build is right.
    */
@@ -404,7 +405,7 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     if (e.kind === 'cleared') {
       shell.sfx.play('burst');
       this.bursts.push({ x: this.sim!.x + PLAYER.w / 2, y: this.sim!.h - 50, color: '#35e0b0', age: 0, n: 22 });
-      return this.rest([shell.s().cleared, ...why]);
+      return;
     }
     shell.setMode('card');
     run!.hearts -= 1; // the mistake itself was counted when the overload began
