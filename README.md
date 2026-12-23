@@ -1,5 +1,7 @@
 # Reaction Rangers (working title)
 
+![Reaction Rangers title card: Mr. Zorn gives a thumbs up beside Louie in a night-time lab, with a glowing atom and the Entropy Gremlin behind them](docs/title-card.webp)
+
 A chemistry basics arcade game from [ZornScience](https://zornscience.org), starring Mr. Zorn. English and Mexican Spanish, keyboard and touch, no login. Progress stays in the browser's localStorage and nothing is sent anywhere.
 
 The visual direction is a 16-bit console game: layered pixel art, a small palette and a pixel font for titles, buttons, counts and symbols. Superscripts and subscripts are still real `<sup>` and `<sub>`, and explanations longer than a line use the device's own font so they stay easy to read.
