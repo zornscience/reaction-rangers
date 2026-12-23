@@ -9,6 +9,8 @@ import type { Equation } from '../src/equations.ts';
 import type { ForestSim } from '../src/forestSim.ts';
 import type { HarborSim, Token } from '../src/harborSim.ts';
 import { solution, type HeightsSim } from '../src/heightsSim.ts';
+import type { ClimbSim } from '../src/climbSim.ts';
+import type { Spin } from '../src/electrons.ts';
 import { ratio, type Compound, type Ion } from '../src/ionic.ts';
 import type { MinerSim } from '../src/minerSim.ts';
 import { answerFor, type ForestTarget } from '../src/molecules.ts';
@@ -128,6 +130,27 @@ export function sorterInput(sim: SorterSim, tray: Tray): SimInput {
   return go(gap > 0 ? 1 : -1);
 }
 
+/** A scripted player for the climb. `put` is the arrow to place where he stands. */
+export function climbInput(sim: ClimbSim): SimInput & { put: Spin | null } {
+  const me = sim.x + PLAYER.w / 2;
+  const go = (dir: -1 | 0 | 1, jump = false, put: Spin | null = null): SimInput & { put: Spin | null } => ({ dir, jumpHeld: jump, jumpPressed: jump, put });
+  const { slot, spin } = sim.next;
+  const { on, ledges } = sim;
+  if (on === slot) return go(0, false, spin);
+  const goal = ledges[slot]!;
+  const foot = sim.y + PLAYER.h;
+  const to = (x: number): -1 | 0 | 1 => (x - me > 4 ? 1 : x - me < -4 ? -1 : 0);
+  if (typeof on === 'number' && ledges[on]!.y === goal.y) return go(to(goal.x));
+  // Up one row at a time, by the box nearest to him. From too high he walks off the end.
+  const up = ledges.filter((l) => l.y < foot - 1 && l.y >= goal.y);
+  if (on !== null && goal.y > foot) return go(goal.x > me ? 1 : -1);
+  const row = up.length ? Math.max(...up.map((l) => l.y)) : goal.y;
+  const next = row === goal.y ? goal : up.filter((l) => l.y === row).sort((a, b) => Math.abs(a.x - me) - Math.abs(b.x - me))[0]!;
+  if (on === null) return go(to(next.x));
+  const dir = to(next.x);
+  return on === 'street' && dir ? go(dir) : go(dir, true);
+}
+
 export function heightsInput(sim: HeightsSim, t: HeightsTarget): SimInput {
   const me = sim.x + PLAYER.w / 2;
   const go = (dir: -1 | 0 | 1, press = false): SimInput => ({ dir, jumpHeld: press, jumpPressed: press });
@@ -142,8 +165,8 @@ export function heightsInput(sim: HeightsSim, t: HeightsTarget): SimInput {
   } else {
     const goal = solution(sim, t);
     // A pair waits until every place beside it has one.
-    const early = (i: number): boolean => sim.mode !== 'shorthand' && sim.slots[i] === 1 && sim.slots.some((n, k) => n === 0 && sim.rooms[k]?.sub === sim.rooms[i]?.sub);
-    const short = goal.flatMap((n, i) => (sim.slots[i]! < n && !early(i) ? [sim.rooms[i]?.col ?? i] : []));
+    const early = (i: number): boolean => sim.mode === 'valence' && sim.slots[i] === 1 && sim.slots.includes(0);
+    const short = goal.flatMap((n, i) => (sim.slots[i]! < n && !early(i) ? [i] : []));
     if (!short.length) return go(0);
     to = short.sort((a, b) => Math.abs(sim.stations[a]!.x - me) - Math.abs(sim.stations[b]!.x - me))[0]!;
   }

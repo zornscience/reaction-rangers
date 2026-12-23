@@ -5,7 +5,7 @@
 import type { Lang } from './chem.ts';
 import {
   atom, configHtml, diagramHtml, dotsHtml, fillUp, holds, level, measured, orderHtml, orbitals, outer, placeDots, subHtml, valence,
-  type DotMistake, type FillMistake, type HeightsStageId, type Sub, type Target, type Trend, type TrendMistake,
+  type DotMistake, type FillMistake, type HeightsStageId, type PlaceMistake, type Spin, type Sub, type Target, type Trend, type TrendMistake,
 } from './electrons.ts';
 import { fill } from './strings.ts';
 
@@ -26,7 +26,7 @@ const en = {
   tenantsNone: 'Finish an atom to light its square.',
   lessonNames: ['Orbital Filling Diagrams', 'Shorthand Notation', 'Lewis Structures', 'Trends: Periods', 'Trends: Groups'],
   target: 'Tower',
-  send: { orbitals: 'Send an electron up', shorthand: 'Send an electron up', valence: 'Light a dot', trends: 'Pick up or set down an atom' } as Record<HeightsStageId, string>,
+  send: { orbitals: 'Jump', shorthand: 'Send an electron up', valence: 'Light a dot', trends: 'Pick up or set down an atom' } as Record<HeightsStageId, string>,
   left: 'Left',
   right: 'Right',
   table: 'Table',
@@ -35,6 +35,11 @@ const en = {
   tableNote: 'Rows are periods and columns are groups. The atomic number is on top. A neutral atom has that many electrons.',
   close: 'Back to the tower',
   electrons: '{x}, atomic number {z}',
+  core: 'The {x} core ({n}) is home',
+  spin: { up: 'Place an arrow up where you stand', down: 'Place an arrow down where you stand' } as Record<Spin, string>,
+  nudge: { street: 'JUMP ON A BOX', full: 'FULL', first: 'FIRST ARROW UP' },
+  dropTitle: 'It dropped back out',
+  dropCost: 'That arrow cost a heart. You have {n} left. The rest of the diagram is still in place.',
   group: 'Group {n}',
   trends: { radius: 'Atomic radius', energy: 'Ionization energy', reactivity: 'Reactivity' } as Record<Trend, string>,
   ends: { radius: ['smallest', 'largest'], energy: ['lowest', 'highest'], reactivity: ['least', 'most'] } as Record<Trend, string[]>,
@@ -58,9 +63,11 @@ const en = {
   stageInfo: {
     orbitals: {
       name: 'Orbital diagrams',
-      goal: 'Stand under a column and send electrons up. Each one takes the lowest free place in that column. A finished atom moves on by itself, and one electron too many costs a heart.',
-      rules: ['Fill the lowest energy first: 1s 2s 2p 3s 3p 4s 3d', 'One electron in each orbital of a sublevel, then pair', 'A pair has one arrow up and one down'],
-      tip: 'Electrons = atomic number. From sodium on, the inner electrons are already home.',
+      goal: 'Each box is an orbital, and higher means more energy. Jump onto a box and place an arrow in it, up or down.',
+      rules: ['Fill the lowest energy first', 'One electron in each orbital of a sublevel, then pair', 'A pair has one arrow up and one down'],
+      tip: 'Too many electrons in a level or an orbital costs a heart, and the arrow drops back out. A finished atom moves on by itself.',
+      keys: 'Arrow keys or A and D to move, Space to jump. 1 places an arrow up, 2 places an arrow down. Down or S drops through a box. T opens the periodic table. P pauses.',
+      touch: 'Use the arrows to move and the yellow button to jump. The two purple buttons place an arrow up or down. Table opens the periodic table.',
     },
     shorthand: {
       name: 'Shorthand notation',
@@ -104,7 +111,7 @@ const es: HeightsStrings = {
   tenantsNone: 'Termina un átomo para encender su casilla.',
   lessonNames: ['Diagramas de llenado de orbitales', 'Notación abreviada', 'Estructuras de Lewis', 'Tendencias: periodos', 'Tendencias: grupos'],
   target: 'Torre',
-  send: { orbitals: 'Subir un electrón', shorthand: 'Subir un electrón', valence: 'Encender un punto', trends: 'Levantar o dejar un átomo' },
+  send: { orbitals: 'Saltar', shorthand: 'Subir un electrón', valence: 'Encender un punto', trends: 'Levantar o dejar un átomo' },
   left: 'Izquierda',
   right: 'Derecha',
   table: 'Tabla',
@@ -113,6 +120,11 @@ const es: HeightsStrings = {
   tableNote: 'Las filas son periodos y las columnas son grupos. Arriba está el número atómico. Un átomo neutro tiene esa cantidad de electrones.',
   close: 'Volver a la torre',
   electrons: '{x}, número atómico {z}',
+  core: 'El núcleo de {x} ({n}) ya está',
+  spin: { up: 'Poner una flecha hacia arriba donde estás', down: 'Poner una flecha hacia abajo donde estás' },
+  nudge: { street: 'SUBE A UNA CAJA', full: 'LLENO', first: 'PRIMERO ARRIBA' },
+  dropTitle: 'Se volvió a caer',
+  dropCost: 'Esa flecha te costó un corazón. Te quedan {n}. El resto del diagrama sigue en su lugar.',
   group: 'Grupo {n}',
   trends: { radius: 'Radio atómico', energy: 'Energía de ionización', reactivity: 'Reactividad' },
   ends: { radius: ['menor', 'mayor'], energy: ['menor', 'mayor'], reactivity: ['menor', 'mayor'] },
@@ -136,9 +148,11 @@ const es: HeightsStrings = {
   stageInfo: {
     orbitals: {
       name: 'Diagramas de orbitales',
-      goal: 'Párate debajo de una columna y sube electrones. Cada uno toma el lugar libre más bajo de esa columna. Un átomo terminado avanza solo, y un electrón de más cuesta un corazón.',
-      rules: ['Llena primero la menor energía: 1s 2s 2p 3s 3p 4s 3d', 'Un electrón en cada orbital del subnivel y luego se aparean', 'Un par tiene una flecha hacia arriba y otra hacia abajo'],
-      tip: 'Electrones = número atómico. A partir del sodio, los electrones internos ya están en casa.',
+      goal: 'Cada caja es un orbital, y más arriba significa más energía. Salta a una caja y pon una flecha en ella, hacia arriba o hacia abajo.',
+      rules: ['Llena primero la menor energía', 'Un electrón en cada orbital del subnivel y luego se aparean', 'Un par tiene una flecha hacia arriba y otra hacia abajo'],
+      tip: 'Demasiados electrones en un nivel o en un orbital te cuestan un corazón, y la flecha se vuelve a caer. Un átomo terminado avanza solo.',
+      keys: 'Flechas o A y D para moverte, Espacio para saltar. 1 pone una flecha hacia arriba, 2 pone una hacia abajo. Abajo o S te baja de una caja. T abre la tabla periódica. P pone pausa.',
+      touch: 'Usa las flechas para moverte y el botón amarillo para saltar. Los dos botones morados ponen una flecha hacia arriba o hacia abajo. Tabla abre la tabla periódica.',
     },
     shorthand: {
       name: 'Notación abreviada',
@@ -184,20 +198,48 @@ export function askText(t: Target, lang: Lang): string {
 const s = (n: number): string => (n === 1 ? '' : 's');
 
 /**
- * Explain a wrong diagram or notation. The first miss names the mistake and the
- * place. A second miss on the same atom gives the answer.
+ * Why an arrow dropped back out. The first miss names the rule and the place.
+ * After that it also says where the next arrow goes.
  */
-export function explainFill(stage: HeightsStageId, t: Target, result: FillMistake, lang: Lang, again: boolean): string[] {
+export function explainPlace(t: Target, why: PlaceMistake, next: { sub: Sub; spin: Spin }, lang: Lang, again: boolean): string[] {
+  const es = lang === 'es';
+  const { at } = why;
+  const first = ((): string => {
+    switch (why.mistake) {
+      case 'order': {
+        const { open } = why;
+        const swap = open === '4s' && at === '3d';
+        return es
+          ? `Principio de Aufbau: ${open} todavía tiene lugar y ${swap ? 'tiene un poco menos energía que 3d' : `está más abajo que ${at}`}. Llena primero la menor energía.`
+          : `Aufbau principle: ${open} still has room, and it is ${swap ? 'slightly lower in energy than 3d' : `lower than ${at}`}. Fill the lowest energy first.`;
+      }
+      case 'hund':
+        return es
+          ? `Regla de Hund: ${at} todavía tiene un orbital vacío. Pon un electrón en cada orbital antes de aparear.`
+          : `Hund's rule: ${at} still has an empty orbital. Put one electron in each orbital before you pair.`;
+      case 'spin':
+        return es
+          ? 'Principio de Pauli: un par tiene espines opuestos, una flecha hacia arriba y otra hacia abajo.'
+          : 'Pauli principle: a pair has opposite spins, one arrow up and one down.';
+    }
+  })();
+  if (!again) return [first];
+  const { sub, spin } = next;
+  const free = orbitals(sub) > 1 && spin === 'up';
+  return [first, es
+    ? `${atom(t.atoms[0]!).symbol}: la siguiente flecha va en ${sub}, ${free ? 'en un orbital vacío, ' : ''}hacia ${spin === 'up' ? 'arriba' : 'abajo'}.`
+    : `${atom(t.atoms[0]!).symbol}: the next arrow goes in ${sub}, ${free ? 'in an empty orbital, ' : ''}pointing ${spin}.`];
+}
+
+/**
+ * Explain a wrong notation. The first miss names the mistake and the place. A
+ * second miss on the same atom gives the answer.
+ */
+export function explainFill(t: Target, result: FillMistake, lang: Lang, again: boolean): string[] {
   const es = lang === 'es';
   const { z, symbol } = atom(t.atoms[0]!);
   const first = ((): string => {
     switch (result.mistake) {
-      case 'hund': {
-        const k = orbitals(result.sub);
-        return es
-          ? `Regla de Hund: en ${result.sub} hay un par y también un cuarto vacío. Primero va un electrón en cada uno de los ${k} orbitales y luego se aparean.`
-          : `Hund's rule: ${result.sub} has a pair and an empty room. Put one electron in each of its ${k} orbitals first, then pair.`;
-      }
       case 'over':
         return es ? `En ${result.sub} caben ${holds(result.sub)} electrones como máximo. El exceso pasa al siguiente subnivel.` : `${result.sub} holds ${holds(result.sub)} electrons at most. The extra ones go to the next sublevel.`;
       case 'order': {
@@ -215,7 +257,7 @@ export function explainFill(stage: HeightsStageId, t: Target, result: FillMistak
   })();
   if (!again) return [first];
   const sum = Object.values(fillUp(z));
-  return [first, es ? `La respuesta es ${answerHtml(stage, t)}.` : `The answer is ${answerHtml(stage, t)}.`,
+  return [first, es ? `La respuesta es ${answerHtml('shorthand', t)}.` : `The answer is ${answerHtml('shorthand', t)}.`,
     sum.length > 1 ? (es ? `Suma: ${sum.join(' + ')} = ${z}.` : `Add them up: ${sum.join(' + ')} = ${z}.`) : (es ? `Tiene ${z} electrón${z === 1 ? '' : 'es'}.` : `It has ${z} electron${s(z)}.`)];
 }
 

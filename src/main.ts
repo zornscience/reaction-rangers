@@ -426,6 +426,7 @@ let moveOn: ReturnType<typeof setTimeout> | undefined;
 
 function showCard(html: string, buttons: Record<string, () => void>, options: { tone?: string; escape?: () => void; auto?: () => void } = {}): void {
   clearTimeout(moveOn);
+  if (options.auto) moveOn = setTimeout(options.auto, 3000);
   input.clearAll();
   card.className = options.tone ?? '';
   card.innerHTML = html;

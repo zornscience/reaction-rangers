@@ -3,7 +3,7 @@
 // and knows nothing about the page.
 
 import {
-  SIDES, atom, fillUp, holds, housed, placeDots, roomsFor, scramble, valence, type Config, type HeightsStage, type HeightsStageId, type Room, type Sub, type Target,
+  SIDES, atom, fillUp, holds, placeDots, scramble, valence, type Config, type HeightsStage, type HeightsStageId, type Sub, type Target,
 } from './electrons.ts';
 import { DT } from './loop.ts';
 import { FLOOR, PLAYER, clamp, type SimInput } from './sim.ts';
@@ -28,7 +28,7 @@ export interface Bolt {
 }
 
 export type HeightsEvent =
-  /** `slot` is a room, a tube or a side of the symbol. */
+  /** `slot` is a tube or a side of the symbol. */
   | { kind: 'send'; slot: number; x: number; y: number }
   | { kind: 'full'; x: number; y: number }
   | { kind: 'grab' | 'put'; x: number; y: number }
@@ -42,14 +42,10 @@ export class HeightsSim {
   running = false;
   hurt = 0;
   safe = 0;
-  readonly mode: HeightsStageId;
+  readonly mode: Exclude<HeightsStageId, 'orbitals'>;
   stations: Station[] = [];
-  /** The rooms of the tower, in the orbital stage only. */
-  rooms: Room[] = [];
-  /** Electrons in each room, tube or side. */
+  /** Electrons in each tube or side. */
   slots: number[] = [];
-  /** Electrons that were there from the start and stay. */
-  base: number[] = [];
   /** Trend stage: the atoms as they stand, and the place of the one he is holding. */
   order: string[] = [];
   held: number | null = null;
@@ -74,7 +70,7 @@ export class HeightsSim {
 
   constructor(stage: HeightsStage, target: Target, w: number, h: number, rng: () => number, speed = 1) {
     this.stage = stage;
-    this.mode = stage.id;
+    this.mode = stage.id as HeightsSim['mode']; // the orbital stage has its own arena, in climbSim.ts
     this.w = w;
     this.h = h;
     this.rng = rng;
@@ -100,10 +96,7 @@ export class HeightsSim {
   }
 
   setTarget(t: Target): void {
-    const { z } = atom(t.atoms[0]!);
-    this.rooms = this.mode === 'orbitals' ? roomsFor(z) : [];
-    this.base = this.mode === 'orbitals' ? housed(this.rooms, t.core) : (this.mode === 'shorthand' ? TUBES : SIDES).map(() => 0);
-    this.slots = [...this.base];
+    this.slots = (this.mode === 'shorthand' ? TUBES : SIDES).map(() => 0);
     this.order = this.mode === 'trends' ? scramble(t, this.rng) : [];
     this.held = null;
     this.bolts = [];
@@ -116,16 +109,6 @@ export class HeightsSim {
 
   private place(): void {
     const { w } = this;
-    const wide = w > 400;
-    if (this.mode === 'orbitals') {
-      const box = wide ? 30 : 24;
-      const [inside, between] = [2, wide ? 26 : 13];
-      const cols = Math.max(...this.rooms.map((r) => r.col)) + 1;
-      const xs = Array.from({ length: cols }, (_, c) => c * (box + inside) + (c > 0 ? between : 0) + (c > 3 ? between : 0) + box / 2);
-      const left = Math.round((w - xs[cols - 1]! - box / 2) / 2);
-      this.stations = xs.map((x) => ({ x: left + x, w: box }));
-      return;
-    }
     const [n, most] = this.mode === 'shorthand' ? [TUBES.length, 52] : this.mode === 'valence' ? [4, 92] : [this.order.length, 84];
     const pitch = Math.min(most, (w - 20) / n);
     this.stations = Array.from({ length: n }, (_, i) => ({ x: Math.round(w / 2 + (i - (n - 1) / 2) * pitch), w: Math.round(Math.min(pitch - 6, 54)) }));
@@ -140,15 +123,6 @@ export class HeightsSim {
     this.aimX *= scale;
     for (const b of this.bolts) b.x *= scale;
     this.place();
-  }
-
-  /** Where the next electron from a station goes, or null when there is no space. A full room sends it one level up. */
-  slotFor(station: number): number | null {
-    if (this.mode === 'orbitals') {
-      const i = this.rooms.findIndex((r, k) => r.col === station && this.slots[k]! < 2);
-      return i < 0 ? null : i;
-    }
-    return this.mode === 'shorthand' || this.slots[station]! < 2 ? station : null; // a tube takes too many, so 2p with seven is a mistake the student can make
   }
 
   /** Send the last electron back to the street. */
@@ -200,15 +174,15 @@ export class HeightsSim {
       }
       return;
     }
-    const slot = this.slotFor(near);
-    if (slot === null) {
+    // A side holds two dots. A tube takes too many, so 2p with seven is a mistake the student can make.
+    if (this.mode === 'valence' && this.slots[near] === 2) {
       this.events.push({ kind: 'full', x, y });
       return;
     }
-    this.slots[slot]! += 1;
+    this.slots[near]! += 1;
     this.sending = SEND;
-    this.sentTo = slot;
-    this.events.push({ kind: 'send', slot, x, y });
+    this.sentTo = near;
+    this.events.push({ kind: 'send', slot: near, x, y });
   }
 
   private moveGremlin(): void {
@@ -261,20 +235,19 @@ export class HeightsSim {
 export function solution(sim: HeightsSim, t: Target): number[] {
   const a = atom(t.atoms[0]!);
   if (sim.mode === 'trends') return [];
-  if (sim.mode === 'orbitals') return housed(sim.rooms, a.z);
   if (sim.mode === 'valence') return placeDots(valence(a));
   const config = fillUp(a.z);
   return TUBES.map((s) => config[s] ?? 0);
 }
 
-/** What the last electron did, sent to `slot`: one too many for that sublevel, orbital or side, the last one needed, or neither. */
+/** What the last electron did, sent to `slot`: one too many for that sublevel or side, the last one needed, or neither. */
 export function judge(sim: HeightsSim, t: Target, slot: number): 'over' | 'built' | null {
-  const { mode, slots, rooms } = sim;
+  const { mode, slots } = sim;
   const goal = solution(sim, t);
   const sum = (list: readonly number[]): number => list.reduce((a, b) => a + b, 0);
-  /** The places that fill one by one before any of them takes a pair. */
-  const group = slots.flatMap((_, i) => (mode === 'shorthand' ? i === slot : mode === 'valence' || rooms[i]!.sub === rooms[slot]!.sub) ? [i] : []);
-  const early = mode !== 'shorthand' && slots[slot] === 2 && group.some((i) => slots[i] === 0);
+  /** The four sides of a symbol fill one by one before any of them takes a pair. */
+  const group = slots.flatMap((_, i) => (mode === 'valence' || i === slot ? [i] : []));
+  const early = mode === 'valence' && slots[slot] === 2 && group.some((i) => slots[i] === 0);
   if (early || sum(group.map((i) => slots[i]!)) > sum(group.map((i) => goal[i]!))) return 'over';
   return sum(slots) === sum(goal) ? 'built' : null;
 }
