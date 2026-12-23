@@ -118,6 +118,7 @@ legend { padding: 0 0 6px; font-size: 1.3rem; }
 .swatch[aria-pressed=true] { color: #241503; --face: var(--gold); --hi: var(--gold-hi); --lo: var(--gold-lo); }
 .swatch:disabled { box-shadow: none; border: 3px dashed #6d74bd; background: none; color: var(--soft); padding: 1px 7px; }
 .swatch:disabled i { opacity: .5; }
+@media (max-width: 400px) { .swatches { grid-template-columns: minmax(0, 1fr); } }
 .settings { padding-block: 24px; display: grid; gap: 14px; }
 .lessons a { display: inline-block; margin-right: 14px; padding: 4px 0; color: #9fd8ff; }
 footer { background: var(--ink); font-size: 1.15rem; padding-block: 16px max(16px, env(safe-area-inset-bottom)); }

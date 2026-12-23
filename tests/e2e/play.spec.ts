@@ -77,7 +77,7 @@ test.describe('laptop, keyboard, English', () => {
     await tooMany();
     const key = await page.evaluate(() => { const sim = rangers.sim as { x: number; overload: { x: number } }; return sim.overload.x > sim.x ? 'ArrowRight' : 'ArrowLeft'; });
     await page.keyboard.down(key);
-    await expect(page.locator('#plan')).toContainText('Atom cleared. Protons decide the element');
+    await expect(page.locator('#plan')).toContainText('Cleared. Protons decide the element');
     await page.waitForTimeout(300);
     await expect(page.locator('#plan')).toBeVisible();
     await page.keyboard.up(key);
