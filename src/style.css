@@ -345,6 +345,8 @@ footer a { color: #fff; }
 .talk .who-louie dt { color: #ffb98a; }
 .talk .who-gremlin dt { color: #d7a6ff; }
 .groups { border-collapse: collapse; font: 400 1.25rem/1.15 var(--pix); }
+#plan.hint { font: 400 1.05rem/1.4 var(--font); }
+#plan.alarm { bottom: auto; top: 22%; }
 .guest ~ #arena #plan { bottom: 2%; max-width: 98%; }
 .groups th { font-weight: 400; text-align: left; color: var(--gold); }
 .groups th, .groups td { padding: 7px 10px 7px 0; border-bottom: 3px solid var(--ink); }

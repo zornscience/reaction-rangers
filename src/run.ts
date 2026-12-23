@@ -47,7 +47,12 @@ export class Attempt<S, T> {
 
   /** A wrong answer: it costs a heart and ends the streak. */
   miss(): void {
+    this.slip();
     this.hearts -= 1;
+  }
+
+  /** A mistake that costs no heart by itself. It still ends the streak and the clean build. */
+  slip(): void {
     this.streak = 0;
     this.misses += 1;
   }

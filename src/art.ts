@@ -11,7 +11,7 @@ import { levels, type Counts, type Particle } from './chem.ts';
 import { drawTextCentred, textWidth } from './font.ts';
 import { drawLouie, louieSprite, loadLouieArt, LOUIE_FOLLOW_GAP, type Louie, type LouiePose } from './louie.ts';
 import { COATS } from './progress.ts';
-import { FLOOR, PLAYER, dropRadius, seeded, type Sim } from './sim.ts';
+import { FLOOR, PAD_W, PLAYER, dropRadius, seeded, type Sim } from './sim.ts';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -498,6 +498,7 @@ export function drawArena(ctx: Ctx, sim: Sim, look: Look): void {
   const hop = look.cheer && !look.calm ? Math.abs(Math.sin(look.time * 9)) * 7 : 0;
   drawLouie(ctx, look.louie.x, sim.floorY + 1 - hop, look.louie.facing, look.cheer ? 'bark' : look.louie.pose(look.time));
 
+  if (sim.overload) drawPad(ctx, sim.overload.x, sim.floorY, look.time);
   for (const d of sim.drops) drawParticle(ctx, d.type, d.n, d.x, d.y);
   for (const s of sim.sparks) ctx.drawImage(spark(look.calm ? 0 : Math.floor(look.time * 12) % 4), Math.round(s.x - 10), Math.round(s.y - 10));
 
@@ -511,7 +512,41 @@ export function drawArena(ctx: Ctx, sim: Sim, look: Look): void {
   ctx.globalAlpha = sim.safe > 0 && sim.hurt === 0 && !sim.locked ? 0.6 : 1;
   drawZorn(ctx, sim.x + PLAYER.w / 2, sim.y + PLAYER.h, sim.facing, pose, look.coat, look.goggles);
   ctx.globalAlpha = 1;
+  if (sim.overload) drawOverload(ctx, sim, sim.overload, look.time);
   drawPops(ctx, look, w);
+}
+
+/** The clearing pad: a lit plate on the floor under a bouncing arrow. */
+function drawPad(ctx: Ctx, x: number, floor: number, time: number): void {
+  const cx = Math.round(x);
+  ctx.fillStyle = '#35e0b0';
+  ctx.globalAlpha = 0.22;
+  ctx.fillRect(cx - PAD_W / 2, floor - 78, PAD_W, 78);
+  ctx.globalAlpha = 1;
+  ctx.fillRect(cx - PAD_W / 2, floor - 3, PAD_W, 5);
+  ctx.fillStyle = INK;
+  ctx.fillRect(cx - PAD_W / 2, floor + 2, PAD_W, 2);
+  const top = floor - 104 + Math.round(Math.sin(time * 6) * 3);
+  for (const [color, grow] of [[INK, 1], ['#ffe14d', 0]] as const) {
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - 4 - grow, top - grow, 8 + grow * 2, 10 + grow);
+    for (let i = 0; i < 10; i++) ctx.fillRect(cx - 10 + i - grow, top + 10 + i, 20 - i * 2 + grow * 2, 1 + grow);
+  }
+}
+
+/** The extra kind of particle circles Mr. Zorn, over a bar of the time that is left. */
+function drawOverload(ctx: Ctx, sim: Sim, o: NonNullable<Sim['overload']>, time: number): void {
+  const cx = sim.x + PLAYER.w / 2;
+  for (let i = 0; i < 3; i++) {
+    const a = time * 5 + (i * Math.PI * 2) / 3;
+    drawParticle(ctx, o.type, 1, cx + Math.cos(a) * 27, sim.y + 28 + Math.sin(a) * 15);
+  }
+  const left = Math.round(Math.max(0, Math.min(sim.w - 46, cx - 23)));
+  const top = Math.round(sim.y - 16);
+  ctx.fillStyle = INK;
+  ctx.fillRect(left, top, 46, 8);
+  ctx.fillStyle = '#ff7a80';
+  ctx.fillRect(left + 2, top + 2, Math.round((42 * Math.max(0, o.left)) / o.total), 4);
 }
 
 /** Short words that rise from where something happened. */

@@ -57,7 +57,7 @@ test.describe('laptop, keyboard, English', () => {
     });
   }
 
-  test('one too many stops the game, explains itself, costs a heart, and three end the stage', async ({ page }) => {
+  test('an overload clears at the pad, costs a heart when time runs out, and three end the stage', async ({ page }) => {
     await page.goto('?lang=en');
     await page.click('#stage-0');
     await page.waitForTimeout(420);
@@ -70,11 +70,21 @@ test.describe('laptop, keyboard, English', () => {
         const sim = rangers.sim as { x: number; y: number; drops: unknown[] };
         sim.drops = [{ id: 900, type: 'p', n: 5, x: sim.x + 8, y: sim.y, vy: 0 }];
       });
-      await expect(page.locator('#card')).toBeVisible();
+      await expect(page.locator('#plan')).toHaveText('Overloaded: too many protons! Run to the glowing pad.');
     };
+    // In time: no card and no heart lost, and the rule stays up until the next move.
+    await tooMany();
+    const key = await page.evaluate(() => { const sim = rangers.sim as { x: number; overload: { x: number } }; return sim.overload.x > sim.x ? 'ArrowRight' : 'ArrowLeft'; });
+    await page.keyboard.down(key);
+    await expect(page.locator('#plan')).toContainText('Atom cleared. Protons decide the element');
+    await page.waitForTimeout(300);
+    await expect(page.locator('#plan')).toBeVisible();
+    await page.keyboard.up(key);
+    await expect(page.locator('#count-p')).toHaveText('0');
+    await expect(page.locator('#hearts')).toHaveAttribute('aria-label', /^3 /);
     for (const left of [2, 1]) {
       await tooMany();
-      await expect(page.locator('#card-title')).toHaveText('Too many protons');
+      await expect(page.locator('#card-title')).toHaveText('Too many protons', { timeout: 9000 });
       await expect(page.locator('.why')).toContainText('Protons decide the element');
       const hintDog = page.getByAltText('Louie brought a hint');
       await expect(hintDog).toBeVisible();
@@ -96,14 +106,13 @@ test.describe('laptop, keyboard, English', () => {
       });
       expect(pixels).toEqual({ width: 48, height: 30, displayWidth: 96, displayHeight: 60, cornerAlpha: 0, hasSemiTransparentPixels: false });
       await expect(page.locator('#card')).toContainText(`You have ${left} left`);
-      // It waits for the player here, and gives the extra protons back.
       await page.waitForTimeout(420);
       await page.keyboard.press('Enter');
       await expect(page.locator('#overlay')).toBeHidden();
       await expect(page.locator('#count-p')).toHaveText('0');
     }
     await tooMany();
-    await expect(page.locator('#card-title')).toHaveText('Out of hearts');
+    await expect(page.locator('#card-title')).toHaveText('Out of hearts', { timeout: 9000 });
   });
 
   test('pauses, and Escape resumes', async ({ page }) => {

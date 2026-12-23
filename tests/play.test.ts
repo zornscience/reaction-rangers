@@ -28,7 +28,7 @@ describe('arena', () => {
     expect([sim.toss('p'), sim.toss('n')]).toEqual([false, false]);
     let bounced = 0;
     for (let i = 0; i < 60 * 60; i++) {
-      if (sim.halt) sim.retry(); // caught an electron it did not need
+      if (sim.overload || sim.halt) sim.restart(); // caught an electron, or finished the ion
       sim.step({ dir: sim.drops[0] && sim.drops[0].x < sim.x + PLAYER.w / 2 ? -1 : 1, jumpHeld: false, jumpPressed: false });
       bounced += sim.events.splice(0).filter((e) => e.kind === 'locked').length;
     }
@@ -61,8 +61,9 @@ describe('arena', () => {
             const sim = new Sim(stage, target, w, h, seeded(seed * 97));
             let t = 0;
             while (sim.halt !== 'built' && t++ < 60 * 120) {
-              if (sim.halt) { overs += 1; sim.retry(); }
               sim.step(botInput(sim, target));
+              expect(sim.halt).not.toBe('late');
+              overs += sim.events.splice(0).filter((e) => e.kind === 'over').length;
             }
             expect(isBuilt(target, sim.counts)).toBe(true);
             atoms += 1;
@@ -82,7 +83,7 @@ describe('arena', () => {
     const seen = { p: 0, n: 0, e: 0 };
     let last = 0;
     for (let i = 0; i < 60 * 120; i++) {
-      if (sim.halt) sim.retry();
+      if (sim.overload) sim.restart();
       sim.step({ ...STILL, dir: sim.started ? 0 : 1 });
       sim.counts = { p: 6, n: 6, e: 0 };
       for (const d of sim.drops) if (d.id > last) { seen[d.type] += 1; last = d.id; }
@@ -91,28 +92,39 @@ describe('arena', () => {
   });
 });
 
-describe('stopping by itself', () => {
+describe('overloads and finished atoms', () => {
   /** Drop one thing on Mr. Zorn's head. */
   const feed = (sim: Sim, type: 'p' | 'n' | 'e', n = 1): void => {
     sim.started = true;
     sim.drops = [{ id: 900, type, n, x: sim.x + PLAYER.w / 2, y: sim.y, vy: 0 }];
     sim.step(STILL);
   };
-  const kinds = (sim: Sim): string[] => sim.events.splice(0).map((e) => e.kind).filter((k) => k === 'built' || k === 'over');
+  const kinds = (sim: Sim): string[] => sim.events.splice(0).map((e) => e.kind).filter((k) => ['built', 'over', 'cleared', 'late'].includes(k));
   const helium = { z: 2, a: 4, charge: 0 };
 
-  it('stops on one too many, and a retry puts only that catch back', () => {
+  it('overloads on one too many, and the pad clears the whole atom in time', () => {
+    for (const at of [0, 230, 460]) {
+      const sim = new Sim(STAGES[0]!, helium, 480, 270, seeded(1));
+      sim.x = at;
+      feed(sim, 'n');
+      feed(sim, 'p', 5);
+      expect([kinds(sim), sim.drops, sim.halt]).toEqual([['over'], [], null]);
+      const pad = sim.overload!;
+      expect(Math.abs(pad.x - at)).toBeGreaterThan(150);
+      for (let i = 0; i < 60 * 1.5; i++) sim.step(STILL); // time to read and react
+      let t = 0;
+      while (sim.overload && t++ < 600) sim.step({ ...STILL, dir: pad.x > sim.x + PLAYER.w / 2 ? 1 : -1 });
+      expect([kinds(sim), sim.halt, sim.started, sim.counts]).toEqual([['cleared'], null, false, { p: 0, n: 0, e: 0 }]);
+    }
+  });
+
+  it('stops when the time runs out', () => {
     const sim = new Sim(STAGES[0]!, helium, 480, 270, seeded(1));
-    feed(sim, 'p');
-    feed(sim, 'n');
-    expect(sim.halt).toBeNull();
-    feed(sim, 'p', 2);
-    expect([sim.halt, kinds(sim), sim.counts.p]).toEqual([{ type: 'p', n: 2 }, ['over'], 3]);
-    const { ticks } = sim;
-    for (let i = 0; i < 60; i++) sim.step({ ...STILL, dir: 1 });
-    expect([sim.ticks, kinds(sim)]).toEqual([ticks, []]);
-    sim.retry();
-    expect([sim.halt, sim.started, sim.drops, sim.counts]).toEqual([null, false, [], { p: 1, n: 1, e: 0 }]);
+    feed(sim, 'p', 5);
+    for (let i = 0; i < 60 * 8; i++) sim.step(STILL);
+    expect([kinds(sim), sim.halt]).toEqual([['over', 'late'], 'late']);
+    sim.restart();
+    expect([sim.halt, sim.overload, sim.started]).toEqual([null, null, false]);
   });
 
   it('takes only one catch when two land together past the target', () => {
@@ -127,7 +139,7 @@ describe('stopping by itself', () => {
     const sim = new Sim(STAGES[1]!, helium, 480, 270, seeded(1));
     sim.safe = 1;
     feed(sim, 'p', 5);
-    expect([sim.counts.p, sim.halt]).toEqual([0, null]);
+    expect([sim.counts.p, sim.overload]).toEqual([0, null]);
     feed(sim, 'p');
     expect(sim.counts.p).toBe(1);
   });
@@ -144,9 +156,9 @@ describe('stopping by itself', () => {
     const sim = new Sim(STAGES[2]!, { z: 12, a: 24, charge: 2 }, 480, 270, seeded(1));
     expect([sim.halt, sim.toss('e'), sim.halt]).toEqual([null, true, null]);
     feed(sim, 'e');
-    expect(kinds(sim)).toEqual(['over']);
-    sim.retry();
-    expect([sim.counts.e, sim.toss('e'), sim.halt, kinds(sim)]).toEqual([11, true, 'built', ['built']]);
+    expect([kinds(sim), sim.toss('e')]).toEqual([['over'], false]);
+    sim.restart();
+    expect([sim.counts.e, sim.toss('e'), sim.toss('e'), sim.halt, kinds(sim)]).toEqual([12, true, true, 'built', ['built']]);
   });
 });
 
@@ -159,6 +171,12 @@ describe('a run', () => {
     run.miss();
     run.miss();
     expect(run.over).toBe(true);
+  });
+  it('counts a cleared overload as a mistake but keeps the heart', () => {
+    const run = fresh();
+    run.slip();
+    run.hit(100);
+    expect([run.hearts, run.firstTry]).toEqual([3, 0]);
   });
   it('pays more for a target with no miss and keeps splits', () => {
     const run = fresh();

@@ -20,6 +20,7 @@ import { PLAYER, dropRadius, type Sim, type SimInput } from '../src/sim.ts';
 export function botInput(sim: Sim, target: Target): SimInput {
   const goal = solve(target);
   const me = sim.x + PLAYER.w / 2;
+  if (sim.overload) return { dir: sim.overload.x > me ? 1 : -1, jumpHeld: false, jumpPressed: false };
   const short = (k: Particle): number => goal[k] - sim.counts[k];
   const wantSpark = sim.locked && short('e') < 0;
   const spark = sim.sparks.find((s) => s.dir !== 0 && Math.sign(me - s.x) === s.dir && Math.abs(s.x - me) < 34);

@@ -14,6 +14,10 @@ export interface SimInput {
 export const PLAYER = { w: 20, h: 58, speed: 175, jump: 335, gravity: 900 };
 export const FLOOR = 24; // thickness of the floor strip
 const GREMLIN_Y = 30;
+/** The clearing pad: its width, how far its middle is from the wall, and the spare seconds on top of the run. */
+export const PAD_W = 40;
+const PAD_X = 34;
+const REACT_SECONDS = 2.5;
 const SPARK = { w: 14, h: 14, fall: 130, roll: 90 };
 const HURT_SECONDS = 0.35;
 const SAFE_SECONDS = 1.3;
@@ -45,8 +49,12 @@ export type SimEvent =
   | { kind: 'drop' }
   /** The atom matches the target. */
   | { kind: 'built' }
-  /** A catch took one particle past its target. */
-  | { kind: 'over'; type: Particle; n: number }
+  /** A catch took one particle past its target: the overload begins. */
+  | { kind: 'over'; type: Particle }
+  /** Mr. Zorn reached the pad in time, and the atom was cleared. */
+  | { kind: 'cleared'; type: Particle }
+  /** Time ran out before the pad. */
+  | { kind: 'late'; type: Particle }
   | { kind: 'jump' };
 
 export const dropRadius = (d: Pick<Drop, 'type' | 'n'>): number => (d.type === 'e' ? 8 : 10) + (d.n > 1 ? 3 : 0);
@@ -70,8 +78,10 @@ export class Sim {
   counts: Counts = { p: 0, n: 0, e: 0 };
   /** Nothing falls and no time counts until the player first moves. */
   started = false;
-  /** The last catch, when it was one too many, or 'built' once the atom is right. Play stands still until the next move is chosen. */
-  halt: 'built' | { type: Particle; n: number } | null = null;
+  /** Play stands still: the atom is right, or an overload ran out of time. */
+  halt: 'built' | 'late' | null = null;
+  /** Too many of one particle. Nothing falls until Mr. Zorn reaches the pad at `x` or `left` seconds are gone. */
+  overload: { type: Particle; x: number; left: number; total: number } | null = null;
   ticks = 0;
   events: SimEvent[] = [];
 
@@ -107,19 +117,15 @@ export class Sim {
   /** Begin a target: a clear arena, planning time, and the starting atom. */
   setTarget(target: Target): void {
     this.target = target;
-    this.clear();
     this.dry = { p: 0, n: 0, e: 0 };
-    this.counts = this.stage.startNeutral ? solve({ ...target, charge: 0 }) : { p: 0, n: 0, e: 0 };
+    this.restart();
   }
 
-  /** After one too many: put that catch back and clear the arena, so nothing lands before the player is ready. */
-  retry(): void {
-    if (this.halt && this.halt !== 'built') this.counts[this.halt.type] -= this.halt.n;
-    this.clear();
-  }
-
-  private clear(): void {
+  /** Clear the arena and go back to the atom this target starts from. */
+  restart(): void {
+    this.counts = this.stage.startNeutral ? solve({ ...this.target, charge: 0 }) : { p: 0, n: 0, e: 0 };
     this.halt = null;
+    this.overload = null;
     this.drops = [];
     this.sparks = [];
     this.started = false;
@@ -141,6 +147,7 @@ export class Sim {
     this.gremlinX *= scale;
     this.nextX *= scale;
     this.lastX *= scale;
+    if (this.overload) this.overload.x *= scale;
     for (const d of this.drops) d.x *= scale;
     for (const s of this.sparks) {
       s.x *= scale;
@@ -150,7 +157,7 @@ export class Sim {
 
   /** Let one electron go in the ion stage. Elsewhere there is never an extra particle to remove. */
   toss(type: Particle): boolean {
-    if (this.halt || !this.locked || type !== 'e' || this.counts.e <= 0) return false;
+    if (this.halt || this.overload || !this.locked || type !== 'e' || this.counts.e <= 0) return false;
     this.counts.e -= 1;
     this.settle();
     return true;
@@ -160,11 +167,15 @@ export class Sim {
     return this.counts[d.type] + d.n > solve(this.target)[d.type];
   }
 
-  /** Stop play when the atom is right, or when this catch took a particle past its target. */
-  private settle(caught?: { type: Particle; n: number }): void {
-    if (caught && this.counts[caught.type] > solve(this.target)[caught.type]) {
-      this.halt = caught;
-      this.events.push({ kind: 'over', ...caught });
+  /** Stop play when the atom is right. Start an overload when this catch took a particle past its target. */
+  private settle(caught?: Particle): void {
+    if (caught && this.counts[caught] > solve(this.target)[caught]) {
+      // The pad lights up on the far side: time to run there, and some to react.
+      const me = this.x + PLAYER.w / 2;
+      const x = me < this.w / 2 ? this.w - PAD_X : PAD_X;
+      const total = (Math.abs(x - me) / PLAYER.speed + REACT_SECONDS) / this.speed;
+      this.overload = { type: caught, x, left: total, total };
+      this.events.push({ kind: 'over', type: caught });
     } else if (isBuilt(this.target, this.counts)) {
       this.halt = 'built';
       this.events.push({ kind: 'built' });
@@ -180,9 +191,22 @@ export class Sim {
     this.ticks += 1;
     this.sinceDrop += DT;
     this.movePlayer(input);
+    if (this.overload) return this.runToPad(this.overload);
     this.moveGremlin();
     this.moveDrops();
-    if (!this.halt) this.moveSparks();
+    if (this.overload) this.drops = this.sparks = [];
+    else if (!this.halt) this.moveSparks();
+  }
+
+  private runToPad(o: NonNullable<Sim['overload']>): void {
+    o.left -= DT;
+    if (Math.abs(this.x + PLAYER.w / 2 - o.x) < PAD_W / 2 && this.onFloor) {
+      this.restart();
+      this.events.push({ kind: 'cleared', type: o.type });
+    } else if (o.left <= 0) {
+      this.halt = 'late';
+      this.events.push({ kind: 'late', type: o.type });
+    }
   }
 
   private movePlayer(input: SimInput): void {
@@ -280,9 +304,9 @@ export class Sim {
       }
       d.y += d.vy * DT;
       const r = dropRadius(d);
-      // A spark costs an electron, not a heart: right after one, a drop that would be too many passes by.
+      // A spark costs an electron, not the atom: right after one, a drop that would be too many passes by.
       const spared = this.safe > 0 && this.isOver(d);
-      if (this.hurt === 0 && !this.halt && !spared && this.touches(d.x, d.y, r - 2)) {
+      if (this.hurt === 0 && !this.halt && !this.overload && !spared && this.touches(d.x, d.y, r - 2)) {
         if (this.locked && d.type !== 'e') {
           d.bounced = (d.x < this.x + PLAYER.w / 2 ? -1 : 1) * 90;
           d.vy = -130;
@@ -291,7 +315,7 @@ export class Sim {
         } else {
           this.counts[d.type] += d.n;
           this.events.push({ kind: 'catch', type: d.type, n: d.n, x: d.x, y: d.y });
-          this.settle({ type: d.type, n: d.n });
+          this.settle(d.type);
         }
         continue;
       }

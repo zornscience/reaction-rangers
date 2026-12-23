@@ -8,7 +8,7 @@ import { BattleGame } from './battleGame.ts';
 import { BayGame } from './bay.ts';
 import {
   ELEMENTS, STAGES, chargeOnSymbol, chargeText, elementFor, formId, isRadioactive, pickTargets, solve,
-  type Lang, type Particle, type StageId, type Target,
+  type Lang, type Counts, type Particle, type StageId, type Target,
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
 import { ForestGame } from './forest.ts';
@@ -72,6 +72,9 @@ const q = (): (typeof QUEST)['en'] => QUEST[lang];
 let sim: Sim | null = null;
 let run: Run | null = null;
 let stageIndex = 0;
+/** The counts at the last overload, and the rule shown after its atom was cleared. */
+let had: Counts = { p: 0, n: 0, e: 0 };
+let padHint = '';
 let ticks = 0; // play time of this attempt, over all its targets
 let louie = new Louie(0);
 let pops: Pop[] = [];
@@ -524,6 +527,7 @@ function beginTarget(): void {
   sim!.setTarget(run!.target);
   pops = [];
   cheer = false;
+  padHint = '';
   showTarget();
   layout();
   resume();
@@ -583,7 +587,11 @@ function updateHud(): void {
     counter.disabled = fixed || n === 0;
     counter.classList.toggle('locked', locked);
   }
-  updateStatus(run, ticks, sim.started, s().plan);
+  if (sim.overload) had = { ...sim.counts };
+  else if (sim.started) padHint = '';
+  plan.classList.toggle('hint', padHint !== '');
+  plan.classList.toggle('alarm', !!sim.overload);
+  updateStatus(run, ticks, sim.started && !sim.overload, sim.overload ? overloadText(sim.overload.type) : padHint ? `${s().cleared} ${padHint}` : s().plan);
 }
 
 /** Hearts, streak, clock and rival time, and the note shown before the first move. */
@@ -644,7 +652,19 @@ function onEvent(e: SimEvent): void {
       atomBuilt();
       break;
     case 'over':
-      tooManyCaught(e.type);
+      run!.slip();
+      sfx.play('wrong');
+      sfx.play('bark', 0.45);
+      say(`${overloadText(e.type)} ${s().particles[e.type]}: ${sim!.counts[e.type]}.`);
+      break;
+    case 'cleared':
+      padHint = tooMany(run!.target, had, e.type, lang, run!.misses > 1).join(' ');
+      sfx.play('toss');
+      input.clearAll(); // so a key still held from the run does not hide the hint
+      say(`${s().cleared} ${padHint}`);
+      break;
+    case 'late':
+      ranOut(e.type);
       break;
     case 'drop':
       break;
@@ -687,20 +707,21 @@ function pause(): void {
   );
 }
 
-/** One particle went past its target: play stops, a heart is lost and the card says why. */
-function tooManyCaught(k: Particle): void {
+const overloadText = (k: Particle): string => fill(s().overload, { what: s().particles[k] });
+
+/** The overload ran out of time: play stops, a heart is lost and the card says why. */
+function ranOut(k: Particle): void {
   if (!sim || !run) return;
   mode = 'card';
   const have = sim.counts;
-  run.miss();
+  run.hearts -= 1; // the mistake itself was counted when the overload began
   sfx.play('wrong');
-  sfx.play('bark', 0.45);
   const why = tooMany(run.target, have, k, lang, run.misses > 1);
   const table = `<ul class="tally">${PARTICLES.map((p) => `<li class="${p === k ? 'bad' : 'open'}">${glyph(p)}<b>${have[p]}</b><span>${have[p] === 1 ? s().one[p] : s().particles[p]}</span></li>`).join('')}</ul>`;
   updateHud();
   if (run.over) return stageOver(why, table);
   const again = (): void => {
-    sim!.retry();
+    sim!.restart();
     resume();
   };
   showCard(
