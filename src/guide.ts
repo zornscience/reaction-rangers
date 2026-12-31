@@ -96,11 +96,11 @@ const ionList = (list: readonly Ion[], lang: Lang): string => `<ul class="ions">
 /** A part of a chart that is itself the answer to some questions. */
 export type Recall = 'strength' | 'fill' | 'angle';
 /** What a quick question asks for from memory, by how its id starts. Every mode that asks quick questions uses this. */
-const RECALL: readonly (readonly [string, Recall])[] = [['phScale:ph--type ', 'strength'], ['phScale:ph--strength ', 'strength'], ['orbitals:next-', 'fill'], ['shapes:bonus-', 'angle']];
+const RECALL: readonly (readonly [string, Recall])[] = [['phScale:ph--type ', 'strength'], ['phScale:ph--strength ', 'strength'], ['orbitals:next-', 'fill'], ['orbitals:room-', 'fill'], ['shapes:bonus-', 'angle']];
 export const recallOf = (question: string): Recall | null => RECALL.find(([start]) => question.startsWith(start))?.[1] ?? null;
 const HIDDEN: Record<Recall, Words> = {
   strength: w('The list of strong acids and bases is hidden, because this question asks for it from memory.', 'La lista de ácidos y bases fuertes está oculta, porque esta pregunta la pide de memoria.'),
-  fill: w('The filling order is hidden, because this question asks for it from memory.', 'El orden de llenado está oculto, porque esta pregunta lo pide de memoria.'),
+  fill: w('The sublevel chart is hidden, because this question asks for it from memory.', 'La lista de subniveles está oculta, porque esta pregunta la pide de memoria.'),
   angle: w('The angles are hidden, because this question asks for them from memory.', 'Los ángulos están ocultos, porque esta pregunta los pide de memoria.'),
 };
 

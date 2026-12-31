@@ -6,12 +6,14 @@
 import { drawPops, drawZorn, gremlin, spark, type Ctx, type Look, type Pose } from './art.ts';
 import { INK, drawBackdrop, drawFloor, pixelDisc, pixelRing } from './backdrop.ts';
 import { drawBay } from './bayArt.ts';
-import { BEAM, type BattleKind, type BattleSim } from './battle.ts';
+import { BEAM, type BossId, type BattleSim } from './battle.ts';
 import { drawTextCentred } from './font.ts';
 import { drawForest } from './forestArt.ts';
 import { drawHarbor } from './harborArt.ts';
 import { drawCity, drawStreet } from './heightsArt.ts';
+import type { PartnerLook } from './closet.ts';
 import { drawLouie } from './louie.ts';
+import { drawPartner } from './partner.ts';
 import { drawCave } from './minesArt.ts';
 import type { WorldId } from './registry.ts';
 import { drawRidge } from './ridgeArt.ts';
@@ -105,7 +107,9 @@ type Machine = (g: Ctx, box: Paint, k: number, t: number) => void;
 /** Straight at 1, crooked at 0. */
 const bend = (k: number, most: number): number => (1 - k) * most;
 
-const MACHINES: Record<BattleKind, Machine> = {
+/** Every machine, and the practice board. */
+export type MachineKind = BossId | 'warmup';
+const MACHINES: Record<MachineKind, Machine> = {
   // A counting machine with one window for each particle.
   atom(g, box, k, t) {
     const lean = Math.round(bend(k, 6));
@@ -338,7 +342,7 @@ const MACHINES: Record<BattleKind, Machine> = {
 };
 
 /** Draw a machine with the middle of its foot at x, y. */
-export function drawMachine(ctx: Ctx, kind: BattleKind, x: number, y: number, fixed: number, t: number, shake = 0): void {
+export function drawMachine(ctx: Ctx, kind: MachineKind, x: number, y: number, fixed: number, t: number, shake = 0): void {
   ctx.save();
   ctx.translate(Math.round(x - MACHINE.w / 2 + (shake ? Math.sin(t * 60) * shake : 0)), Math.round(y - 86));
   MACHINES[kind](ctx, painter(ctx), fixed, t);
@@ -358,7 +362,8 @@ export function drawMachine(ctx: Ctx, kind: BattleKind, x: number, y: number, fi
 // The arena -------------------------------------------------------------------------------------
 
 export interface BattleLook extends Look {
-  kind: BattleKind;
+  kind: MachineKind;
+  partner: PartnerLook;
   /** The world whose place is shown. */
   world: WorldId;
   repaired: number;
@@ -420,6 +425,8 @@ export function drawBattle(ctx: Ctx, sim: BattleSim, look: BattleLook): void {
 
   const near = sim.beam ? sim.beam.console : look.cheer ? -1 : sim.aim ?? sim.near;
   const hop = look.cheer && !look.calm ? Math.abs(Math.sin(look.time * 9)) * 7 : 0;
+  // The partner stands behind the last console.
+  if (look.partner.on) drawPartner(ctx, w - 24, floorY + 5 - (look.calm ? 0 : hop / 2), -1, look.cheer ? 'cheer' : look.hit === 'bad' ? 'think' : 'stand', look.partner);
   sim.consoles.forEach((x, i) => drawConsole(ctx, box, x, floorY, i, i === near));
   drawLouie(ctx, look.louie.x, floorY + 1 - hop, look.louie.facing, look.cheer ? 'bark' : look.louie.pose(look.time));
 
@@ -454,7 +461,7 @@ export function drawBattle(ctx: Ctx, sim: BattleSim, look: BattleLook): void {
 
 export interface StoryPicture {
   world: WorldId;
-  machine: BattleKind | null;
+  machine: MachineKind | null;
   fixed: number;
   /** Where the Gremlin is: up in the air, down with the others, or with a ball and a job. */
   gremlin: 'above' | 'beside' | 'friend' | null;

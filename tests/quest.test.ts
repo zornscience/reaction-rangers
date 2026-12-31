@@ -91,10 +91,14 @@ describe('the score of a battle', () => {
     b.miss(); b.miss(); b.miss();
     expect([b.lost, b.won, b.stars]).toEqual([true, false, 1]);
   });
-  it('ends a warm-up after five questions, right or wrong', () => {
+  it('ends a warm-up after five questions, and each miss comes back once', () => {
     const b = new Battle('warmup', plan().slice(0, 5));
-    b.hit(); b.miss(); b.miss(); b.miss(); b.miss();
-    expect([b.won, b.lost, b.hearts, b.queue.length, b.xp]).toEqual([true, false, null, 5, 30]);
+    b.hit(); b.miss(); b.hit();
+    expect(b.stage).toBe('isotopes'); // two turns after the miss
+    b.miss(); // it does not come back a second time
+    expect([b.won, b.queue.length]).toEqual([false, 6]);
+    b.hit(); b.hit();
+    expect([b.won, b.lost, b.hearts, b.missedFirst]).toEqual([true, false, null, 1]);
   });
 });
 

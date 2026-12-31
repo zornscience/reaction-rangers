@@ -18,8 +18,6 @@ const ready = (page: Page) => page.waitForTimeout(420); // a new card ignores pr
 async function openStage(page: Page, i: number, tap: (sel: string) => Promise<void>): Promise<void> {
   await tap(`#stage-${i}`);
   await ready(page);
-  await tap('#go'); // the opening scene
-  await ready(page);
   await tap('#go');
 }
 
@@ -42,6 +40,7 @@ test.describe('Reaction Ridge on a laptop, keyboard, English', () => {
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Balance Bridge');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
+      await page.click('#open-cards');
       await expect(page.locator('.table')).toContainText(`5 of ${ALL_EQUATIONS.length} equations`);
       expect(errors).toEqual([]);
     });
@@ -113,10 +112,6 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
       await page.click('#stage-0');
       await ready(page);
       await page.click('#go');
-      if (lang === 'en') {
-        await ready(page);
-        await page.click('#go');
-      }
       const bad = await page.evaluate(async (all) => {
         const { ridge } = rangers as unknown as { ridge: { run: { target: Equation }; sim: { stacks: number[]; piers: { x: number; w: number }[]; w: number }; beginTarget(): void; updateHud(): void } };
         const out: string[] = [];

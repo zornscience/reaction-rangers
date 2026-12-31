@@ -45,24 +45,6 @@ const everything = (bosses: Record<string, number> = Object.fromEntries(WORLDS.m
   xp: 5000, seen: WORLDS, scenes: [...SCENES, ...Object.keys(bosses).map((b) => `boss-${b}`)], bosses, stars: Object.fromEntries(STAGES.map((s) => [s, 2])),
 });
 
-test('a first visit tells how it began, once, and then plays', async ({ page }) => {
-  const errors = await open(page, {});
-  await press(page, '#stage-0');
-  await expect(page.locator('#card-title')).toHaveText('The Great Table');
-  await press(page, '#go');
-  await expect(page.locator('#card')).toContainText('Forty-two signs');
-  await press(page, '#go');
-  await expect(page.locator('#card .rules')).toBeVisible();
-  await press(page, '#back');
-  await press(page, '#stage-0');
-  await expect(page.locator('#card .rules')).toBeVisible();
-  await press(page, '#back');
-  await press(page, '#scenes');
-  await press(page, '#scene-opening');
-  await expect(page.locator('#card')).toContainText('Reaction Rangers, let’s bring them home.');
-  expect(errors).toEqual([]);
-});
-
 test('a boss on a laptop: scene, rules, one miss, ten repairs, closing scene, world restored', async ({ page }) => {
   const save = everything(Object.fromEntries([]));
   const errors = await open(page, { ...save, scenes: ['opening'], world: 'harbor' });

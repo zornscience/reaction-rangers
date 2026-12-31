@@ -24,8 +24,6 @@ type Press = (sel: string) => Promise<void>;
 async function openStage(page: Page, i: number, tap: Press): Promise<void> {
   await tap(`#stage-${i}`);
   await ready(page);
-  await tap('#go'); // the opening scene
-  await ready(page);
   await tap('#go');
 }
 
@@ -49,6 +47,7 @@ test.describe('Mole Mines on a laptop, keyboard, English', () => {
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Mole Miner');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
+      await page.click('#open-cards');
       await expect(page.locator('.table')).toContainText(`of ${ORES.length} substances weighed`);
       expect(errors).toEqual([]);
     });
@@ -133,10 +132,6 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
       await page.click('#stage-0');
       await ready(page);
       await page.click('#go');
-      if (lang === 'en') {
-        await ready(page);
-        await page.click('#go');
-      }
       const bad = await page.evaluate(async (all) => {
         interface Game { run: object; job: { goal: number[] }; sim: { picks: number[]; tunnels: { x: number; w: number }[]; w: number; floorY: number }; beginTarget(): void; updateHud(): void }
         const { mines } = rangers as unknown as { mines: Game };

@@ -244,7 +244,7 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
       `${shell.withLouie(h.done, 'bark', run!.streak > 1)}
        ${kept.gold ? `<p class="fresh gold">${shell.s().gold}</p>` : kept.fresh ? `<p class="fresh">${h.newCard}: ${kept.fresh}</p>` : ''}${this.rows()}
        ${shell.gainHtml(run!, this.ticks, xp)}
-       <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
+       <div class="row">${shell.button('next', this.onward(h.next), 'main')}</div>`,
       { next }, { tone: 'good', auto: next },
     ), POWER_UP * 1000 + 100);
   }

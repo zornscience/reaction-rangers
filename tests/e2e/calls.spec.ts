@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STAGE_SECONDS } from './hands.ts';
 
-interface Guest { run: { index: number; target: unknown; targets: unknown[]; stage: { pools: unknown[][] }; misses: number; hearts: number; asked: number; called: number }; begin(): void }
+interface Guest { shell: { progress: { data: { seen: string[] } } }; run: { index: number; target: unknown; targets: unknown[]; stage: { pools: unknown[][] }; misses: number; hearts: number; asked: number; called: number }; begin(): void }
 interface Hook { harbor: Guest; ridge: Guest; mines: Guest; forest: Guest; call: { right: number; options: string[] } | null; mode: string }
 declare const rangers: Hook;
 
@@ -16,13 +16,12 @@ async function open(page: Page, world: string, stage: number, lang: string): Pro
   await page.click(`#stage-${stage}`);
   await settle(page);
   await page.click('#go');
-  await settle(page);
-  if (await page.locator('#go').count()) await page.click('#go'); // the opening scene came first
   await expect(page.locator('#overlay')).toBeHidden();
 }
 
 /** Go to the second target, where the first call comes. */
 const second = (page: Page, world: 'harbor' | 'ridge' | 'mines' | 'forest') => page.evaluate((w) => {
+  rangers[w].shell.progress.data.seen.push(w); // its scene is not what this checks
   rangers[w].run.index = 1;
   rangers[w].begin();
 }, world);

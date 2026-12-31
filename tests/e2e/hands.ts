@@ -101,8 +101,13 @@ export async function playStage(page: Page, hands: Hands, press: (sel: string) =
     else {
       await hands.move(0, false);
       if (await callIt(page, press)) continue;
-      const now = await page.evaluate((q) => ({ title: document.querySelector('#card-title')?.textContent ?? '', card: !(document.querySelector('#overlay') as HTMLElement).hidden, ended: !!document.querySelector('#card #again'), fix: !!document.querySelector('#card #fix'), ask: !!q && !!document.querySelector(q), next: !!document.querySelector('#card #next') }), question);
+      const now = await page.evaluate((q) => ({ title: document.querySelector('#card-title')?.textContent ?? '', card: !(document.querySelector('#overlay') as HTMLElement).hidden, ended: !!document.querySelector('#card #again'), fix: !!document.querySelector('#card #fix'), ask: !!q && !!document.querySelector(q), next: !!document.querySelector('#card #next'), scene: !!document.querySelector('#card .talk') }), question);
       if (/^(Stage clear|Etapa completada)/.test(now.title)) return;
+      if (now.scene) { // the world's scene, after the first target
+        await ready();
+        await press('#go');
+        continue;
+      }
       if (now.card && now.ended) throw new Error(`The stage ended early: ${now.title}`);
       if (now.card && (now.fix || now.ask)) {
         await ready();

@@ -85,7 +85,7 @@ describe('the help', () => {
       for (let i = 0; i < 300; i++) {
         const q = question(id, 'en', rng, new Set());
         const recall = recallOf(q.id);
-        const asked = /^(Acid or base|Strong or weak|Which sublevel fills after|What is the bond angle)/.test(plain(q.ask));
+        const asked = /^(Acid or base|Strong or weak|Which sublevel fills after|How many electrons fit|What is the bond angle)/.test(plain(q.ask));
         expect(recall !== null, q.id).toBe(asked);
         if (!recall) continue;
         seen.add(recall);

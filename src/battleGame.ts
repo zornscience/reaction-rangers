@@ -4,14 +4,16 @@
 // next question. A wrong one stops for the rule.
 
 import { drawBattle } from './battleArt.ts';
-import { Battle, BattleSim, bossPlan, finalPlan, isRestored, stagesOf, warmupPlan, worldOf, type BattleEvent, type BattleKind } from './battle.ts';
+import { Battle, BattleSim, bossPlan, finalPlan, isRestored, classPlan, stagesOf, warmupPlan, worldOf, type BattleEvent, type BattleKind } from './battle.ts';
 import { recallOf, symbolsIn, type Recall } from './guide.ts';
 import { DT } from './loop.ts';
+import type { Track } from './music.ts';
 import { LOUIE_FOLLOW_GAP, Louie } from './louie.ts';
 import type { Gear } from './progress.ts';
 import { question, type Quick } from './quick.ts';
 import { QUEST } from './questStrings.ts';
 import type { AnyStageId, WorldId } from './registry.ts';
+import type { Solo } from './rounds.ts';
 import { bossName } from './story.ts';
 import { capital, fill } from './strings.ts';
 import { $, ArenaGame, type Shell } from './world.ts';
@@ -33,6 +35,10 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
   private slips: AnyStageId[] = [];
   private level = 1;
   private unlocked: Gear[] = [];
+  /** Set while this is one question of a mixed run. */
+  private solo: Solo | null = null;
+  /** The topics of a class battle. */
+  private topics: readonly WorldId[] = [];
 
   constructor(shell: Shell, layer: HTMLElement) {
     super(shell, layer);
@@ -66,27 +72,42 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     super.leave();
     this.battle = null;
     this.quick = null;
+    this.solo = null;
   }
 
   // Before play -----------------------------------------------------------------------
 
   private title(kind: BattleKind): string {
-    return kind === 'warmup' ? this.q.warmup : bossName(kind, this.shell.lang());
+    return kind === 'warmup' ? this.q.warmup : kind === 'class' ? this.q.classBattle : bossName(kind, this.shell.lang());
   }
 
   private home(kind: BattleKind): string {
-    return kind === 'warmup' ? '#warmup' : kind === 'final' ? '#final' : '#boss';
+    return kind === 'warmup' || kind === 'class' ? `#${kind}` : kind === 'final' ? '#final' : '#boss';
   }
 
   /** The way in from the menu: the machine's scene first, once, then the rules. A warm-up has no scene. */
-  enter(kind: BattleKind): void {
+  enter(kind: Exclude<BattleKind, 'class'>): void {
     const { shell } = this;
     const scene = `boss-${kind}` as const;
     if (kind === 'warmup' || shell.progress.data.scenes.includes(scene as never)) this.brief(kind);
     else shell.showScene(scene as never, () => this.brief(kind), this.home(kind));
   }
 
-  brief(kind: BattleKind): void {
+  /** Two halves of a class at one screen take turns to repair one machine. */
+  enterClass(topics: readonly WorldId[]): void {
+    this.topics = topics;
+    this.start('class');
+  }
+
+  /** One question of a mixed run. */
+  round(stage: AnyStageId, solo: Solo): void {
+    this.solo = solo;
+    this.battle = new Battle('warmup', [stage], true);
+    this.battle.streak = solo.streak;
+    this.set('map', 0);
+  }
+
+  brief(kind: Exclude<BattleKind, 'class'>): void {
     const { shell, q } = this;
     const warm = kind === 'warmup';
     const back = (): void => shell.showHome(this.home(kind));
@@ -101,20 +122,26 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
   }
 
   private start(kind: BattleKind): void {
-    const { shell } = this;
-    const { data } = shell.progress;
-    const plan = kind === 'warmup' ? warmupPlan(data, Math.random) : kind === 'final' ? finalPlan(data.misses, Math.random) : bossPlan(kind, data.misses, Math.random);
+    const { data } = this.shell.progress;
+    const plan = kind === 'class' ? classPlan(this.topics, Math.random) : kind === 'warmup' ? warmupPlan(data, Math.random) : kind === 'final' ? finalPlan(data.misses, Math.random) : bossPlan(kind, data.misses, Math.random);
+    this.solo = null;
     this.battle = new Battle(kind, plan);
-    this.ticks = 0;
     this.used.clear();
+    this.set(kind === 'final' ? 'final' : kind === 'warmup' ? 'map' : 'boss', kind === 'warmup' ? 0 : SPARK_EVERY);
+  }
+
+  /** Open the arena and put up the first question. */
+  private set(track: Track, sparks: number): void {
+    const { shell } = this;
+    this.ticks = 0;
     this.slips = [];
     this.unlocked = [];
     this.level = shell.progress.addXp(0).from;
     shell.hideCard();
     shell.hud.className = 'battle';
     this.layer.replaceChildren();
-    const size = shell.openPlay(kind === 'final' ? 'final' : kind === 'warmup' ? 'map' : 'boss');
-    this.sim = new BattleSim(kind === 'warmup' ? 0 : SPARK_EVERY, size.w, size.h, Math.random, data.slow ? 0.6 : 1);
+    const size = shell.openPlay(track);
+    this.sim = new BattleSim(sparks, size.w, size.h, Math.random, shell.progress.data.slow ? 0.6 : 1);
     this.louie = new Louie(this.sim.x - LOUIE_FOLLOW_GAP);
     shell.canvas.setAttribute('aria-label', this.q.arena);
     $('[data-pad=jump]').setAttribute('aria-label', this.q.fire);
@@ -124,13 +151,14 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
   /** The place behind the machine. A warm-up goes wherever its question comes from. */
   private get world(): WorldId {
     const { kind } = this.battle!;
-    return kind === 'final' ? 'atom' : kind === 'warmup' ? worldOf(this.quick!.stage) : kind;
+    return kind === 'final' ? 'atom' : kind === 'warmup' || kind === 'class' ? worldOf(this.quick!.stage) : kind;
   }
 
   private ask(): void {
-    const { shell, battle, sim, q } = this;
-    this.quick = question(battle!.stage, shell.lang(), Math.random, this.used);
-    this.used.add(this.quick.id);
+    const { shell, battle, sim, q, solo } = this;
+    const used = solo?.used ?? this.used;
+    this.quick = question(battle!.stage, shell.lang(), solo?.rng ?? Math.random, used);
+    used.add(this.quick.id);
     this.hit = null;
     this.cheer = false;
     const { ask, show, options } = this.quick;
@@ -166,8 +194,10 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
   updateHud(): void {
     const { battle, sim, shell, q } = this;
     if (!battle || !sim) return;
-    const warm = battle.kind === 'warmup';
-    const text = warm ? fill(q.question, { n: Math.min(battle.index + (this.cheer ? 0 : 1), battle.needed), m: battle.needed }) : fill(q.repairs, { n: battle.repaired, m: battle.needed });
+    const { kind, queue, index } = battle;
+    const text = this.solo ? `${shell.s().round} ${this.solo.at + 1}/${this.solo.of}`
+      : kind === 'warmup' ? fill(q.question, { n: Math.min(index + (this.cheer ? 0 : 1), queue.length), m: queue.length })
+      : `${kind === 'class' ? `${this.side(this.cheer ? index - 1 : index)} · ` : ''}${fill(q.repairs, { n: battle.repaired, m: battle.needed })}`;
     const node = $('#repairs');
     if (node.textContent !== text) node.textContent = text;
     this.quick!.options.forEach((_, i) => $(`#answer-${i}`).classList.toggle('up', sim.aim === i || sim.beam?.console === i));
@@ -197,7 +227,21 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     else this.ask();
   }
 
+  /** Whose turn it is in a class battle. */
+  private side(turn: number): string {
+    return turn % 2 ? this.q.rightSide : this.q.leftSide;
+  }
+
+  /** What a miss means for the rest of this battle. */
+  private afterMiss(returns: boolean): string {
+    const { battle, q, solo } = this;
+    if (solo) return solo.afterMiss;
+    if (battle!.kind === 'class') return q.classMiss;
+    return battle!.hearts === null ? (returns ? q.noHeart : q.noHeartOver) : fill(q.heartLost, { n: battle!.hearts });
+  }
+
   private gain(xp: number): void {
+    if (this.battle!.kind === 'class') return; // the teacher's screen keeps no score
     this.unlocked.push(...this.shell.progress.addXp(xp).unlocked);
   }
 
@@ -208,9 +252,11 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     const warm = battle!.kind === 'warmup';
     if (picked === right) {
       const { xp, healed } = battle!.hit();
-      progress.streak(battle!.bestStreak);
-      progress.forgive(stage, 1);
-      if (warm) progress.practiced(stage);
+      if (battle!.kind !== 'class') {
+        progress.streak(battle!.bestStreak);
+        progress.forgive(stage, 1);
+        progress.practiced(stage);
+      }
       this.gain(xp);
       this.hit = 'good';
       this.cheer = true;
@@ -221,11 +267,12 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
       return shell.say(fill(q.right, { x: plain(quick!.options[right]!) }));
     }
     shell.setMode('card');
+    const { returns } = battle!;
     this.gain(battle!.miss());
-    progress.slip(stage, 1);
+    if (battle!.kind !== 'class') progress.slip(stage, 1);
     this.slips.push(stage);
     this.hit = 'bad';
-    sfx.play(warm ? 'wrong' : 'heart');
+    sfx.play(warm || this.solo || battle!.kind === 'class' ? 'wrong' : 'heart'); // the heart's sound only where one is lost
     sfx.play('bark', 0.45);
     this.updateHud();
     this.after(() => {
@@ -240,8 +287,8 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
          <p class="asked"><b>${quick!.ask}</b> ${quick!.show}</p>
          <ul class="verdict"><li class="bad">${fill(q.yours, { x: quick!.options[picked]! })}</li><li class="good">${fill(q.right, { x: quick!.options[right]! })}</li></ul>
          <div class="why"><p class="over">${shell.s().louieHint}</p>${quick!.why(picked).map((w) => shell.line(capital(w))).join('')}</div>
-         ${over ? '' : `<p>${battle!.hearts === null ? q.noHeart : fill(q.heartLost, { n: battle!.hearts })}</p>`}
-         <div class="row">${shell.button('next', over ? shell.s().results : q.nextQuestion, 'main')}</div>`,
+         ${over && !this.solo ? '' : `<p>${this.afterMiss(returns)}</p>`}
+         <div class="row">${shell.button('next', this.solo ? shell.s().goOn : over ? shell.s().results : q.nextQuestion, 'main')}</div>`,
         { next: go }, { tone: 'bad', escape: go },
       );
     }, 450);
@@ -250,8 +297,12 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
   // After play ------------------------------------------------------------------------------------
 
   private end(): void {
-    const { battle, shell, q } = this;
+    const { battle, shell, q, solo } = this;
     shell.setMode('card');
+    if (solo) {
+      const clean = battle!.missed === 0;
+      return solo.done({ ok: clean, clean });
+    }
     const b = battle!;
     const { kind } = b;
     const focus = this.home(kind);
@@ -264,21 +315,36 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     const level = shell.levelUp({ from: this.level, to: shell.progress.addXp(0).to, unlocked: this.unlocked });
     const gained = `<p class="gain">${fill(shell.s().xpGained, { n: b.xp })}</p>${level}`;
 
-    if (kind === 'warmup') {
+    // Straight back to what was missed, while it is fresh.
+    const slips = [...new Set(this.slips)];
+    const fix = slips.length ? shell.button('misses', q.fixMisses) : '';
+    const fixes: Record<string, () => void> = slips.length ? { misses: () => shell.fix(slips) } : {};
+
+    if (kind === 'class') {
+      shell.sfx.play('won');
       return shell.showCard(
-        `${shell.withLouie(q.warmupDone, 'bark', b.missed === 0)}<p class="bigtime">${fill(q.warmupScore, { n: b.needed - b.missed })}</p>
-         <p>${fill(q.practiced, { x: names(b.queue) })}.</p>${daily ? `<p class="fresh">${fill(q.daily, { n: DAILY_BONUS })}</p>` : ''}${gained}
-         <div class="row">${shell.button('quit', shell.s().home, 'main')}${shell.button('again', q.oneMore)}</div>`,
-        { quit, again: () => this.start('warmup') }, { tone: 'good' },
+        `${shell.withLouie(q.classWon, 'bark', true)}<p class="lead">${fill(q.classTogether, { n: b.repaired })}</p>
+         <ul class="facts"><li>${fill(q.misses, { n: b.missed })}</li><li>${fill(shell.s().bestStreak, { n: b.bestStreak })}</li></ul>${shell.quip('win')}
+         <div class="row">${shell.button('again', q.classAgain, 'main')}${shell.button('quit', shell.s().home)}</div>`,
+        { again, quit }, { tone: 'good' },
+      );
+    }
+    if (kind === 'warmup') {
+      shell.sfx.play('clear');
+      return shell.showCard(
+        `${shell.withLouie(q.warmupDone, 'bark', b.missed === 0)}<p class="bigtime">${fill(q.warmupScore, { n: b.needed - b.missedFirst })}</p>
+         <p>${fill(q.practiced, { x: names(b.queue) })}.</p>${daily ? `<p class="fresh">${fill(q.daily, { n: DAILY_BONUS })}</p>` : ''}${gained}${shell.nudge()}
+         <div class="row">${shell.button('again', q.oneMore, 'main')}${fix}${shell.button('quit', shell.s().home)}</div>`,
+        { quit, again, ...fixes }, { tone: 'good' },
       );
     }
     shell.sfx.play(b.lost ? 'lost' : 'won');
     if (b.lost) {
       return shell.showCard(
         `${shell.withLouie(q.lost, 'hint', false)}<p class="lead">${this.title(kind)}</p>
-         <p>${fill(q.lostNote, { n: b.repaired, m: b.needed })}</p><p>${fill(q.practice, { x: names(this.slips) })}.</p>${gained}
-         <div class="row">${shell.button('again', shell.s().again, 'main')}${shell.button('quit', shell.s().home)}</div>`,
-        { again, quit }, { tone: 'bad' },
+         <p>${fill(q.lostNote, { n: b.repaired, m: b.needed })}</p><p>${fill(q.practice, { x: names(this.slips) })}.</p>${gained}${shell.quip('miss')}${shell.nudge()}
+         <div class="row">${shell.button('again', shell.s().again, 'main')}${fix}${shell.button('quit', shell.s().home)}</div>`,
+        { again, quit, ...fixes }, { tone: 'bad' },
       );
     }
 
@@ -295,21 +361,21 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     shell.showCard(
       `${shell.withLouie(kind === 'final' ? q.wonFinal : q.won, 'bark', true)}<p class="lead">${this.title(kind)}</p>
        ${shell.starsHtml(b.stars)}${world}
-       <ul class="facts"><li>${fill(q.misses, { n: b.missed })}</li><li>${fill(shell.s().bestStreak, { n: b.bestStreak })}</li></ul>${gained}
+       <ul class="facts"><li>${fill(q.misses, { n: b.missed })}</li><li>${fill(shell.s().bestStreak, { n: b.bestStreak })}</li></ul>${gained}${shell.quip('win')}${shell.nudge()}
        <div class="row">${shell.button('onward', q.goOn, 'main')}${shell.button('again', shell.s().again)}</div>`,
       { onward, again }, { tone: 'good' },
     );
   }
 
   pause(): void {
-    const { shell, battle, quick } = this;
+    const { shell, battle, quick, solo } = this;
     if (shell.mode() !== 'play' || !battle) return;
     shell.setMode('card');
     const { kind } = battle;
     shell.showCard(
-      `<h2 id="card-title">${shell.s().paused}</h2><p class="lead">${this.title(kind)}</p><p class="asked"><b>${quick!.ask}</b> ${quick!.show}</p>
-       <div class="row">${shell.button('resume', shell.s().resume, 'main')}${shell.button('restart', shell.s().again)}${shell.soundButton()}${shell.button('quit', shell.s().home)}</div>`,
-      { resume: () => shell.resume(), restart: () => this.start(kind), ...shell.soundAction, quit: () => shell.showHome(this.home(kind)) },
+      `<h2 id="card-title">${shell.s().paused}</h2>${solo ? '' : `<p class="lead">${this.title(kind)}</p>`}<p class="asked"><b>${quick!.ask}</b> ${quick!.show}</p>
+       <div class="row">${shell.button('resume', shell.s().resume, 'main')}${solo ? '' : shell.button('restart', shell.s().again)}${shell.soundButton()}${shell.button('quit', solo ? shell.s().stopHere : shell.s().home)}</div>`,
+      { resume: () => shell.resume(), ...(solo ? {} : { restart: () => this.start(kind) }), ...shell.soundAction, quit: () => (solo ? solo.stop() : shell.showHome(this.home(kind))) },
       { escape: () => shell.resume() },
     );
   }
@@ -321,10 +387,14 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     if (!sim || !battle || !this.quick) return;
     const calm = shell.calm();
     if (shell.mode() !== 'play' && !calm) this.seconds += DT;
-    const { coat, goggles } = shell.progress.data;
+    const { coat, goggles, partner } = shell.progress.data;
+    const { solo } = this;
+    const { kind } = battle;
     drawBattle(shell.ctx, sim, {
       coat, goggles, time: calm ? 0 : this.seconds, calm, pops: this.pops, bursts: this.fly(), cheer: this.cheer, louie: this.louie,
-      kind: battle.kind, world: this.world, repaired: battle.repaired, needed: battle.needed, hit: this.hit,
+      partner, kind: kind === 'class' ? (this.topics.length === 1 ? this.topics[0]! : 'final') : kind, world: this.world,
+      // In a mixed run every lamp is a round.
+      repaired: solo ? solo.right + battle.repaired : battle.repaired, needed: solo?.of ?? battle.needed, hit: this.hit,
     });
   }
 }

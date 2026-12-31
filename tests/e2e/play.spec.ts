@@ -63,6 +63,7 @@ test.describe('laptop, keyboard, English', () => {
       await page.reload();
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
       await expect(page.locator(`#stage-${i}`)).toContainText(name);
+      await page.click('#open-locker');
       await expect(page.locator('.xp')).toContainText('Level 2');
       expect(errors).toEqual([]);
     });
@@ -176,6 +177,7 @@ test.describe('phone, emulated touch, Spanish', () => {
     await expect(page.locator('#card')).toContainText('Etapa completada');
     await page.waitForTimeout(420);
     await page.tap('#quit');
+    await page.tap('#open-cards');
     await expect(page.locator('.table')).toContainText('5 de 36 tarjetas');
   });
 });

@@ -36,11 +36,30 @@ Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spa
 - **Call it before you build.** In the counting stages, from the second target on, a card asks for one number first: the neutrons, the ratio of the ions, a coefficient, the atoms of one element, or the valence electrons. A right call earns 5 XP. A wrong one shows the rule without the number and costs the clean build, never a heart, so adding pieces until the game moves on no longer earns three stars or gold. The stage results say how many calls were right. The questions are in `src/calls.ts`.
 - **Stages without a call:** Ion Harbor 1, where every ratio is 1 to 1, and Reaction Ridge 1 and 2, where the table counts for the student and trying planks is how balancing is learned.
 
+## Play without choosing a stage
+
+The menu opens with four ways in. None of them needs a login, a server or the network.
+
+- **Start playing.** On a first visit the button opens the first atom at once, with no card before it. A strip explains each step as it comes up. The opening scene waits until that atom is done, and every other world's scene comes after its first build.
+- **Quick Play:** eight short rounds, three builds and five questions, from the stages already played or from the topics picked. Only quick stages are built (`BUILDS` in `src/rounds.ts`); the rest are asked as questions. Hearts apply inside one build, but losing them only ends that round. A wrong question comes back two turns later as practice, outside the score. The score is the longest run of rounds right the first time. A run can be stopped from the pause card, and what was finished counts. A stage never played before starts with a short card of its own.
+- **Daily Reaction:** five rounds from five worlds, the same for everybody on one date. A wrong question gets one second try. The result is a line of squares to copy, with no answers in it. The first result of a day stands, a half-finished day is kept until midnight, and a missed day costs nothing.
+- **Class battle:** two halves of a room take turns at one screen and repair one machine together. There are no hearts, and it saves nothing on the teacher's device.
+- **Challenge a friend:** after a full Quick Play, a link (`?c=`) holds the rounds and the score, and nothing about who played. Without a link, the same code can be typed under Topics.
+- **Fix my misses** is a short run on what was just missed. It is offered after Quick Play, warm-ups and lost boss fights.
+- **Skill map:** each of the 36 stages is New, Shaky or Solid, with a Practice button. Solid means four right answers or two stars, at most one recent mistake, and practice in the last three weeks. The map is for the student and not a grade.
+
+The menu, the cards, the locker and the skill map are separate screens (`src/pages.ts`).
+
 ## Rewards
 
 - Right steps in a row build a combo with rising notes. It changes nothing but the show.
 - A card turns gold when it is built with no mistake, and the call before it was right. The long save code holds gold cards. The 28-letter one has no room for them.
 - Lab coats open at levels up to 13. There are eight, the most the save code can hold.
+- **Louie's closet:** bandanas, goggles and trails are earned by right answers, gold cards, Quick Plays, Daily Reactions and machines. Each one says what it takes. Nothing is random or for sale.
+- **The lab partner** is a student the player puts together. Every partner wears the same white lab coat, with shirts in muted colors. The partner stands at the consoles in every question and beside the next goal on end cards, and can take the day off.
+- **Strange but true:** a card that turns gold tells one true fact about its substance, in both languages (`src/facts.ts`). They stay on the cards screen. Redox and energy cards have none.
+- End cards name the next small goal: the closest closet item, level or world.
+- The closet, partner, skill map, topics and daily result stay on the device. No save code holds them.
 - The first warm-up of a day earns 50 extra XP. A missed day costs nothing.
 - The large button on the menu opens the next stage without a star.
 
@@ -49,7 +68,7 @@ Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spa
 - **Stars** are for accuracy only: three for five targets with no miss, two for four, one for three. Time never matters for them.
 - **Bosses.** Each world ends with one of the Gremlin's broken machines, open from the start. Ten right answers repair it. Half of the questions are spread over the world's four stages, and half lean toward the stages with the most recent mistakes. A wrong answer costs a heart, shows the rule, and brings back a question of the same kind two turns later. Three right in a row give a heart back.
 - **A world is restored** with a star on all four stages and its machine repaired. The main story moves on at two, four, six and nine worlds. With all nine, the final battle opens: two questions from every world, then the ending.
-- **Warm-Up Mission:** five mixed questions from stages already played, with no hearts, no scenes and no clock pressure.
+- **Warm-Up Mission:** five mixed questions from stages already played, with no hearts, no scenes and no clock pressure. A miss comes back once, two turns later. The score counts first tries.
 - **Tune-ups:** a stage not practiced for three weeks shows a wrench. Playing it, or a right answer in a warm-up, takes care of it. Warm-ups ask about those stages first.
 - **Save codes:** 28 letters and numbers hold the stars, repaired machines, XP, outfit and longest streak. A longer code, meant for copy and paste, also holds the cards and which of them are gold. Neither holds a name or a date. Loading a code keeps the better result of each kind. Best times stay on the device. Codes can be shared, so stars and XP should not count as a grade.
 
@@ -336,7 +355,7 @@ Reaction Ridge is the example to follow. A world is five files and three short e
 2. The simulation, such as `src/ridgeSim.ts`: fixed steps, `started`, `events`, `resize`.
 3. The words, such as `src/ridgeStrings.ts`: both languages, with every key in `WorldWords` (`src/world.ts`).
 4. The pictures, such as `src/ridgeArt.ts`: an arena and a menu picture.
-5. The screen, such as `src/ridge.ts`: a class that extends `WorldGame`, which already does the opening scene, stage card, pause, pop-ups, out of hearts and stage clear.
+5. The screen, such as `src/ridge.ts`: a class that extends `WorldGame`, which already does the opening scene, stage card, single rounds, pause, pop-ups, out of hearts and stage clear.
 6. Add the world to `REGISTRY` in `src/registry.ts` and to `guests` in `src/main.ts`. The menu, saves, `?world=` and the offline test pick it up from there. Its display gets the CSS classes `guest` and the world's id.
 7. Give every stage a goal of at most 62 characters in `src/goals.ts`, and its help in `src/guide.ts`, both in two languages.
 8. Add a scripted player to `tests/bot.ts`, unit tests, and a browser test like `tests/e2e/ridge.spec.ts`. In the check build the page has `rangers.<world id>` and every function in `tests/bot.ts`.
@@ -365,6 +384,8 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/energy.ts`: the reactions, diagrams and equilibria of Energy Volcano, and its stages.
 - `src/volcano.ts`, `src/volcanoArt.ts`, `src/volcanoStrings.ts`, `src/volcano.css`: Energy Volcano's screen, pictures and words.
 - `src/world.ts`: what every world after Atom City shares. `src/registry.ts`: the list of worlds, their stages and what can be collected.
+- `src/rounds.ts`: which rounds come up in Quick Play, the Daily Reaction and the rest, the result to share and the challenge code. No display code. `src/roundsGame.ts`: runs them, and their end cards. `src/casualStrings.ts`: their words, and what the Gremlin and Mr. Zorn say on end cards.
+- `src/closet.ts`: how solid a skill is, Louie's closet and the next goal. `src/partner.ts`: draws the lab partner. `src/pages.ts`: the menu's own screens.
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
 - `src/art.ts`, `src/louie.ts`, `src/backdrop.ts`, `src/icons.ts`: characters and particles, Louie, the layered lab, and the small icons.

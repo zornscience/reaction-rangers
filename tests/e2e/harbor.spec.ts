@@ -18,8 +18,6 @@ const ready = (page: Page) => page.waitForTimeout(420); // a new card ignores pr
 async function openStage(page: Page, i: number, tap: (sel: string) => Promise<void>): Promise<void> {
   await tap(`#stage-${i}`);
   await ready(page);
-  await tap('#go'); // the opening scene
-  await ready(page);
   await tap('#go');
 }
 
@@ -46,6 +44,7 @@ test.describe('Ion Harbor on a laptop, keyboard, English', () => {
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Formula Blaster');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
+      await page.click('#open-cards');
       await expect(page.locator('.table')).toContainText(`5 of ${ALL_COMPOUNDS.length} compounds`);
       expect(errors).toEqual([]);
     });
@@ -129,10 +128,6 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
       await page.click('#stage-2');
       await ready(page);
       await page.click('#go');
-      if (lang === 'en') {
-        await ready(page);
-        await page.click('#go');
-      }
       for (const c of wide) {
         const bad = await page.evaluate(async (c) => {
           const { harbor } = rangers as unknown as { harbor: { run: { target: Compound }; sim: { cargo: Cargo }; showTarget(): void; updateHud(): void } };

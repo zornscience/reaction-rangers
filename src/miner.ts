@@ -117,7 +117,7 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
 
   protected open(stage: S, size: { w: number; h: number }, speed: number): void {
     const { shell, h } = this;
-    this.run = new Attempt(stage, this.pick(stage, Math.random));
+    this.run = new Attempt(stage, this.pick(stage, this.rng));
     shell.hud.classList.add('miner');
     shell.canvas.setAttribute('aria-label', h.arena);
     $('[data-pad=jump]').setAttribute('aria-label', h.dig);
@@ -126,7 +126,7 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
   }
 
   private nextJob(): Dig {
-    this.job = this.makeJob(this.run!.target, this.run!.stage, Math.random);
+    this.job = this.makeJob(this.run!.target, this.run!.stage, this.rng);
     const { signs, need } = this.job;
     return need ? { tunnels: signs.length, verdict: (picks) => countVerdict(signs.map((_, i) => picks.filter((p) => p === i).length), need) } : { tunnels: signs.length };
   }
@@ -328,7 +328,7 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
        <div class="ecard ore${kept.gold ? ' gold' : ''}">${this.ribbon(kept, h.newCard)}${job.card}</div>
        <div class="lead cart">${job.answer}</div>
        ${shell.gainHtml(run!, this.ticks, xp)}
-       <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
+       <div class="row">${shell.button('next', this.onward(h.next), 'main')}</div>`,
       { next: go }, { tone: 'good', auto: go },
     ), ROLL * 1000 + 50);
   }

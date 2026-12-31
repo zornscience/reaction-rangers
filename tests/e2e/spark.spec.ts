@@ -21,8 +21,6 @@ const ready = (page: Page) => page.waitForTimeout(420); // a new card ignores pr
 async function openStage(page: Page, i: number, tap: (sel: string) => Promise<void>): Promise<void> {
   await tap(`#stage-${i}`);
   await ready(page);
-  await tap('#go'); // the opening scene
-  await ready(page);
   await tap('#go');
 }
 
@@ -45,6 +43,7 @@ test.describe('Spark Station on a laptop, keyboard, English', () => {
       await expect(page.locator('h1')).toHaveText('Reaction Sorter');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
       const sorted = REDOX_STAGES[i]!.sizes.reduce((a, b) => a + b);
+      await page.click('#open-cards');
       await expect(page.locator('.table')).toContainText(`${sorted} of ${ALL_REDOX.length} cards sorted`);
       expect(errors).toEqual([]);
     });
@@ -125,10 +124,6 @@ for (const [name, width, height] of [['a laptop', 1366, 650], ['a phone', 360, 7
       await page.goto(`?lang=${lang}&world=spark`);
       await page.click(`#stage-${i}`);
       await ready(page);
-      if (i === 0 && lang === 'en') { // the opening scene, once
-        await page.click('#go');
-        await ready(page);
-      }
       await page.click('#go');
       await page.evaluate(() => document.fonts.ready);
       const bad = await page.evaluate(async (id) => {

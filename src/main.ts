@@ -13,6 +13,9 @@ import {
   type Lang, type Particle, type StageId, type Target,
 } from './chem.ts';
 import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
+import { CASUAL } from './casualStrings.ts';
+import { CLOSET, PARTNER_CHOICES, missedStages } from './closet.ts';
+import { factFor } from './facts.ts';
 import { ForestGame } from './forest.ts';
 import { GOALS } from './goals.ts';
 import { elementLine, guideHtml, tableKind } from './guide.ts';
@@ -21,13 +24,16 @@ import { HeightsGame } from './heights.ts';
 import { InputState, type Action } from './input.ts';
 import { icon } from './icons.ts';
 import { DT, FixedStepClock } from './loop.ts';
-import { LOUIE_FOLLOW_GAP, LOUIE_SIZE, Louie } from './louie.ts';
+import { LOUIE_FOLLOW_GAP, LOUIE_SIZE, Louie, wearLouie } from './louie.ts';
 import { Music, TRACKS, type Track } from './music.ts';
 import { ALL_FORMS, COATS_BY_LEVEL, Progress, levelFor, xpFor, type Gear } from './progress.ts';
+import { PARTNER_PARTS, closetHtml, factHtml, factList, nudgeHtml, partnerHtml, picksHtml, quipHtml, skillPage, type Names } from './pages.ts';
 import { QUEST } from './questStrings.ts';
 import { REGISTRY, WORLDS, type AnyStageId, type WorldId } from './registry.ts';
 import { MinesGame } from './mines.ts';
 import { RidgeGame } from './ridge.ts';
+import { squares, DAILY_ROUNDS, QUICK_ROUNDS, readChallenge, type Solo } from './rounds.ts';
+import { RoundsGame } from './roundsGame.ts';
 import { HEARTS, Run, type Attempt } from './run.ts';
 import { makeCode, mergeCode, readCode } from './saveCode.ts';
 import { PLAYER, Sim, type SimEvent } from './sim.ts';
@@ -35,7 +41,7 @@ import { SparkGame } from './spark.ts';
 import { SCENES, STORY, bossName, milestones, type SceneId } from './story.ts';
 import { STRINGS, capital, fill, formName, recipe, some, tooMany } from './strings.ts';
 import { VolcanoGame } from './volcano.ts';
-import { askCall, controlsHtml, missionHtml, openCall, riskHtml, talkHtml, type Playable, type Shell, type Standing, type World } from './world.ts';
+import { askCall, controlsHtml, missionHtml, openCall, riskHtml, single, talkHtml, type Playable, type Shell, type Standing, type World } from './world.ts';
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector<T>(sel)!;
 const home = $('#home');
@@ -76,6 +82,7 @@ let lang: Lang = asked === 'es' || asked === 'en' ? asked : progress.data.lang ?
 progress.data.world = WORLDS.find((w) => w === query.get('world')) ?? progress.data.world;
 const s = (): (typeof STRINGS)['en'] => STRINGS[lang];
 const q = (): (typeof QUEST)['en'] => QUEST[lang];
+const c = (): (typeof CASUAL)['en'] => CASUAL[lang];
 
 let sim: Sim | null = null;
 let run: Run | null = null;
@@ -89,6 +96,16 @@ let combo = 0;
 /** Set by the first catch of a stage. Until then the strip shows the controls. */
 let played = false;
 let mode: 'home' | 'play' | 'card' = 'home';
+/** Set while Atom City runs one round of a mixed run. */
+let solo: Solo | null = null;
+/** The very first atom: each step is explained as it comes up, with no card before it. */
+let coaching = false;
+/** A fact about the card that just turned gold, for the card that comes next. */
+let fact = '';
+/** The screen of the menu that is open. */
+let page: 'menu' | 'skills' | 'cards' | 'locker' = 'menu';
+/** The topics of the next class battle. */
+let classTopics: WorldId[] = [];
 let cheer = false;
 let seconds = 0;
 /** What Escape does on the open card, or null when the card needs an answer. */
@@ -127,31 +144,32 @@ const wordsOf = (w: WorldId) => (w === 'atom' ? s() : guests[w].h);
 
 // Menu ----------------------------------------------------------------------
 
-function showHome(focus?: string): void {
-  mode = 'home';
-  music.play('map');
+const names = (): Names => ({ lang, world: (w) => wordsOf(w).world, stage: (id) => (wordsOf(worldOf(id)).stageInfo as Record<string, { name: string }>)[id]!.name });
+
+/** Take every simulation off the page. */
+function clearArena(): void {
   sim = null;
   run = null;
+  solo = null;
+  coaching = false;
+  fact = '';
   for (const g of Object.values(guests)) g.leave();
   battle.leave();
   hud.className = '';
+}
+
+function openHome(): void {
+  mode = 'home';
+  music.play('map');
+  clearArena();
   hideCard();
   play.hidden = true;
   home.hidden = false;
-  const { world } = progress.data;
-  const words = wordsOf(world);
-  const guest = world === 'atom' ? null : guests[world];
-  document.title = `${words.mode} | ${GAME_TITLE}`;
   document.documentElement.lang = lang === 'es' ? 'es-MX' : 'en';
-  const d = progress.data;
-  const level = levelFor(d.xp);
-  const [from, to] = [xpFor(level), xpFor(level + 1)];
-  const lessons = guest?.lessons ?? ATOM_LESSONS;
-  const base = `https://zornscience.org${lang === 'es' ? '/es' : ''}/science/chemistry/${lessons.unit}/`;
-  const stages: readonly { id: AnyStageId }[] = REGISTRY[world].stages;
-  const stageInfo: Partial<Record<AnyStageId, { name: string }>> = words.stageInfo;
+  wearLouie(progress.data.wear);
+}
 
-  home.innerHTML = `
+const topBar = (): string => `
     <header class="bar">
       <a class="brand" href="https://zornscience.org${lang === 'es' ? '/es/' : '/'}"><img src="./logo.png" alt="" width="34" height="33"><span><b>Zorn</b>Science</span></a>
       <div class="bar-end">
@@ -159,12 +177,47 @@ function showHome(focus?: string): void {
           <button type="button" id="lang-en" lang="en" aria-pressed="${lang === 'en'}">English</button><button type="button" id="lang-es" lang="es" aria-pressed="${lang === 'es'}">Español</button>
         </div>
       </div>
-    </header>
+    </header>`;
+const wireLang = (): void => {
+  for (const l of ['en', 'es'] as const) $(`#lang-${l}`).onclick = () => setLang(l, `#lang-${l}`);
+};
+
+/** The three ways to play without choosing a stage. They stand right under the picture. */
+function modesPanel(): string {
+  const d = progress.data;
+  const w = c();
+  const marks = d.daily.day === today() ? d.daily.marks : '';
+  const wide = (id: string, name: string, note: string, kind = ''): string => `<button type="button" class="btn ${kind}" id="${id}">${name}<span>${note}</span></button>`;
+  const drawn = d.topics.length ? d.topics.map((t) => wordsOf(t).world).join(', ') : w.mix;
+  return `<section class="modes" aria-label="${w.modes}">
+    <div class="mode">${wide('quick', w.quick, d.quickBest ? fill(w.quickBest, { n: d.quickBest }) : fill(w.quickNote, { n: QUICK_ROUNDS }), 'main')}<button type="button" class="btn small" id="topics"><b>${w.topics}:</b> ${drawn}</button></div>
+    ${wide('daily', w.daily, marks.length === DAILY_ROUNDS ? fill(w.dailyDone, { x: squares(marks) }) : marks ? fill(w.dailyResume, { n: marks.length }) : w.dailyNote)}
+    ${wide('class', w.classBattle, w.classNote)}
+  </section>
+  <nav class="links" aria-label="${s().home}">${button('open-skills', w.skills)}${button('open-cards', w.cards)}${button('open-locker', s().locker)}</nav>`;
+}
+
+function showHome(focus?: string): void {
+  openHome();
+  page = 'menu';
+  const { world } = progress.data;
+  const words = wordsOf(world);
+  const guest = world === 'atom' ? null : guests[world];
+  document.title = `${words.mode} | ${GAME_TITLE}`;
+  const d = progress.data;
+  const lessons = guest?.lessons ?? ATOM_LESSONS;
+  const base = `https://zornscience.org${lang === 'es' ? '/es' : ''}/science/chemistry/${lessons.unit}/`;
+  const stages: readonly { id: AnyStageId }[] = REGISTRY[world].stages;
+  const stageInfo: Partial<Record<AnyStageId, { name: string }>> = words.stageInfo;
+
+  home.innerHTML = `${topBar()}
     ${import.meta.env.MODE === TEST_PAGE_MODE ? `<p class="test-note">${s().testPage}</p>` : ''}
     <section class="hero">
       <div class="scene"><canvas id="scene" aria-hidden="true"></canvas></div>
-      <div class="hero-text"><p class="game-title">${GAME_TITLE}</p><h1>${words.mode}</h1><p>${words.story}</p>${playButton(world)}</div>
+      <div class="hero-text"><p class="game-title">${GAME_TITLE}</p><h1>${words.mode}</h1>${playButton(world)}</div>
     </section>
+    ${modesPanel()}
+    <section class="places" aria-labelledby="places-h"><h2 id="places-h">${c().worlds}</h2><p>${words.story}</p></section>
     <nav class="worlds" aria-label="${s().worlds}">${WORLDS.map((w) =>
       `<button type="button" class="btn world ${isRestored(d, w) ? 'done' : ''}" id="world-${w}" aria-pressed="${w === world}"><b>${wordsOf(w).world}</b><span>${wordsOf(w).mode}</span>${worldMark(w)}</button>`).join('')}${button('story', words.opening, 'quiet')}</nav>
     <section class="stages" aria-labelledby="stages-h">
@@ -176,19 +229,6 @@ function showHome(focus?: string): void {
       <button type="button" class="stage boss" id="boss"><canvas id="boss-pic" width="${MACHINE.w}" height="${MACHINE.h}" aria-hidden="true"></canvas><span><small>${q().boss}</small><b>${bossName(world, lang)}</b>${d.bosses[world] ? starsHtml(d.bosses[world]!) : ''}<span>${d.bosses[world] ? q().bossDone : q().bossOpen}</span></span></button>
     </section>
     ${questPanel()}
-    <div class="lower">
-      ${guest ? foundPanel(guest) : tablePanel()}
-      <section class="locker" aria-labelledby="locker-h">
-        <h2 id="locker-h">${s().locker}</h2>
-        <div class="xp"><b>${fill(s().level, { n: level })}</b><span>${fill(s().xpToGo, { n: to - d.xp, m: level + 1 })}</span>
-          <div class="meter"><i style="width:${((d.xp - from) / (to - from)) * 100}%"></i></div></div>
-        <div class="fitting"><canvas id="portrait" width="176" height="272" aria-hidden="true"></canvas>
-          <div><fieldset><legend>${s().coats}</legend><div class="swatches">${COATS_BY_LEVEL.map((g) => {
-              const open = level >= g.level;
-              return `<button type="button" class="swatch" id="coat-${g.id}" ${open ? '' : 'disabled'} aria-pressed="${g.id === d.coat}"><i style="background:${g.colors[0]}"></i>${open ? s().gear[g.id]! : fill(s().locked, { n: g.level })}</button>`;
-            }).join('')}</div></fieldset></div></div>
-      </section>
-    </div>
     <section class="settings">
       <div class="row">${button('sound', d.sound ? s().soundOn : s().soundOff, 'quiet')}${button('music', d.music ? s().musicOn : s().musicOff, 'quiet')}${button('slow', d.slow ? s().slowOn : s().slowOff, 'quiet')}${button('reset', s().reset, 'quiet')}</div>
       <p>${s().slowNote} ${progress.persistent ? s().savedHere : s().notSaved}</p>
@@ -196,7 +236,7 @@ function showHome(focus?: string): void {
     </section>
     <footer>ZornScience | <a href="${LICENSE_URL}">CC BY-NC-SA 4.0</a> | <a href="https://zornscience.org">zornscience.org</a> | ${s().musicCredit} | ${s().soundCredit}</footer>`;
 
-  for (const l of ['en', 'es'] as const) $(`#lang-${l}`).onclick = () => setLang(l, `#lang-${l}`);
+  wireLang();
   for (const w of WORLDS) {
     $(`#world-${w}`).onclick = () => {
       progress.data.world = w;
@@ -205,28 +245,27 @@ function showHome(focus?: string): void {
       showHome(`#world-${w}`);
     };
   }
-  stages.forEach((_, i) => ($(`#stage-${i}`).onclick = () => begin(() => (guest ? guest.enter(i) : enterAtom(i)), `#stage-${i}`)));
+  stages.forEach((_, i) => ($(`#stage-${i}`).onclick = () => (guest ? guest.enter(i) : brief(i))));
   $('#play-next').onclick = () => {
+    if (isFresh() && world === 'atom') return firstAtom();
     const { world: w, stage } = upNext(world);
     d.world = w;
     progress.save();
-    const other = w === 'atom' ? null : guests[w];
-    begin(() => (other ? other.enter(stage) : enterAtom(stage)), '#play-next');
+    if (w === 'atom') brief(stage);
+    else guests[w].enter(stage);
   };
+  $('#quick').onclick = () => rounds.quick();
+  $('#daily').onclick = () => rounds.daily();
+  $('#topics').onclick = () => showTopics();
+  $('#class').onclick = () => showClass();
+  $('#open-skills').onclick = () => showSkills();
+  $('#open-cards').onclick = () => showCollection();
+  $('#open-locker').onclick = () => showLocker();
   const again = (): void => showHome('#story');
   $('#story').onclick = () => (guest ? guest.scene(again, '#story') : atomScene(again, '#story'));
-  if (!guest) for (const e of ELEMENTS) $(`#el-${e.z}`).onclick = () => showCards(e.z);
-  for (const [id, kind] of [['boss', world], ['final', 'final'], ['warmup', 'warmup']] as const) $(`#${id}`).onclick = () => begin(() => battle.enter(kind), `#${id}`);
+  for (const [id, kind] of [['boss', world], ['final', 'final'], ['warmup', 'warmup']] as const) $(`#${id}`).onclick = () => battle.enter(kind);
   $('#scenes').onclick = showStory;
   $('#code').onclick = () => showCode();
-  for (const g of COATS_BY_LEVEL) {
-    $(`#${g.kind}-${g.id}`).onclick = () => {
-      progress.data[g.kind] = g.id;
-      progress.save();
-      sfx.play('click');
-      showHome(`#${g.kind}-${g.id}`);
-    };
-  }
   $('#sound').onclick = () => {
     toggleSound();
     showHome('#sound');
@@ -243,12 +282,148 @@ function showHome(focus?: string): void {
   $('#reset').onclick = askReset;
   drawHomeArt();
   if (focus) $(focus)?.focus({ preventScroll: true });
-  // The story moves on with the number of worlds restored. Only the newest scene plays, and the others wait in the list.
-  const due = milestones(restoredWorlds(d).length).filter((m) => !d.scenes.includes(m));
+  // How it all began waits until something was built. After that the story moves on with
+  // the number of worlds restored. Only the newest scene plays, and the others wait in the list.
+  const due: SceneId[] = milestones(restoredWorlds(d).length).filter((m) => !d.scenes.includes(m));
+  if (d.xp > 0 && !d.scenes.includes('opening')) due.unshift('opening');
   if (due.length) {
     progress.watch(...due);
     showScene(due[due.length - 1]!, () => showHome(focus), focus);
   }
+}
+
+// The menu's own screens ----------------------------------------------------------
+
+/** One screen of the menu, with the way back at the top. */
+function showPage(name: typeof page, html: string, focus = '#back-home'): void {
+  const [at, stay] = [scrollY, page === name && mode === 'home'];
+  openHome();
+  page = name;
+  home.innerHTML = `${topBar()}<div class="page page-${name}">${button('back-home', c().back)}${html}</div>`;
+  wireLang();
+  $('#back-home').onclick = () => showHome(name === 'skills' ? '#open-skills' : name === 'cards' ? '#open-cards' : '#open-locker');
+  scrollTo(0, stay ? at : 0);
+  $(focus)?.focus({ preventScroll: focus === '#back-home' || stay });
+}
+
+function showSkills(focus?: string): void {
+  showPage('skills', skillPage(progress.data, names()), focus);
+  for (const id of ALL_STAGES) $(`#skill-${id}`).onclick = () => rounds.practice(id);
+  const fix = document.querySelector<HTMLElement>('#fix-now');
+  if (fix) fix.onclick = () => rounds.fix(missedStages(progress.data));
+}
+
+function showCollection(focus?: string): void {
+  const { world } = progress.data;
+  const guest = world === 'atom' ? null : guests[world];
+  showPage('cards', `<div class="tabs" role="group" aria-label="${s().worlds}">${WORLDS.map((w) => `<button type="button" class="btn" id="cards-${w}" aria-pressed="${w === world}">${wordsOf(w).world}</button>`).join('')}</div>
+    ${guest ? foundPanel(guest) : tablePanel()}${factList(progress.data, world, lang)}`, focus);
+  for (const w of WORLDS) {
+    $(`#cards-${w}`).onclick = () => {
+      progress.data.world = w;
+      progress.save();
+      showCollection(`#cards-${w}`);
+    };
+  }
+  if (!guest) for (const e of ELEMENTS) $(`#el-${e.z}`).onclick = () => showCards(e.z);
+}
+
+function showLocker(focus?: string): void {
+  const d = progress.data;
+  const level = levelFor(d.xp);
+  const [from, to] = [xpFor(level), xpFor(level + 1)];
+  wearLouie(d.wear); // before the pictures of the page are made
+  progress.newItems(); // seen here, so no end card announces them again
+  showPage('locker', `<section class="locker" aria-labelledby="locker-h">
+      <h2 id="locker-h">${s().locker}</h2>
+      <div class="xp"><b>${fill(s().level, { n: level })}</b><span>${fill(s().xpToGo, { n: to - d.xp, m: level + 1 })}</span>
+        <div class="meter"><i style="width:${((d.xp - from) / (to - from)) * 100}%"></i></div></div>
+      <div class="fitting"><canvas id="portrait" width="176" height="272" aria-hidden="true"></canvas>
+        <div><fieldset><legend>${s().coats}</legend><div class="swatches">${COATS_BY_LEVEL.map((g) => {
+            const open = level >= g.level;
+            return `<button type="button" class="swatch" id="coat-${g.id}" ${open ? '' : 'disabled'} aria-pressed="${g.id === d.coat}"><i style="background:${g.colors[0]}"></i>${open ? s().gear[g.id]! : fill(s().locked, { n: g.level })}</button>`;
+          }).join('')}</div></fieldset></div></div>
+    </section>${closetHtml(d, lang)}${partnerHtml(d, lang)}`, focus);
+  const press = (id: string, act: () => void): void => {
+    $(id).onclick = () => {
+      act();
+      progress.save();
+      sfx.play('click');
+      showLocker(id);
+    };
+  };
+  for (const g of COATS_BY_LEVEL) press(`#${g.kind}-${g.id}`, () => (d[g.kind] = g.id));
+  for (const i of CLOSET) press(`#wear-${i.id}`, () => progress.dress(i.slot, i.id));
+  for (const k of PARTNER_PARTS) press(`#partner-${k}`, () => (d.partner[k] = (d.partner[k] + 1) % PARTNER_CHOICES[k]));
+  press('#partner-on', () => (d.partner.on = !d.partner.on));
+  drawPortrait($<HTMLCanvasElement>('#portrait').getContext('2d')!, d);
+}
+
+/** Switch worlds on and off in an open card, without losing the place in it. */
+function wirePicks(picked: WorldId[]): void {
+  for (const w of WORLDS) {
+    const node = $(`#pick-${w}`, card);
+    node.onclick = () => {
+      const at = picked.indexOf(w);
+      if (at >= 0) picked.splice(at, 1);
+      else picked.push(w);
+      node.setAttribute('aria-pressed', String(at < 0));
+      sfx.play('click');
+    };
+  }
+}
+
+/** What Quick Play asks about, and the way in to a friend's challenge. */
+function showTopics(): void {
+  const w = c();
+  const picked = [...progress.data.topics];
+  const keep = (): void => {
+    progress.data.topics = WORLDS.filter((t) => picked.includes(t));
+    progress.save();
+  };
+  const back = (): void => {
+    keep();
+    showHome('#topics');
+  };
+  showCard(
+    `<h2 id="card-title">${w.pickTitle}</h2><p>${w.pickNote}</p>${picksHtml(picked, names())}
+     <details><summary>${w.haveCode}</summary><div class="enter"><label for="typed">${w.enterCode}</label><textarea id="typed" class="as-typed" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><output id="code-note" for="typed"></output>${button('open-code', w.openCode)}</div></details>
+     <div class="row">${button('go', w.start, 'main')}${button('back', s().home)}</div>`,
+    {
+      go: () => {
+        keep();
+        rounds.quick();
+      },
+      back,
+      'open-code': () => {
+        const rival = readChallenge($<HTMLTextAreaElement>('#typed').value);
+        if (rival) rounds.invite(rival);
+        else $('#code-note').textContent = w.badCode;
+      },
+    },
+    { escape: back },
+  );
+  wirePicks(picked);
+}
+
+function showClass(): void {
+  const w = c();
+  const back = (): void => showHome('#class');
+  showCard(
+    `<h2 id="card-title">${w.classTitle}</h2><ul class="rules">${w.classRules.map((r) => `<li>${r}</li>`).join('')}</ul><p>${w.classPick}</p>${picksHtml(classTopics, names())}
+     <div class="row">${button('go', w.start, 'main')}${button('back', s().home)}</div>`,
+    { go: () => battle.enterClass(WORLDS.filter((t) => classTopics.includes(t))), back }, { escape: back },
+  );
+  wirePicks(classTopics);
+}
+
+const isFresh = (): boolean => !progress.data.xp && !Object.keys(progress.data.played).length && !Object.keys(progress.data.stars).length;
+
+/** Nothing stands between a new player and the first atom. */
+function firstAtom(): void {
+  startStage(0);
+  coaching = true;
+  updateHud();
 }
 
 /**
@@ -272,8 +447,7 @@ function playButton(from: WorldId): string {
   const { world, stage, done } = upNext(from);
   const id = REGISTRY[world].stages[stage]!.id;
   const { name } = (wordsOf(world).stageInfo as Record<string, { name: string }>)[id]!;
-  const fresh = !Object.keys(progress.data.stars).length && !Object.keys(progress.data.played).length;
-  return button('play-next', fresh && world === 'atom' ? s().playFirst : fill(done ? s().playAgain : s().playNow, { x: world === from ? name : `${wordsOf(world).world}, ${name}` }), 'main play-next');
+  return button('play-next', isFresh() && world === 'atom' ? s().playFirst : fill(done ? s().playAgain : s().playNow, { x: world === from ? name : `${wordsOf(world).world}, ${name}` }), 'main play-next');
 }
 
 const starsHtml = (n: number): string =>
@@ -305,20 +479,14 @@ function questPanel(): string {
 
 // Story ---------------------------------------------------------------------
 
-/** The very first press of play shows how it all began. */
-function begin(then: () => void, focus: string): void {
-  if (progress.data.scenes.includes('opening')) then();
-  else showScene('opening', then, focus);
-}
-
 function sceneCard(id: SceneId | 'atom', go: () => void, focus?: string): void {
   const scene = STORY[lang][id];
   const names = { z: 'Mr. Zorn', l: 'Louie', g: lang === 'es' ? 'Gremlin de la Entropía' : 'Entropy Gremlin' };
   showCard(
     `<canvas class="picture" id="picture" width="300" height="130" aria-hidden="true"></canvas><h2 id="card-title">${scene.title}</h2>
      ${talkHtml(scene.lines.map(([who, said]) => [names[who], said]))}
-     <div class="row">${button('go', q().goOn, 'main')}${button('back', s().home)}</div>`,
-    { go, back: () => showHome(focus) }, { escape: go },
+     <div class="row">${button('go', q().goOn, 'main')}${focus ? button('back', s().home) : ''}</div>`,
+    { go, ...(focus ? { back: () => showHome(focus) } : {}) }, { escape: go },
   );
   const [part, of] = id.split('-') as [string, WorldId | 'final' | undefined];
   const world = of && of !== 'final' ? of : 'atom';
@@ -338,17 +506,12 @@ function showScene(id: SceneId, then: () => void, focus?: string): void {
   }, focus);
 }
 
-function atomScene(then: () => void, focus: string): void {
+function atomScene(then: () => void, focus?: string): void {
   sceneCard('atom', () => {
     if (!progress.data.seen.includes('atom')) progress.data.seen.push('atom');
     progress.save();
     then();
   }, focus);
-}
-
-function enterAtom(i: number): void {
-  if (progress.data.seen.includes('atom')) brief(i);
-  else atomScene(() => brief(i), `#stage-${i}`);
 }
 
 /** Every scene seen so far, to watch again. */
@@ -449,7 +612,6 @@ function drawHomeArt(): void {
   scene.style.height = `${(scene.height * k) / devicePixelRatio}px`;
   const { world } = progress.data;
   (world === 'atom' ? drawMenuScene : guests[world].drawMenu)(scene.getContext('2d')!, scene.width, scene.height, progress.data);
-  drawPortrait($<HTMLCanvasElement>('#portrait').getContext('2d')!, progress.data);
   const boss = $<HTMLCanvasElement>('#boss-pic').getContext('2d')!;
   boss.clearRect(0, 0, MACHINE.w, MACHINE.h);
   drawMachine(boss, world, MACHINE.w / 2, MACHINE.h - 6, progress.data.bosses[world] ? 1 : 0, 0.35);
@@ -459,7 +621,8 @@ function setLang(l: Lang, focus?: string): void {
   lang = l;
   progress.data.lang = l;
   progress.save();
-  if (mode === 'home') showHome(focus);
+  if (mode !== 'home') return;
+  ({ menu: showHome, skills: showSkills, cards: showCollection, locker: showLocker })[page](focus);
 }
 
 function toggleSound(): void {
@@ -634,6 +797,7 @@ function showCards(z: number): void {
   const mine = ALL_FORMS.filter((t) => t.z === z);
   const got = new Set(progress.data.forms);
   const name = lang === 'es' ? e.name.es : capital(e.name.en);
+  const facts = [...new Set(mine.filter((t) => progress.isGold('atom', formId(t))).map((t) => factFor('atom', formId(t), lang)))].filter((f): f is string => !!f);
   const back = (): void => {
     hideCard();
     $(`#el-${z}`).focus({ preventScroll: true });
@@ -642,7 +806,7 @@ function showCards(z: number): void {
     `<h2 id="card-title">${fill(s().cardsTitle, { name })}</h2>
      <ul class="cards">${mine.map((t) => got.has(formId(t))
        ? `<li class="ecard g${e.col}${progress.isGold('atom', formId(t)) ? ' gold' : ''}">${progress.isGold('atom', formId(t)) ? `<strong>${s().gold}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}</b><span>${recipe(solve(t), lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</li>`
-       : `<li class="ecard unknown"><span class="nuclide" aria-hidden="true">?</span><span>${s().cardsNone}</span></li>`).join('') || `<li>${s().cardsNone}</li>`}</ul>
+       : `<li class="ecard unknown"><span class="nuclide" aria-hidden="true">?</span><span>${s().cardsNone}</span></li>`).join('') || `<li>${s().cardsNone}</li>`}</ul>${facts.map((f) => factHtml(f, lang)).join('')}
      <div class="row">${button('close', s().close, 'main')}</div>`,
     { close: back }, { escape: back },
   );
@@ -679,19 +843,23 @@ function brief(i: number): void {
 
 // Play ----------------------------------------------------------------------
 
-function startStage(i: number): void {
+function startStage(i: number, one: Solo | null = null): void {
   stageIndex = i;
   const stage = STAGES[i]!;
-  const rng = Math.random;
+  solo = one;
+  coaching = false;
+  const rng = one?.rng ?? Math.random;
   run = new Run(stage, pickTargets(stage, rng));
+  if (one) single(run, one);
   ticks = 0;
   combo = 0;
   played = false;
   bursts = [];
   hideCard();
-  const size = openPlay();
+  hud.className = '';
+  const size = openPlay(one ? 'map' : undefined);
   buildHud();
-  sim = new Sim(stage, run.target, size.w, size.h, rng, progress.data.slow ? 0.6 : 1);
+  sim = new Sim(stage, run.target, size.w, size.h, Math.random, progress.data.slow ? 0.6 : 1);
   louie = new Louie(sim.x + PLAYER.w / 2 - sim.facing * LOUIE_FOLLOW_GAP);
   beginTarget();
 }
@@ -705,7 +873,13 @@ function openPlay(track: Track = progress.data.world): { w: number; h: number } 
   return arenaSize();
 }
 
-function beginTarget(): void {
+function beginTarget(told = false): void {
+  // The story waits until the first atom is done, and then takes one card. The city's own scene waits for the next stage.
+  if (run!.index === 1 && !told) {
+    const { scenes, seen } = progress.data;
+    if (!scenes.includes('opening')) return showScene('opening', () => beginTarget(true));
+    if (!seen.includes('atom')) return atomScene(() => beginTarget(true));
+  }
   sim!.setTarget(run!.target);
   pops = [];
   cheer = false;
@@ -752,7 +926,7 @@ function showTarget(): void {
     ions: [tile, `${nuclide(t, false)}`, `${formName(t, lang)}. ${fill(s().charge, { c: chargeText(t.charge) })}.`],
     symbols: ['', nuclide(t), t.charge ? '' : `${s().neutral}.`],
   }[id] as [string, string, string];
-  $('#target').innerHTML = `${pic}<div>${missionHtml(s().build, run!.index, run!.targets.length, GOALS[lang][id])}<h2>${name}</h2>${note ? `<p>${note}</p>` : ''}</div>`;
+  $('#target').innerHTML = `${pic}<div>${solo ? missionHtml(s().round, solo.at, solo.of, GOALS[lang][id]) : missionHtml(s().build, run!.index, run!.targets.length, GOALS[lang][id])}<h2>${name}</h2>${note ? `<p>${note}</p>` : ''}</div>`;
 }
 
 function updateHud(): void {
@@ -773,8 +947,18 @@ function updateHud(): void {
   if (sim.overload) {
     updateStatus(run, ticks, '');
     showCountdown(sim.overload, overloadText(sim.overload.type));
-  } else if (!played) updateStatus(run, ticks, controlsHtml(GOALS[lang][run.stage.id], s().move, false));
+  } else if (coaching && run.index === 0) updateStatus(run, ticks, coachNote(), 'coach');
+  else if (!played) updateStatus(run, ticks, controlsHtml(GOALS[lang][run.stage.id], s().move, false));
   else updateStatus(run, ticks, sim.started ? '' : s().plan);
+}
+
+/** The very first atom, step by step: what to catch now and where the number comes from. */
+function coachNote(): string {
+  const { z, a } = run!.target;
+  const { counts } = sim!;
+  const w = c().coach;
+  const step = counts.p < z ? fill(z === 1 ? w.p1 : w.p, { n: z }) : counts.n < a - z ? fill(w.n, { a, z }) : w.e;
+  return `${played ? '' : controlsHtml(GOALS[lang].neutral, s().move, false)}<p>${step}</p>`;
 }
 
 /** The countdown that is ticking, and the time left at its next tick. */
@@ -800,7 +984,7 @@ function showCountdown(o: { left: number; total: number }, text: string): void {
 const heartsHtml = (left: number): string => `<p class="hearts" role="img" aria-label="${fill(s().hearts, { n: left })}">${Array.from({ length: HEARTS }, (_, i) => icon('heart', i < left ? '' : i === left ? 'gone lost' : 'gone')).join('')}</p>`;
 
 /** Hearts, streak, clock and rival time, and the note shown before the first move. */
-function updateStatus(run: Standing, ticks: number, note: string, kind: 'plan' | 'hint' = 'plan'): void {
+function updateStatus(run: Standing, ticks: number, note: string, kind: 'plan' | 'hint' | 'coach' = 'plan'): void {
   const hearts = $('#hearts');
   const { hearts: left } = run;
   hearts.hidden = left === null;
@@ -812,12 +996,12 @@ function updateStatus(run: Standing, ticks: number, note: string, kind: 'plan' |
   }
   set($('#streak'), run.streak > 1 ? fill(s().streak, { n: run.streak }) : '');
   set($('#clock'), time(ticks).slice(0, -2));
-  const best = run.stage && progress.data.best[run.stage.id];
+  const best = !run.solo && run.stage && progress.data.best[run.stage.id];
   set($('#rival'), best && !progress.data.slow ? `${s().rival} ${time(best.splits[run.index]!).slice(0, -2)}` : '');
   hearts.classList.remove('risk');
   plan.hidden = !note;
   if (!note) return;
-  plan.className = kind === 'hint' ? 'hint' : '';
+  plan.className = kind === 'plan' ? '' : kind;
   if (plan.dataset.note === note) return;
   plan.dataset.note = note;
   plan.innerHTML = note;
@@ -921,12 +1105,12 @@ function pause(): void {
     `<h2 id="card-title">${s().paused}</h2><p class="lead">${s().build}: ${run.stage.id === 'symbols' ? nuclide(t) : formName(t, lang)}</p>
      <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
      ${riskHtml(GOALS[lang][run.stage.id], s().risk)}<p>${info.tip}</p><p class="how how-keys">${s().keys}</p><p class="how how-touch">${s().touch}</p>
-     <div class="row">${button('resume', s().resume, 'main')}${button('restart', s().restart)}${soundButton()}${button('quit', s().home)}</div>`,
+     <div class="row">${button('resume', s().resume, 'main')}${solo ? '' : button('restart', s().restart)}${soundButton()}${button('quit', solo ? s().stopHere : s().home)}</div>`,
     {
       resume,
-      restart: () => startStage(stageIndex),
+      ...(solo ? {} : { restart: () => startStage(stageIndex) }),
       ...soundAction,
-      quit: () => showHome(`#stage-${stageIndex}`),
+      quit: () => (solo ? solo.stop() : showHome(`#stage-${stageIndex}`)),
     },
     { escape: resume },
   );
@@ -972,10 +1156,13 @@ function atomBuilt(): void {
   const clean = run.misses === 0;
   const fresh = progress.collect(t);
   const gilded = clean && progress.gild('atom', formId(t));
+  if (gilded) reveal('atom', formId(t));
   if (fresh || gilded) sfx.play('card', CARD_WAIT, gilded ? GOLD_PITCH : 1);
   const e = elementFor(t.z)!;
   const kind = t.charge > 0 ? ` (${s().cation})` : t.charge < 0 ? ` (${s().anion})` : '';
+  coaching = false;
   const go = (): void => {
+    if (solo) return solo.done({ ok: true, clean });
     if (run!.last) {
       const i = stageIndex;
       return stageClear(run!, ticks, s().stageInfo[run!.stage.id].name, STAGES[i + 1] ? () => brief(i + 1) : null, () => startStage(i), `#stage-${i}`);
@@ -987,7 +1174,7 @@ function atomBuilt(): void {
     `${withLouie(t.charge ? s().builtIon : s().built, 'bark', run.streak > 1)}
      <div class="ecard big g${e.col}${clean ? ' gold' : ''}">${clean ? `<strong>${s().gold}</strong>` : fresh ? `<strong>${s().newCard}</strong>` : ''}${nuclide(t)}<b>${formName(t, lang)}${kind}</b><span>${recipe(sim.counts, lang)}</span>${isRadioactive(t) ? `<em>${s().radioactive}</em>` : ''}</div>
      ${gainHtml(run, ticks, xp)}
-     <div class="row">${button('next', run.last ? s().results : s().next, 'main')}</div>`,
+     <div class="row">${button('next', solo ? s().goOn : run.last ? s().results : s().next, 'main')}</div>`,
     { next: go }, { tone: 'good', auto: go },
   );
 }
@@ -996,13 +1183,21 @@ function atomBuilt(): void {
 function gainHtml(run: Attempt<{ id: AnyStageId }, unknown>, ticks: number, xp: number): string {
   progress.streak(run.bestStreak);
   const gained = progress.addXp(xp);
-  const best = progress.data.best[run.stage.id];
+  const best = run.solo ? undefined : progress.data.best[run.stage.id];
   let versus = '';
   if (best && !progress.data.slow) {
     const gap = (ticks - best.splits[run.index]!) * DT;
     versus = `<p class="${gap <= 0 ? 'ahead' : 'behind'}">${fill(gap <= 0 ? s().ahead : s().behind, { t: Math.abs(gap).toFixed(1) })}</p>`;
   }
-  return `<p class="gain">${fill(s().xpGained, { n: xp })}${run.streak > 1 ? ` · ${fill(s().streak, { n: run.streak })}` : ''}</p>${versus}${levelUp(gained)}`;
+  const told = fact;
+  fact = '';
+  return `<p class="gain">${fill(s().xpGained, { n: xp })}${run.streak > 1 ? ` · ${fill(s().streak, { n: run.streak })}` : ''}</p>${versus}${told}${levelUp(gained)}`;
+}
+
+/** Something true about a card that just turned gold, kept for the card that comes next. */
+function reveal(world: WorldId, id: string): void {
+  const text = factFor(world, id, lang);
+  if (text) fact = factHtml(text, lang);
 }
 
 /** One line of a hint. A sum such as 16 + 2 = 18 is kept on one line of the screen. */
@@ -1024,12 +1219,14 @@ function stageOver(why: string[], table: string): void {
   stageFailed(run!);
   const t = run!.target;
   const again = (): void => startStage(stageIndex);
+  const one = solo;
+  const go = (): void => one!.done({ ok: false, clean: false });
   showCard(
-    `${withLouie(s().stageOver, 'hint', false)}${heartsHtml(0)}<p class="lead">${fill(s().gotFar, { n: run!.index, m: run!.targets.length })}</p>${table}
+    `${withLouie(s().stageOver, 'hint', false)}${heartsHtml(0)}${one ? '' : `<p class="lead">${fill(s().gotFar, { n: run!.index, m: run!.targets.length })}</p>`}${table}
      <div class="why">${why.map(line).join('')}</div>
      <p>${fill(s().stageOverNote, { x: recipe(solve(t), lang) })}</p>
-     <div class="row">${button('again', s().again, 'main')}${button('quit', s().home)}</div>`,
-    { again, quit: () => showHome(`#stage-${stageIndex}`) }, { tone: 'bad' },
+     <div class="row">${one ? button('next', s().goOn, 'main') : button('again', s().again, 'main') + button('quit', s().home)}</div>`,
+    one ? { next: go } : { again, quit: () => showHome(`#stage-${stageIndex}`) }, { tone: 'bad' },
   );
 }
 
@@ -1044,7 +1241,7 @@ function stageClear(r: Attempt<{ id: AnyStageId }, unknown>, ticks: number, name
     `<h2 id="card-title">${s().stageClear}</h2><p class="lead">${name}</p>
      ${starsHtml(r.stars)}<p class="bigtime">${time(ticks)}</p>
      <p class="${isBest ? 'ahead' : ''}">${!timed ? s().slowRun : isBest ? s().newBest : fill(s().rivalTime, { t: time(old!.ticks) })}</p>
-     <ul class="facts"><li>${fill(r.checked ? s().firstTry : s().firstBuild, { n: r.firstTry, m: r.targets.length })}</li>${r.asked ? `<li>${fill(s().callScore, { n: r.called, m: r.asked })}</li>` : ''}<li>${fill(s().bestStreak, { n: r.bestStreak })}</li><li>${fill(s().score, { n: r.score })}</li><li>${fill(s().xpGained, { n: r.xp })}</li></ul>
+     <ul class="facts"><li>${fill(r.checked ? s().firstTry : s().firstBuild, { n: r.firstTry, m: r.targets.length })}</li>${r.asked ? `<li>${fill(s().callScore, { n: r.called, m: r.asked })}</li>` : ''}<li>${fill(s().bestStreak, { n: r.bestStreak })}</li><li>${fill(s().score, { n: r.score })}</li><li>${fill(s().xpGained, { n: r.xp })}</li></ul>${quipHtml('win', lang)}${nudgeHtml(progress, names())}
      <div class="row">${next ? button('onward', s().nextStage, 'main') : ''}${button('again', s().again, next ? '' : 'main')}${button('quit', s().home)}</div>`,
     {
       ...(next ? { onward: next } : {}),
@@ -1141,7 +1338,7 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyM' && !e.repeat) {
     mute();
-    if (mode === 'home') showHome('#sound');
+    if (mode === 'home' && page === 'menu') showHome('#sound');
     return;
   }
   if (mode !== 'play') return;
@@ -1247,7 +1444,10 @@ const shell: Shell = {
   setMode: (m) => (mode = m),
   help: openHelp,
   resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, countdown: showCountdown, jolt, gainHtml, heartsHtml, stageClear, stageFailed,
-  levelUp, starsHtml, showScene,
+  levelUp, starsHtml, showScene, reveal,
+  nudge: () => nudgeHtml(progress, names()),
+  quip: (mood) => quipHtml(mood, lang),
+  fix: (stages) => rounds.fix(stages),
   stageName: (id) => (wordsOf(worldOf(id)).stageInfo as Record<string, { name: string }>)[id]!.name,
   worldName: (w) => wordsOf(w).world,
 };
@@ -1264,11 +1464,25 @@ const guests: Record<Exclude<WorldId, 'atom'>, World> = {
 };
 
 const battle = new BattleGame(shell, $('#labels'));
+const rounds = new RoundsGame(shell, battle, {
+  clearArena,
+  skillMap: showSkills,
+  goalOf: (id) => (wordsOf(worldOf(id)).stageInfo as Record<string, { name: string; goal: string; rules: string[] }>)[id]!,
+  build: (id, one) => {
+    const w = worldOf(id);
+    const i = REGISTRY[w].stages.findIndex((x) => x.id === id);
+    if (w === 'atom') startStage(i, one);
+    else guests[w].round(i, one);
+  },
+});
 
 void loadArt().then(() => {
   for (const k of PARTICLES) document.documentElement.style.setProperty(`--${k}`, `url(${particleImage(k)})`);
   for (const pad of document.querySelectorAll<HTMLElement>('[data-pad]')) pad.innerHTML = icon(pad.dataset.pad as Action);
   showHome();
+  // A friend's link holds their rounds: ?c=q...
+  const rival = readChallenge(query.get('c') ?? '');
+  if (rival) rounds.invite(rival);
   requestAnimationFrame(frame);
 });
 
@@ -1278,6 +1492,6 @@ if (import.meta.env.PROD && import.meta.env.MODE !== 'single') navigator.service
 // The browser check's own build (npm run build:check) can see the arena. The published build cannot.
 if (import.meta.env.MODE === 'check') {
   void import('../tests/bot.ts').then((bots) => {
-    Object.assign(window, { rangers: { ...bots, ...guests, battle, music, sfx, tracks: TRACKS, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; }, get call() { return openCall; } } });
+    Object.assign(window, { rangers: { ...bots, ...guests, battle, rounds, music, sfx, tracks: TRACKS, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; }, get call() { return openCall; } } });
   });
 }

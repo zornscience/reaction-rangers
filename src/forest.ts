@@ -55,7 +55,7 @@ export class ForestGame extends WorldGame<ForestStage, ForestTarget, ForestSim, 
   readonly drawMenu = drawForestScene;
 
   protected open(stage: ForestStage, size: { w: number; h: number }, speed: number): void {
-    this.run = new Attempt(stage, pickTargets(stage, Math.random));
+    this.run = new Attempt(stage, pickTargets(stage, this.rng));
     this.run.checked = stage.id !== 'lewis';
     this.shell.canvas.setAttribute('aria-label', this.h.arena);
     $('[data-pad=jump]').setAttribute('aria-label', this.h.put);
@@ -281,7 +281,7 @@ export class ForestGame extends WorldGame<ForestStage, ForestTarget, ForestSim, 
        <div class="why"><p class="${right ? 'ahead' : 'behind'}">${fill(right ? h.bonusRight : h.bonusWrong, { n: BONUS, t: bonus.options[bonus.right]! })}</p>${lines.includes(bonus.why) ? '' : `<p>${bonus.why}</p>`}</div>
        <p>${fill(early ? h.early : h.late, { n: BONUS })}</p>
        ${shell.gainHtml(run!, this.ticks, xp + more)}
-       <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
+       <div class="row">${shell.button('next', this.onward(h.next), 'main')}</div>`,
       { next: go }, { tone: 'good', auto: go },
     );
   }

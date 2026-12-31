@@ -10,6 +10,8 @@ export class Attempt<S, T> {
   stage: S;
   /** False where a build is judged as it is made, with no Check button. */
   checked = false;
+  /** One round of Quick Play: no bonus for the end of a stage and no best time to race. */
+  solo = false;
   targets: T[];
   index = 0;
   hearts = HEARTS;
@@ -79,7 +81,7 @@ export class Attempt<S, T> {
     this.splits.push(ticks);
     const points = 100 + (clean ? 50 : 0) + 10 * Math.min(this.streak, 5);
     let xp = 20 + (clean ? 10 : 0) + 2 * Math.min(this.streak, 5);
-    if (this.last) xp += 40;
+    if (this.last && !this.solo) xp += 40;
     this.score += points;
     this.xp += xp;
     return { points, xp };
