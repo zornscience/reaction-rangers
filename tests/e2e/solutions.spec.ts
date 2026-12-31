@@ -55,10 +55,10 @@ test.describe('Solution Bay on a laptop, keyboard, English', () => {
     await page.reload();
     await expect(page.locator('h1')).toHaveText('Miner and Sorter');
     await expect(page.locator('#stage-0')).toContainText('Best: ');
-    await page.click('#open-cards');
-    await expect(page.locator('.table')).toContainText(`of ${BAY_SOLUTES.length} solutes`);
     await expect(page.locator('.lessons a').last()).toHaveAttribute('href', /ph-calculations\/$/);
     expect(await page.locator('.lessons a').last().evaluate((a) => (a as HTMLAnchorElement).href)).toBe('https://zornscience.org/science/chemistry/unit-8-kinetics/ph-calculations/');
+    await page.click('#open-cards');
+    await expect(page.locator('.table')).toContainText(`of ${BAY_SOLUTES.length} solutes`);
   });
 
   test('goes from stage 2 in Mole Miner straight to stage 3 in Reaction Sorter', async ({ page }) => {
