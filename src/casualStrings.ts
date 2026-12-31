@@ -7,7 +7,7 @@ const en = {
   // The menu
   modes: 'Ways to play',
   quick: 'Quick Play',
-  quickNote: '8 short rounds, about 90 seconds',
+  quickNote: '8 short rounds, a few minutes',
   quickBest: 'Best run: {n} in a row',
   topics: 'Topics',
   daily: 'Daily Reaction',
@@ -150,7 +150,7 @@ export type CasualWords = typeof en;
 const es: CasualWords = {
   modes: 'Formas de jugar',
   quick: 'Juego rápido',
-  quickNote: '8 rondas cortas, unos 90 segundos',
+  quickNote: '8 rondas cortas, unos minutos',
   quickBest: 'Mejor racha: {n}',
   topics: 'Temas',
   daily: 'Reacción del día',
