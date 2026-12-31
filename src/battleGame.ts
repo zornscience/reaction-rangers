@@ -255,7 +255,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     if (battle!.kind !== 'class') progress.slip(stage, 1);
     this.slips.push(stage);
     this.hit = 'bad';
-    sfx.play('wrong');
+    sfx.play(warm || this.solo || battle!.kind === 'class' ? 'wrong' : 'heart'); // the heart's sound only where one is lost
     sfx.play('bark', 0.45);
     this.updateHud();
     this.after(() => {
@@ -304,6 +304,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     const fixes: Record<string, () => void> = slips.length ? { misses: () => shell.fix(slips) } : {};
 
     if (kind === 'class') {
+      shell.sfx.play('won');
       return shell.showCard(
         `${shell.withLouie(q.classWon, 'bark', true)}<p class="lead">${fill(q.classTogether, { n: b.repaired })}</p>
          <ul class="facts"><li>${fill(q.misses, { n: b.missed })}</li><li>${fill(shell.s().bestStreak, { n: b.bestStreak })}</li></ul>${shell.quip('win')}
@@ -312,6 +313,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
       );
     }
     if (kind === 'warmup') {
+      shell.sfx.play('clear');
       return shell.showCard(
         `${shell.withLouie(q.warmupDone, 'bark', b.missed === 0)}<p class="bigtime">${fill(q.warmupScore, { n: b.needed - b.missedFirst })}</p>
          <p>${fill(q.practiced, { x: names(b.queue) })}.</p>${daily ? `<p class="fresh">${fill(q.daily, { n: DAILY_BONUS })}</p>` : ''}${gained}${shell.nudge()}
@@ -319,6 +321,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
         { quit, again, ...fixes }, { tone: 'good' },
       );
     }
+    shell.sfx.play(b.lost ? 'lost' : 'won');
     if (b.lost) {
       return shell.showCard(
         `${shell.withLouie(q.lost, 'hint', false)}<p class="lead">${this.title(kind)}</p>

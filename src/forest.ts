@@ -215,7 +215,7 @@ export class ForestGame extends WorldGame<ForestStage, ForestTarget, ForestSim, 
     const result = checkForest(t, vals);
     if (result.ok) return this.holds();
     run.miss();
-    shell.sfx.play('wrong');
+    shell.sfx.play('heart');
     shell.sfx.play('bark', 0.45);
     this.updateHud();
     const why = explainForest(t, vals, result, lang, run.misses > 1);
@@ -263,7 +263,7 @@ export class ForestGame extends WorldGame<ForestStage, ForestTarget, ForestSim, 
     const right = picked === bonus.right;
     const more = (right ? BONUS : 0) + (early ? BONUS : 0);
     run!.xp += more;
-    const kept = this.keep([t.id]);
+    const kept = this.keep([t.id], 0);
     const lines = worked(t, lang);
     const go = (): void => {
       if (run!.last) return this.clear();

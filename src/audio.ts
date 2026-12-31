@@ -1,13 +1,29 @@
-// Short synthesized sounds. They need no audio files; the music is in music.ts. Nothing is created until
+// Short sounds: most are synthesized, and six are recordings by Kenney (kenney.nl, CC0).
+// The music is in music.ts. Nothing is created until
 // the player turns the sound on, so the game starts silent and still works
 // where audio is blocked.
 
-export type Sound = 'p' | 'n' | 'e' | 'jump' | 'spark' | 'toss' | 'locked' | 'right' | 'wrong' | 'level' | 'click' | 'bark' | 'hook' | 'plank' | 'whistle' | 'good' | 'burst';
+import card from './assets/sfx/card.mp3?inline';
+import clear from './assets/sfx/clear.mp3?inline';
+import heart from './assets/sfx/heart.mp3?inline';
+import lost from './assets/sfx/lost.mp3?inline';
+import tick from './assets/sfx/tick.mp3?inline';
+import won from './assets/sfx/won.mp3?inline';
+
+/** The recordings, about 30 kB in all. They are part of the script, so they are there offline and in the one-file copy. */
+const FILES = { card, clear, heart, lost, tick, won };
+type Recorded = keyof typeof FILES;
+/** They were set to one loudness. This brings them level with the synthesized sounds. */
+const FILE_VOLUME = 0.45;
+
+type Synth = 'p' | 'n' | 'e' | 'jump' | 'spark' | 'toss' | 'locked' | 'right' | 'wrong' | 'level' | 'click' | 'bark' | 'hook' | 'plank' | 'whistle' | 'good' | 'burst';
 
 /** Each note: frequency, start time, length, wave, and an optional frequency to slide to. */
 type Note = [number, number, number, OscillatorType, number?];
 
-const SOUNDS: Record<Sound, Note[]> = {
+export type Sound = Synth | Recorded;
+
+const SOUNDS: Record<Synth, Note[]> = {
   p: [[440, 0, 0.09, 'triangle'], [660, 0.05, 0.1, 'triangle']],
   n: [[330, 0, 0.12, 'triangle']],
   e: [[880, 0, 0.07, 'sine'], [1175, 0.04, 0.08, 'sine']],
@@ -27,6 +43,15 @@ const SOUNDS: Record<Sound, Note[]> = {
   click: [[600, 0, 0.04, 'sine']],
 };
 
+/** Seconds after a right answer until the card's chime, and then Louie. */
+export const CARD_WAIT = 0.58;
+export const BARK_WAIT = 1.1;
+/** A gold card rings two half steps higher. */
+export const GOLD_PITCH = 2 ** (2 / 12);
+
+/** The bytes of a file held as a data URL. */
+export const unpack = (url: string): ArrayBuffer => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer;
+
 /** Which parts of the game may be heard. */
 const heard = { effects: false, music: false };
 
@@ -39,6 +64,7 @@ export function ownSound(part: keyof typeof heard, on: boolean): void {
 
 export class Sfx {
   private ctx: AudioContext | null = null;
+  private readonly buffers = new Map<Sound, AudioBuffer>();
   on = false;
 
   /** Call from a click or key press, so the browser lets the sound start. */
@@ -46,7 +72,10 @@ export class Sfx {
     this.on = on;
     try {
       ownSound('effects', on);
-      if (on && !this.ctx) this.ctx = new AudioContext();
+      if (on && !this.ctx) {
+        this.ctx = new AudioContext();
+        this.load(this.ctx);
+      }
       if (on) void this.ctx?.resume().catch(() => {});
       else void this.ctx?.suspend().catch(() => {});
     } catch {
@@ -54,11 +83,37 @@ export class Sfx {
     }
   }
 
+  private load(ctx: AudioContext): void {
+    for (const [name, url] of Object.entries(FILES) as [Recorded, string][]) {
+      ctx.decodeAudioData(unpack(url)).then((b) => this.buffers.set(name, b), () => {});
+    }
+  }
+
+  /** How many recordings are ready, for the browser check. */
+  get ready(): number {
+    return this.buffers.size;
+  }
+
   /** `wait` holds the sound back by some seconds, to follow another one. `pitch` 2 is an octave higher. */
   play(name: Sound, wait = 0, pitch = 1): void {
     const ctx = this.ctx;
     if (!this.on || !ctx || ctx.state !== 'running') return;
-    for (const [freq, at, len, type, to] of SOUNDS[name]) {
+    const buffer = this.buffers.get(name);
+    if (buffer) {
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      source.playbackRate.value = pitch;
+      gain.gain.value = FILE_VOLUME;
+      source.connect(gain).connect(ctx.destination);
+      source.start(ctx.currentTime + wait);
+      return;
+    }
+    if (name in FILES) {
+      if (name === 'heart') this.play('wrong', wait, pitch); // not decoded: the mistake is still heard
+      return;
+    }
+    for (const [freq, at, len, type, to] of SOUNDS[name as Synth]) {
       const t = ctx.currentTime + wait + at;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();

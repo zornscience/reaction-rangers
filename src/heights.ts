@@ -205,7 +205,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     const costs = why.mistake !== 'spin';
     if (costs) run!.miss();
     else run!.slip();
-    shell.sfx.play('wrong');
+    shell.sfx.play(costs ? 'heart' : 'wrong');
     shell.sfx.play('bark', 0.45);
     shell.jolt();
     this.combo = 0;
@@ -309,7 +309,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     this.combo = 0;
     const t = run!.target;
     run!.miss();
-    shell.sfx.play('wrong');
+    shell.sfx.play('heart');
     shell.sfx.play('bark', 0.45);
     this.updateHud();
     const why = this.wrong()!(run!.misses > 1);
@@ -356,7 +356,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     const wrong = this.wrong();
     if (!wrong) return this.right();
     run.miss();
-    shell.sfx.play('wrong');
+    shell.sfx.play('heart');
     shell.sfx.play('bark', 0.45);
     this.updateHud();
     const why = wrong(run.misses > 1);

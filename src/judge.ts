@@ -24,6 +24,11 @@ export interface Overload {
 /** What the pieces add up to now. */
 export type Verdict = 'open' | 'right' | { over: number };
 
+/** Game seconds from one countdown tick to the next. They come faster as the time runs out. */
+export const tickGap = (o: Pick<Overload, 'left' | 'total'>): number => 0.16 + 0.54 * Math.max(0, o.left / o.total);
+/** The first tick waits until the warning has been heard. */
+export const FIRST_TICK = 0.7;
+
 export type JudgeEvent =
   /** One too many: the countdown begins. */
   | { kind: 'over'; part: number }

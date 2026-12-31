@@ -3,7 +3,7 @@ import { GOALS } from '../src/goals.ts';
 import { harborInput } from './bot.ts';
 import { HarborSim } from '../src/harborSim.ts';
 import { HARBOR_STAGES, stageCompounds } from '../src/ionic.ts';
-import { Judge, SETTLE, countVerdict } from '../src/judge.ts';
+import { FIRST_TICK, Judge, SETTLE, countVerdict, tickGap } from '../src/judge.ts';
 import { DT } from '../src/loop.ts';
 import { ForestSim } from '../src/forestSim.ts';
 import { FOREST_STAGES, answerFor, stageTargets } from '../src/molecules.ts';
@@ -17,6 +17,14 @@ const still = { dir: 0, jumpHeld: false, jumpPressed: false } as const;
 describe('judging a build as it is made', () => {
   it('compares counted parts', () => {
     expect([countVerdict([1, 2], [1, 2]), countVerdict([1, 1], [1, 2]), countVerdict([0, 3], [1, 2])]).toEqual(['right', 'open', { over: 1 }]);
+  });
+  it('ticks faster as the countdown runs out, and never as one long buzz', () => {
+    const total = 4;
+    const at: number[] = [];
+    for (let left = total - FIRST_TICK; left > 0; left -= tickGap({ left, total })) at.push(left);
+    const gaps = at.slice(1).map((t, i) => at[i]! - t);
+    expect(gaps.every((g, i) => g > 0.15 && (i === 0 || g < gaps[i - 1]!))).toBe(true);
+    expect(at.length).toBeGreaterThan(5);
   });
   it('accepts a right build only after it has stood, and not one that was passed by', () => {
     const j = new Judge();

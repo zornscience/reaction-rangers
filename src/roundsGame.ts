@@ -120,7 +120,10 @@ export class RoundsGame {
   private next(): void {
     const { shell, host, queue } = this;
     const round = queue[this.index];
-    if (!round) return this.end();
+    if (!round) {
+      shell.sfx.play('clear');
+      return this.end();
+    }
     host.clearArena();
     const canReturn = this.mode !== 'daily' && !round.again;
     const solo: Solo = {
