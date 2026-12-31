@@ -2,6 +2,7 @@
 // each card as it lands, and the cards that explain. It knows nothing about the topic. A world extends it,
 // says how its cards and gates are written and explained, and gives it a place.
 
+import { BARK_WAIT } from './audio.ts';
 import { drawSorterArena, boardY, signY, BOARD_W, type Place } from './sorterArt.ts';
 import { SorterSim, type SorterEvent } from './sorterSim.ts';
 import type { SorterWords } from './sorterStrings.ts';
@@ -209,7 +210,7 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
     if (free) run!.slip();
     else run!.miss();
     this.combo = 0;
-    shell.sfx.play('wrong');
+    shell.sfx.play(free ? 'wrong' : 'heart');
     shell.sfx.play('bark', 0.45);
     shell.jolt();
     sim!.pick(card);
@@ -230,7 +231,7 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
     this.power = shell.calm() ? 1 : 0;
     this.pops = [];
     shell.sfx.play('right');
-    if (run!.streak > 1) shell.sfx.play('bark', 0.6);
+    if (run!.streak > 1) shell.sfx.play('bark', BARK_WAIT);
     this.updateHud();
     for (const g of sim!.gates) this.good(g.x, signY(sim!.floorY), '#ffe14d', true);
     const kept = this.keep(run!.target.finds);

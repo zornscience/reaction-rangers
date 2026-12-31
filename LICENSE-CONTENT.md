@@ -15,6 +15,12 @@ Gemini and edited into loops. They are not offered under this license, and no
 copyright in the generated music is claimed. Please credit them as "Music
 generated with Google Gemini".
 
+**Exception: Kenney sounds.** The files in `src/assets/sfx` come from the Music
+Jingles, Interface Sounds and Digital Audio packs by Kenney (kenney.nl), trimmed
+and set to one loudness. They are in the public domain under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), not under this
+license.
+
 You may share and adapt the licensed content under these conditions.
 
 - **Attribution.** Give appropriate credit, link to the license, and note any

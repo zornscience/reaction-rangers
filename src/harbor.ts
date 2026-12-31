@@ -1,6 +1,7 @@
 // The Ion Harbor screen: Formula Blaster's heads-up display, cards and play.
 // The page around it (menu, cards, input, sound, saving) comes in as a shell.
 
+import { BARK_WAIT } from './audio.ts';
 import { ionCall, type Call } from './calls.ts';
 import { drawHarborArena, drawHarborScene, signSpot } from './harborArt.ts';
 import { HarborSim, SIDES, type HarborEvent } from './harborSim.ts';
@@ -210,7 +211,7 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
       buttons[`label-${i}`] = () => {
         if (!o.mistake) return this.opened();
         run!.miss();
-        shell.sfx.play('wrong');
+        shell.sfx.play('heart');
         this.updateHud();
         const said = explainLabel(c, o, shell.lang());
         if (run!.over) return this.stageOver([said], '', answer(c, shell.lang()));
@@ -233,7 +234,7 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     this.cheer = true;
     this.pops = [];
     shell.sfx.play('right');
-    if (run!.streak > 1) shell.sfx.play('bark', 0.6);
+    if (run!.streak > 1) shell.sfx.play('bark', BARK_WAIT);
     this.updateHud();
     this.good(this.sim!.w / 2, this.sim!.floorY - 40, '#ffe14d', true);
     const kept = this.keep([c.id]);

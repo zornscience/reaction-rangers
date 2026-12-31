@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STAGE_SECONDS, breather, callIt, keys, thumbs, type Hands } from './hands.ts';
 
-interface Hook { sim: never; run: { target: unknown; index: number } | null; mode: string; botInput(sim: never, target: unknown): { dir: number; jumpHeld: boolean } }
+interface Hook { sfx: { play(name: string): void }; sim: never; run: { target: unknown; index: number } | null; mode: string; botInput(sim: never, target: unknown): { dir: number; jumpHeld: boolean } }
 declare const rangers: Hook;
 
 const look = (page: Page) => page.evaluate(() => {
@@ -44,12 +44,20 @@ test.describe('laptop, keyboard, English', () => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto('?lang=en');
+      await page.evaluate(() => {
+        const heard: string[] = [];
+        Object.assign(window, { heard });
+        rangers.sfx.play = (name) => void heard.push(name);
+      });
       await page.locator(`#stage-${i}`).focus();
       await page.keyboard.press('Enter');
       await page.waitForTimeout(420);
       await page.keyboard.press('Enter');
       await clearStage(page, keys(page));
       await expect(page.locator('#card')).toContainText('Stage clear');
+      const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+      expect(heard.filter((n) => n === 'clear')).toHaveLength(1);
+      expect(heard.filter((n) => n === 'card')).toHaveLength(5); // five atoms, all new
       await expect(page.locator('#card')).toContainText(/[345] of 5 with no mistakes/);
       await expect(page.locator('#card')).toContainText('New personal best');
       await page.reload();

@@ -2,7 +2,8 @@
 
 import { BURST_SECONDS, PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait, loadArt, louieImage, particleImage, type Burst, type Ctx, type Pop } from './art.ts';
 import { atomCall } from './calls.ts';
-import { Sfx } from './audio.ts';
+import { BARK_WAIT, CARD_WAIT, GOLD_PITCH, Sfx } from './audio.ts';
+import { FIRST_TICK, tickGap } from './judge.ts';
 import { ALL_STAGES, isRestored, today, needsTuneUp, restoredWorlds, worldOf } from './battle.ts';
 import { MACHINE, drawMachine, drawStory } from './battleArt.ts';
 import { BattleGame, DAILY_BONUS } from './battleGame.ts';
@@ -193,7 +194,7 @@ function showHome(focus?: string): void {
       <p>${s().slowNote} ${progress.persistent ? s().savedHere : s().notSaved}</p>
       <p class="lessons"><b>${s().lessons}:</b> ${lessons.pages.map((l, i) => `<a href="${base}${l}/">${words.lessonNames[i]}</a>`).join(' ')}</p>
     </section>
-    <footer>ZornScience | <a href="${LICENSE_URL}">CC BY-NC-SA 4.0</a> | <a href="https://zornscience.org">zornscience.org</a> | ${s().musicCredit}</footer>`;
+    <footer>ZornScience | <a href="${LICENSE_URL}">CC BY-NC-SA 4.0</a> | <a href="https://zornscience.org">zornscience.org</a> | ${s().musicCredit} | ${s().soundCredit}</footer>`;
 
   for (const l of ['en', 'es'] as const) $(`#lang-${l}`).onclick = () => setLang(l, `#lang-${l}`);
   for (const w of WORLDS) {
@@ -746,8 +747,16 @@ function updateHud(): void {
   else updateStatus(run, ticks, sim.started ? '' : s().plan);
 }
 
+/** The countdown that is ticking, and the time left at its next tick. */
+let fuse: { of: object | null; next: number } = { of: null, next: 0 };
+
 /** The overload's own note: the seconds left, large, what to do and what is at stake. */
 function showCountdown(o: { left: number; total: number }, text: string): void {
+  if (fuse.of !== o) fuse = { of: o, next: o.left - FIRST_TICK };
+  if (o.left > 0 && o.left <= fuse.next) {
+    sfx.play('tick');
+    fuse.next = o.left - tickGap(o);
+  }
   if (!plan.querySelector('#fuse')) plan.innerHTML = `<b id="fuse"></b><span>${text}</span><i></i>`;
   plan.dataset.note = '';
   plan.className = 'alarm';
@@ -901,7 +910,7 @@ function ranOut(k: Particle): void {
   mode = 'card';
   const have = sim.counts;
   run.hearts -= 1; // the mistake itself was counted when the overload began
-  sfx.play('wrong');
+  sfx.play('heart');
   jolt();
   const why = tooMany(run.target, have, k, lang, run.misses > 1);
   const table = `<ul class="tally">${PARTICLES.map((p) => `<li class="${p === k ? 'bad' : 'open'}">${glyph(p)}<b>${have[p]}</b><span>${have[p] === 1 ? s().one[p] : s().particles[p]}</span></li>`).join('')}</ul>`;
@@ -927,12 +936,13 @@ function atomBuilt(): void {
   const { xp } = run.hit(ticks);
   cheer = true;
   sfx.play('right');
-  if (run.streak > 1) sfx.play('bark', 0.6);
+  if (run.streak > 1) sfx.play('bark', BARK_WAIT);
   updateHud();
   bursts.push({ x: sim.w / 2, y: sim.floorY / 2, color: '#ffe14d', age: 0, n: 30 });
   const clean = run.misses === 0;
   const fresh = progress.collect(t);
-  if (clean) progress.gild('atom', formId(t));
+  const gilded = clean && progress.gild('atom', formId(t));
+  if (fresh || gilded) sfx.play('card', CARD_WAIT, gilded ? GOLD_PITCH : 1);
   const e = elementFor(t.z)!;
   const kind = t.charge > 0 ? ` (${s().cation})` : t.charge < 0 ? ` (${s().anion})` : '';
   const go = (): void => {
@@ -974,7 +984,7 @@ const withLouie = (title: string, pose: 'hint' | 'bark', bark: boolean): string 
 
 function levelUp(g: { from: number; to: number; unlocked: Gear[] }): string {
   if (g.to === g.from) return '';
-  setTimeout(() => sfx.play('level'), 550);
+  setTimeout(() => sfx.play('level'), 1400);
   return `<p class="levelup"><b>${fill(s().levelUp, { n: g.to })}</b>${g.unlocked.length ? ` ${fill(s().unlocked, { x: g.unlocked.map(gearName).join(', ') })}` : ''}</p>`;
 }
 
@@ -998,6 +1008,7 @@ function stageClear(r: Attempt<{ id: AnyStageId }, unknown>, ticks: number, name
   const timed = !progress.data.slow;
   const old = progress.data.best[r.stage.id];
   progress.slip(r.stage.id, HEARTS - r.hearts);
+  sfx.play('clear');
   const isBest = progress.finish(r.stage.id, { ticks, splits: r.splits, score: r.score }, timed, r.stars);
   showCard(
     `<h2 id="card-title">${s().stageClear}</h2><p class="lead">${name}</p>
@@ -1237,6 +1248,6 @@ if (import.meta.env.PROD && import.meta.env.MODE !== 'single') navigator.service
 // The browser check's own build (npm run build:check) can see the arena. The published build cannot.
 if (import.meta.env.MODE === 'check') {
   void import('../tests/bot.ts').then((bots) => {
-    Object.assign(window, { rangers: { ...bots, ...guests, battle, music, tracks: TRACKS, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; }, get call() { return openCall; } } });
+    Object.assign(window, { rangers: { ...bots, ...guests, battle, music, sfx, tracks: TRACKS, get sim() { return sim; }, get run() { return run; }, get mode() { return mode; }, get call() { return openCall; } } });
   });
 }
