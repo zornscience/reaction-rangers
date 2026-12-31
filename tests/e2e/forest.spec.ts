@@ -145,10 +145,6 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
       await page.click('#stage-0');
       await ready(page);
       await page.click('#go');
-      if (lang === 'en') {
-        await ready(page);
-        await page.click('#go');
-      }
       const bad = await page.evaluate(async (list) => {
         const { forest } = rangers as unknown as { forest: { run: { target: ForestTarget }; sim: { vals: number[]; x: number; stumps: number[]; w: number }; beginTarget(): void; updateHud(): void } };
         const out = new Set<string>();

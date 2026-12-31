@@ -8,7 +8,7 @@ import { formId } from '../src/chem.ts';
 import { question } from '../src/quick.ts';
 import { REGISTRY, WORLDS } from '../src/registry.ts';
 import {
-  BUILDS, DAILY_ROUNDS, QUICK_ROUNDS, challengeCode, challengeSeed, dailyPlan, fixPlan, poolFor, quickPlan, readChallenge, retry, shareText, skillPlan,
+  BUILDS, DAILY_ROUNDS, QUICK_ROUNDS, challengeCode, challengeSeed, dailyPlan, fixPlan, poolFor, quickPlan, readChallenge, retry, shareText, skillPlan, stillToCome,
 } from '../src/rounds.ts';
 import { seeded } from '../src/sim.ts';
 
@@ -47,6 +47,15 @@ describe('Quick Play', () => {
     expect(skillPlan('gramsMoles', 1).every((r) => r.kind === 'ask' && r.stage === 'gramsMoles')).toBe(true);
     const back = retry(quickPlan(played('atom'), [], 1)[0]!);
     expect([back.kind, back.again]).toEqual(['ask', true]);
+  });
+  it('never brings a question back that the next round is about to ask', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const asks = quickPlan(played('atom'), [], seed).filter((r) => r.kind === 'ask');
+      const avoid = stillToCome(asks.slice(1), 'en', new Set([question(asks[0]!.stage, 'en', seeded(asks[0]!.seed)).id]));
+      const back = question(retry(asks[0]!).stage, 'en', seeded(retry(asks[0]!).seed), avoid);
+      const next = question(asks[1]!.stage, 'en', seeded(asks[1]!.seed), new Set([question(asks[0]!.stage, 'en', seeded(asks[0]!.seed)).id]));
+      expect(back.id).not.toBe(next.id);
+    }
   });
 });
 

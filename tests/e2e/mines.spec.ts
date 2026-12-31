@@ -132,10 +132,6 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
       await page.click('#stage-0');
       await ready(page);
       await page.click('#go');
-      if (lang === 'en') {
-        await ready(page);
-        await page.click('#go');
-      }
       const bad = await page.evaluate(async (all) => {
         interface Game { run: object; job: { goal: number[] }; sim: { picks: number[]; tunnels: { x: number; w: number }[]; w: number; floorY: number }; beginTarget(): void; updateHud(): void }
         const { mines } = rangers as unknown as { mines: Game };

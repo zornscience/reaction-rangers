@@ -12,7 +12,7 @@ import { COATS_BY_LEVEL, levelFor } from './progress.ts';
 import { worldOf } from './battle.ts';
 import type { AnyStageId } from './registry.ts';
 import {
-  DAILY_ROUNDS, challengeCode, challengeSeed, dailyPlan, fixPlan, quickPlan, retry, shareText, skillPlan, squares, type Challenge, type Mark, type Round, type Solo,
+  DAILY_ROUNDS, challengeCode, challengeSeed, dailyPlan, fixPlan, quickPlan, retry, shareText, skillPlan, squares, stillToCome, type Challenge, type Mark, type Round, type Solo,
 } from './rounds.ts';
 import { seeded } from './sim.ts';
 import { fill } from './strings.ts';
@@ -48,6 +48,7 @@ export class RoundsGame {
   private day = 0;
   private missed: AnyStageId[] = [];
   private used = new Set<string>();
+  private returned = new Set<string>();
   private xp = 0;
   private rival: Challenge | null = null;
   private skill: AnyStageId | null = null;
@@ -107,7 +108,7 @@ export class RoundsGame {
   }
 
   private reset(mode: Mode, queue: readonly Round[], seed: number): void {
-    Object.assign(this, { mode, queue: [...queue], seed, index: 0, right: 0, streak: 0, longest: 0, marks: '', missed: [], used: new Set<string>(), xp: this.shell.progress.data.xp, rival: null });
+    Object.assign(this, { mode, queue: [...queue], seed, index: 0, right: 0, streak: 0, longest: 0, marks: '', missed: [], used: new Set<string>(), returned: new Set<string>(), xp: this.shell.progress.data.xp, rival: null });
   }
 
   private begin(mode: Mode, queue: readonly Round[], seed: number): void {
@@ -128,8 +129,7 @@ export class RoundsGame {
     const canReturn = this.mode !== 'daily' && !round.again;
     const solo: Solo = {
       at: this.index, of: queue.length, right: this.right, streak: this.streak, rng: seeded(round.seed),
-      // A round that came back must not change which questions the others get.
-      used: round.again ? new Set(this.used) : this.used,
+      used: round.again ? this.forReturn() : this.used,
       afterMiss: this.mode === 'daily' && !round.again ? this.w.secondTry : canReturn ? this.w.backLater : this.w.moveOn,
       done: (result) => this.done(round, result),
       stop: () => this.stop(),
@@ -147,6 +147,18 @@ export class RoundsGame {
        <div class="row">${shell.button('go', shell.s().start, 'main')}${shell.button('stop', shell.s().stopHere)}</div>`,
       { go: () => host.build(round.stage, solo), stop: solo.stop },
     );
+  }
+
+  /**
+   * What a round that came back must not ask: anything asked so far or still to come,
+   * so nobody sees one question twice running. It is a copy that the other rounds never
+   * see, because everybody with the same link or date must get the same questions.
+   */
+  private forReturn(): Set<string> {
+    const ahead = stillToCome(this.queue.slice(this.index + 1), this.shell.lang(), this.used);
+    for (const id of this.returned) ahead.add(id);
+    this.returned = ahead; // the question about to be asked lands in here too
+    return ahead;
   }
 
   private done(round: Round, { ok, clean }: { ok: boolean; clean: boolean }): void {

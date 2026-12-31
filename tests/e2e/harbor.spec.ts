@@ -126,10 +126,6 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
       await page.click('#stage-2');
       await ready(page);
       await page.click('#go');
-      if (lang === 'en') {
-        await ready(page);
-        await page.click('#go');
-      }
       for (const c of wide) {
         const bad = await page.evaluate(async (c) => {
           const { harbor } = rangers as unknown as { harbor: { run: { target: Compound }; sim: { cargo: Cargo }; showTarget(): void; updateHud(): void } };

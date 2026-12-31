@@ -40,7 +40,7 @@ async function clearStage(page: Page, hands: Hands, checked: boolean, place: (sp
     if (await page.locator('#card .talk').count()) { // the world's scene, after the first target
       await hands.move(0, false);
       await ready(page);
-      await place('#go');
+      await page.click('#go');
     }
     const see = await look(page);
     if (!checked && await page.locator('#next').isVisible()) {
@@ -203,10 +203,6 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
         await page.click(`#stage-${i}`);
         await ready(page);
         await page.click('#go');
-        if (lang === 'en' && i === 0) {
-          await ready(page);
-          await page.click('#go');
-        }
         // Every target, at its answer, put straight into play.
         const bad = await page.evaluate(async (all) => {
           const heights = rangers.heights as unknown as { run: { target: Target; misses: number }; sim: HeightsSim | ClimbSim; beginTarget(): void; updateHud(): void };

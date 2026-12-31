@@ -3,8 +3,10 @@
 // small build from a stage, or one question about it. No drawing and no page.
 
 import { ALL_STAGES, stagesOf, weighted } from './battle.ts';
+import type { Lang } from './chem.ts';
 import { shuffle } from './ionic.ts';
 import type { Save } from './progress.ts';
+import { question } from './quick.ts';
 import { WORLDS, type AnyStageId, type WorldId } from './registry.ts';
 import { seeded } from './sim.ts';
 
@@ -121,6 +123,13 @@ export function dailyPlan(day: number): Round[] {
 
 /** The round that follows a miss: the same stage, asked as a question. */
 export const retry = (r: Round): Round => ({ stage: r.stage, kind: 'ask', seed: mix(r.seed, 1), again: true });
+
+/** The questions asked so far and the ones the rest of a run will ask, by id. */
+export function stillToCome(rest: readonly Round[], lang: Lang, used: ReadonlySet<string>): Set<string> {
+  const ids = new Set(used);
+  for (const r of rest) if (r.kind === 'ask' && !r.again) ids.add(question(r.stage, lang, seeded(r.seed), ids).id);
+  return ids;
+}
 
 // The result to share --------------------------------------------------------------
 
