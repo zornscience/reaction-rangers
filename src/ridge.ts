@@ -27,7 +27,7 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
   /** How far the cart is over the finished bridge, from 0 to 1. */
   private crossed = 0;
   private signs: HTMLElement[] = [];
-  private marks: HTMLElement[] = [];
+  private signMarks: HTMLElement[] = [];
 
   constructor(shell: Shell, layer: HTMLElement) {
     super(shell, layer, RIDGE_STAGES);
@@ -118,8 +118,8 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
       return node;
     };
     this.signs = formulas.map(() => span('pier-sign', ''));
-    this.marks = formulas.slice(1).map((_, i) => span('mark', i + 1 === left ? '→' : '+'));
-    this.layer.replaceChildren(...this.signs, ...this.marks);
+    this.signMarks = formulas.slice(1).map((_, i) => span('mark', i + 1 === left ? '→' : '+'));
+    this.layer.replaceChildren(...this.signs, ...this.signMarks);
     this.updateHud(); // filled now, because its height decides the size of the arena
   }
 
@@ -276,7 +276,7 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
     sim.piers.forEach((p, i) => {
       this.put(this.signs[i]!, p.x, y);
       const next = sim.piers[i + 1];
-      if (next) this.put(this.marks[i]!, (p.x + p.w / 2 + next.x - next.w / 2) / 2, y);
+      if (next) this.put(this.signMarks[i]!, (p.x + p.w / 2 + next.x - next.w / 2) / 2, y);
     });
   }
 }

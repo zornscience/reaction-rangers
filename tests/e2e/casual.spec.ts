@@ -197,6 +197,47 @@ test('Quick Play builds and asks, brings a miss back, and offers one more', asyn
   expect(errors).toEqual([]);
 });
 
+test('help works in every new mode, stops the clock and changes nothing', async ({ page }) => {
+  const errors = await open(page, {});
+  const lookUp = async (stage: string): Promise<void> => {
+    await page.waitForFunction(() => rangers.mode === 'play');
+    const before = await page.evaluate(() => [rangers.rounds.index, rangers.rounds.right]);
+    await page.keyboard.press('h');
+    await expect(page.locator('#guide-title')).toHaveText(await page.evaluate((s) => rangers.rounds.shell.stageName(s), stage));
+    const ticks = () => page.evaluate(() => (rangers.battle.sim ?? rangers.sim ?? rangers.harbor.sim).ticks);
+    const at = await ticks();
+    await page.waitForTimeout(300);
+    expect(await ticks()).toBe(at);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#help')).toBeHidden();
+    expect(await page.evaluate(() => [rangers.mode, rangers.rounds.index, rangers.rounds.right])).toEqual(['play', ...before]);
+  };
+  // The first atom, which has no card before it.
+  await page.click('#play-next');
+  await lookUp('neutral');
+  // A build and a question, in each kind of run.
+  await page.goto('?lang=en');
+  await page.evaluate((played) => Object.assign(rangers.rounds.shell.progress.data, { played }), all);
+  for (const mode of ['quick', 'daily', 'challenge', 'fix', 'skill']) {
+    for (const [stage, kind] of [['isotopes', 'build'], ['poly', 'build'], ['poly', 'ask']] as const) {
+      await page.evaluate(([m, s, k]) => rangers.rounds.begin(m, [{ stage: s, kind: k, seed: 5 }], 5), [mode, stage, kind] as const);
+      await lookUp(stage);
+    }
+  }
+  // A miss: help is on the card, and the card is still there after it.
+  await answer(page, false);
+  await press(page, '#card [data-help]');
+  await expect(page.locator('#guide')).toBeVisible();
+  await page.click('#help-back');
+  await expect(page.locator('#card #next')).toBeVisible();
+  // The class battle.
+  await page.goto('?lang=en');
+  await page.click('#class');
+  await press(page, '#go');
+  await lookUp(await page.evaluate(() => rangers.battle.quick.stage));
+  expect(errors).toEqual([]);
+});
+
 test('a short build from every world counts as a round', async ({ page }) => {
   test.setTimeout(330_000);
   const errors = await open(page, veteran);
@@ -436,8 +477,13 @@ for (const [width, height] of [[320, 568], [360, 740], [740, 360], [1366, 650]] 
           await press(page, `#${back}`);
         }
         // The end cards, with the longest set of buttons.
-        await page.evaluate(() => rangers.rounds.begin('quick', [{ stage: 'covalentNames', kind: 'ask', seed: 3 }], 3));
+        for (const [stage, kind] of [['neutral', 'build'], ['ratio', 'build'], ['covalentNames', 'ask']] as const) {
+          await page.evaluate(([s, k]) => rangers.rounds.begin('quick', [{ stage: s, kind: k, seed: 3 }], 3), [stage, kind]);
+          await expect(page.locator('#status [data-help]')).toBeInViewport({ ratio: 1 });
+          await check(`${lang} ${stage} round`);
+        }
         await answer(page, false);
+        await expect(page.locator('#card [data-help]')).toBeVisible();
         await check(`${lang} miss`);
         await press(page, '#next');
         await answer(page, true);

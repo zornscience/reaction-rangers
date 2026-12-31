@@ -40,7 +40,7 @@ sup, sub { line-height: 0; font-size: .66em; }
 .row { display: flex; flex-wrap: wrap; gap: 14px 16px; }
 
 /* Every raised piece: a dark outline with its corner pixels missing, then a light and a dark edge. */
-.btn, .stage, .counter, .tile, .cell.on, .swatch, .ecard, .tally li, .levelup, .pad, #plan, .hero-text, #card, .seg {
+.btn, .stage, .counter, .tile, .cell.on, .swatch, .ecard, .tally li, .levelup, .pad, #plan, .hero-text, #card, #guide, .seg {
   border: 0; border-radius: 0; background: var(--face, var(--panel));
   box-shadow: 0 -3px 0 var(--ink), 0 3px 0 var(--ink), -3px 0 0 var(--ink), 3px 0 0 var(--ink), inset 3px 3px 0 var(--hi, var(--panel-hi)), inset -3px -3px 0 var(--lo, var(--panel-lo));
 }
@@ -171,19 +171,19 @@ button.counter:not(:disabled):hover { --face: #232561; }
 .touch kbd, .touch .how-keys, body:not(.touch) .how-touch { display: none; }
 
 /* Cards -------------------------------------------------------------------- */
-#overlay { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 12px; background: rgba(8, 6, 26, .74); }
-#card { width: min(540px, 100%); max-height: 100%; overflow-y: auto; display: grid; gap: 13px; padding: 22px 24px 24px; border-top: 9px solid var(--panel-hi); }
-#card:focus-visible { outline: none; }
+#overlay, #help { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 12px; background: rgba(8, 6, 26, .74); }
+#card, #guide { width: min(540px, 100%); max-height: 100%; overflow-y: auto; display: grid; gap: 13px; padding: 22px 24px 24px; border-top: 9px solid var(--panel-hi); }
+#card:focus-visible, #guide:focus-visible { outline: none; }
 #card.good { border-top-color: #35c98a; }
 #card.bad { border-top-color: #e2485a; }
-#card h2 { font-size: 2.3rem; }
+#card h2, #guide h2 { font-size: 2.3rem; }
 /* Louie, at twice the size of the arena's pixels */
 .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; }
 .top h2 { flex: 1; align-self: center; min-width: min-content; overflow-wrap: normal; }
 .louie { flex: none; display: flex; align-items: flex-start; gap: 4px; margin-block: -6px -4px; }
 .louie img { image-rendering: pixelated; }
 .woof { font: 400 1.25rem/1 var(--pix); color: #241503; background: #fff; padding: 4px 8px 6px; box-shadow: 0 -3px 0 var(--ink), 0 3px 0 var(--ink), -3px 0 0 var(--ink), 3px 0 0 var(--ink); }
-#card .row { position: sticky; bottom: -24px; margin: 2px -21px -21px; padding: 12px 21px 21px; background: var(--panel); }
+#card .row, #guide .row { position: sticky; bottom: -24px; margin: 2px -21px -21px; padding: 12px 21px 21px; background: var(--panel); }
 .lead { font-size: 1.4rem; line-height: 1.15; }
 .rules { display: grid; gap: 6px; background: var(--well); border: 3px solid var(--ink); padding: 12px 16px; font-size: 1.35rem; line-height: 1.1; }
 .how { font-size: .95rem; color: var(--soft); }
@@ -232,9 +232,9 @@ button.counter:not(:disabled):hover { --face: #232561; }
   .ptable { gap: 7px; }
   .cell { border-width: 2px; }
   .cell small { font-size: .9rem; line-height: .8; }
-  #card { padding-inline: 18px; }
-  #card h2 { font-size: 2rem; }
-  #card .row { margin-inline: -15px; padding-inline: 15px; }
+  #card, #guide { padding-inline: 18px; }
+  #card h2, #guide h2 { font-size: 2rem; }
+  #card .row, #guide .row { margin-inline: -15px; padding-inline: 15px; }
   .facts { grid-template-columns: 1fr; }
 }
 /* Upright or narrow play: the target and status share a row above the counters. */
@@ -246,7 +246,7 @@ button.counter:not(:disabled):hover { --face: #232561; }
   #check { flex: 1.35; min-width: 0; padding-inline: 4px; font-size: clamp(1.3rem, 6vw, 1.6rem); }
   #status { display: grid; grid-template-columns: auto auto; justify-items: end; gap: 1px 12px; font-size: 1.1rem; }
   #hearts { grid-area: 1 / 1; } #clock { grid-area: 2 / 1; font-size: 1.4rem; } #streak { grid-area: 3 / 1; } #rival { grid-area: 4 / 1; }
-  #pause { grid-area: 1 / 2 / span 4; }
+  #status .help { grid-area: 1 / 2 / span 2; } #pause { grid-area: 3 / 2 / span 2; }
   #hearts svg { width: 18px; }
   #target h2 { font-size: 1.65rem; }
   #target p { font-size: .82rem; }
@@ -395,8 +395,7 @@ button.counter:not(:disabled):hover { --face: #232561; }
 .ions .ion { font-size: 1.35rem; }
 
 @media (max-width: 900px) and (orientation: portrait) {
-  .harbor #counters { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, .9fr); }
-  .harbor #chart { min-width: 0; padding-inline: 2px; font-size: clamp(1.1rem, 5vw, 1.5rem); }
+  .harbor #counters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .harbor .bay { min-width: 0; padding-inline: 3px; }
   .bay-ion, .bay-n { font-size: 1.35rem; }
   .bay.empty .bay-ion { font-size: 1.15rem; }
@@ -412,7 +411,6 @@ button.counter:not(:disabled):hover { --face: #232561; }
   .tally.pair li { grid-auto-flow: column; justify-content: center; align-items: baseline; gap: 10px; padding: 5px; }
   .bay-ion, .bay-n { font-size: 1.35rem; }
   .bay.empty .bay-ion { font-size: 1.1rem; }
-  .harbor #chart { font-size: 1.2rem; padding-inline: 10px; }
 }
 
 /* Reaction Ridge ----------------------------------------------------------- */
@@ -566,11 +564,10 @@ button.counter:not(:disabled):hover { --face: #232561; }
 
 @media (max-width: 900px) and (orientation: portrait) {
   .heights #counters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  .heights #check, .heights #table { min-width: 0; padding-inline: 2px; font-size: clamp(1.1rem, 5vw, 1.5rem); }
+  .heights #check { min-width: 0; padding-inline: 2px; font-size: clamp(1.1rem, 5vw, 1.5rem); }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .heights #target .config { font-size: 1.05rem; }
-  .heights #table { font-size: 1.2rem; padding-inline: 10px; }
   .touch .heights ~ #arena #plan.hint { max-width: 54%; font-size: .9rem; }
   /* Over the jump button, in the margin beside the arena. */
   #spins { position: absolute; right: 12px; bottom: 84px; width: 88px; flex-direction: column; gap: 8px; }
@@ -621,3 +618,71 @@ button.counter:not(:disabled):hover { --face: #232561; }
   #facts .atoms { font-size: 1.05rem; }
   .forest ~ #arena #plan { max-width: 54%; font-size: 1.15rem; }
 }
+
+/* Help ---------------------------------------------------------------------- */
+#help { z-index: 6; }
+#guide { width: min(700px, 100%); border-top-color: var(--gold); }
+#guide h3 { margin: 4px 0 -7px; font: 400 1.35rem/1.1 var(--pix); color: var(--gold); }
+#guide .ions { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+#status .help { min-height: 46px; padding: 4px 12px 6px; font-size: 1.35rem; }
+#counters:empty, .touch .heights #counters:not(:has(#check)) { display: none; }
+#hud > #status { grid-column: -2 / -1; }
+/* The names of the particles, under their counts */
+.counter > small { grid-row: 2; grid-column: 1 / -1; font: 400 1.1rem/1 var(--pix); color: #fff; }
+.counter:has(> .minus) { grid-template-columns: auto auto auto; column-gap: 7px; }
+.counter > .minus { grid-row: 1; grid-column: 3; } .counter > small ~ kbd { display: none; }
+.steps { display: grid; gap: 5px; margin: 0; padding: 0 0 0 1.4em; list-style: decimal; line-height: 1.35; }
+.steps li::marker { font: 400 1.25rem/1 var(--pix); color: var(--gold); }
+.example { display: grid; gap: 3px; padding: 10px 14px 12px; background: #1d3b3f; border: 3px solid var(--ink); }
+.example .formula, .chart .formula { font-size: 1.2em; white-space: nowrap; }
+.example .boxes { vertical-align: middle; }
+/* 18 columns, with the names of the rows in the gap at the top. */
+.ptab { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; font: 400 1.25rem/1 var(--pix); text-align: center; }
+.pt, .pt-head { grid-row: var(--r); grid-column: calc(var(--g) - 1); }
+.pt-head { align-self: end; padding-bottom: 2px; color: var(--gold); }
+.pt-side { grid-row: var(--r); grid-column: 3 / 13; align-self: end; color: var(--gold); }
+.pt { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 36px; padding: 1px 0 2px; border: 2px solid var(--ink); background: var(--face); color: #fff; line-height: .85; }
+.pt small { font-size: .95rem; line-height: .8; } .pt b { font-weight: 400; } .pt i { font-style: normal; font-size: .95rem; line-height: .8; }
+.pt.metal { --face: #474c72; }
+.pt.picked { border-color: #fff; }
+.pt.on { border-color: var(--gold); background: var(--gold); color: #241503; }
+.element { min-height: 1.4em; font-size: 1.02rem; line-height: 1.35; }
+.chart { width: 100%; border-collapse: collapse; line-height: 1.25; }
+.chart th, .chart td { padding: 5px 10px 5px 0; text-align: left; font-weight: 400; border-bottom: 2px solid var(--ink); }
+.chart thead th { font: 400 1.15rem/1.1 var(--pix); color: var(--gold); }
+.fill { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; font: 400 1.3rem/1 var(--pix); }
+.fill li { display: grid; justify-items: center; gap: 2px; padding: 4px 9px 6px; background: var(--well); border: 2px solid var(--ink); }
+.fill b { font-weight: 400; color: var(--gold); } .fill small { font-size: 1.05rem; }
+.map { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; font: 400 1.4rem/1.1 var(--pix); }
+.map b { font-weight: 400; padding: 6px 12px 8px; background: var(--well); border: 2px solid var(--ink); }
+.map span { display: grid; justify-items: center; color: var(--gold); } .map small { font-size: 1.1rem; color: #fff; }
+.ph { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; font: 400 1.2rem/1 var(--pix); text-align: center; }
+.ph li { padding: 6px 0 8px; color: #10101c; background: hsl(var(--h) 75% 66%); }
+.ph-ends { display: flex; justify-content: space-between; margin-top: -8px; font: 400 1.15rem/1.1 var(--pix); }
+.hill-chart { width: min(100%, 420px); justify-self: center; background: var(--well); border: 3px solid var(--ink); font: 400 17px var(--pix); }
+.hill-chart path { fill: none; stroke: var(--soft); stroke-width: 2; } .hill-chart text { fill: #fff; }
+.hill-chart .path { stroke: var(--gold); stroke-width: 4; } .hill-chart .level { stroke-dasharray: 5 5; opacity: .7; } .hill-chart .pull { stroke: var(--good); }
+/* Phones close the gap: eight wide columns, and the metals in the middle move below them. */
+@media (max-width: 640px) {
+  .ptab { --side: 3.4rem; grid-template-columns: var(--side) repeat(40, minmax(0, 1fr)); gap: 2px 0; font-size: 1.2rem; }
+  .pt, .pt-head { grid-column: calc(2 + (var(--c) - 1) * 5) / span 5; margin-inline: 1px; }
+  .pt.metal { grid-column: calc(2 + (var(--c) - 1) * 4) / span 4; grid-row: calc(9 + var(--m)); margin-top: 0; }
+  .pt.metal b { font-size: 1.1rem; }
+  .pt-side { grid-column: 1; font-size: .95rem; text-align: left; line-height: .95; overflow-wrap: normal; }
+  .element { font-size: .95rem; }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  #status .help { min-height: 44px; padding-inline: 8px; font-size: 1.2rem; }
+  #status .icon { min-height: 44px; }
+  .counter > small { font-size: 1rem; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .counter > small { font-size: .95rem; }
+  #status .help { padding-inline: 9px; font-size: 1.2rem; }
+}
+/* The narrowest phones have no room for the word. */
+@media (max-width: 345px) and (orientation: portrait) {
+  #status .help { width: 46px; padding: 0; font-size: 0; }
+  #status .help::before { content: "?"; font-size: 1.7rem; }
+}
+.pt:focus-visible { outline-offset: -1px; z-index: 1; }

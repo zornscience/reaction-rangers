@@ -5,6 +5,7 @@
 
 import { drawBattle } from './battleArt.ts';
 import { Battle, BattleSim, bossPlan, finalPlan, isRestored, classPlan, stagesOf, warmupPlan, worldOf, type BattleEvent, type BattleKind } from './battle.ts';
+import { symbolsIn } from './guide.ts';
 import { DT } from './loop.ts';
 import type { Track } from './music.ts';
 import { LOUIE_FOLLOW_GAP, Louie } from './louie.ts';
@@ -49,6 +50,18 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
 
   get animating(): boolean {
     return this.hit === 'bad';
+  }
+
+  get topic(): AnyStageId | null {
+    return this.quick?.stage ?? null;
+  }
+
+  /** The elements in the question. A polyatomic ion is one unit, so its atoms are left alone. */
+  override get marks(): readonly string[] {
+    const { stage, show, options } = this.quick!;
+    if (stage === 'poly' || stage === 'metals') return [];
+    const shown = symbolsIn(show);
+    return shown.length ? shown : symbolsIn(options.join(' '));
   }
 
   override leave(): void {

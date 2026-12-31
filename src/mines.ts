@@ -5,6 +5,7 @@ import type { Ctx } from './art.ts';
 import { formulaCall, type Call } from './calls.ts';
 import { WHOLE_MASSES } from './config.ts';
 import { ALL_EQUATIONS, equationHtml, formulaHtml } from './equations.ts';
+import { symbolsIn } from './guide.ts';
 import { MinerGame, chainJob, type Job } from './miner.ts';
 import { drawMiner, type MinerLook } from './minerArt.ts';
 import type { MinerSim } from './minerSim.ts';
@@ -63,6 +64,10 @@ export class MinesGame extends MinerGame<MineStage, MineTask, MinesStrings> {
 
   protected makeJob(t: MineTask, stage: MineStage, rng: () => number): Job {
     return t.kind === 'mass' ? this.massJob(t, rng) : t.kind === 'mole' ? this.moleJob(t, stage, rng) : this.ratioJob(t, stage, rng);
+  }
+
+  override get marks(): readonly string[] {
+    return symbolsIn(this.run!.target.find);
   }
 
   protected override call(): Call | null {

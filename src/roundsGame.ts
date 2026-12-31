@@ -175,7 +175,7 @@ export class RoundsGame {
     shell.setMode('card');
     shell.showCard(
       `<p class="over">${this.w.primer}: ${shell.worldName(worldOf(round.stage))}</p><h2 id="card-title">${name}</h2><p class="lead">${goal}</p>
-       <ul class="rules">${rules.map((r) => `<li>${r}</li>`).join('')}</ul>${controlsHtml(GOALS[lang][round.stage], shell.s().move)}
+       <ul class="rules">${rules.map((r) => `<li>${r}</li>`).join('')}</ul>${controlsHtml(GOALS[lang][round.stage], shell.s().move)}<p class="how">${shell.s().helpFree}</p>
        <div class="row">${shell.button('go', shell.s().start, 'main')}${shell.button('stop', shell.s().stopHere)}</div>`,
       { go: () => host.build(round.stage, solo), stop: solo.stop },
     );

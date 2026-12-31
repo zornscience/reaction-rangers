@@ -32,6 +32,7 @@ Open http://127.0.0.1:4173/zornscience/reaction-rangers/. Add `?lang=es` for Spa
 - **Counting stages** (Ion Harbor, Reaction Ridge, Mole Mines 1, Lewis structures): one piece too many, or a wrong ion, starts a countdown. Reach the glowing pad in time and only that part goes back to where it started, with no message and nothing to dismiss. Too late costs a heart. The rule is in `src/judge.ts`. Atom City has its own copy in `src/sim.ts`.
 - **Sorting and conversion stages:** a wrong card or factor comes straight back with the reason. The first one on a tray or cart is a free warning, and each one after it costs a heart.
 - **Stages with a Check button:** molecular shapes, polarity, covalent names and periodic trends. There the answer is a setting or an order, and turning a dial until the game moved on would be a way around the question.
+- **Help is one button in every stage.** Help (H) opens the steps, what a student would look up in class, and one worked example: a mini periodic table with the elements in play lit up, ion lists, shapes, prefixes, oxidation numbers, the pH scale and more. It also opens over a question, after a mistake, in the boss fights and in the warm-up. It stops the clock and costs nothing. It gives rules and data, never the answer: the example is always something its stage does not ask for, and a test checks that. The help is in `src/guide.ts`.
 - **Call it before you build.** In the counting stages, from the second target on, a card asks for one number first: the neutrons, the ratio of the ions, a coefficient, the atoms of one element, or the valence electrons. A right call earns 5 XP. A wrong one shows the rule without the number and costs the clean build, never a heart, so adding pieces until the game moves on no longer earns three stars or gold. The stage results say how many calls were right. The questions are in `src/calls.ts`.
 - **Stages without a call:** Ion Harbor 1, where every ratio is 1 to 1, and Reaction Ridge 1 and 2, where the table counts for the student and trying planks is how balancing is learned.
 
@@ -133,6 +134,7 @@ The Entropy Gremlin has scrambled the periodic table. Catch falling protons, neu
 | Jump | Space, W or Up | Jump button |
 | Remove an electron (ion stage) | 3 | Tap its counter |
 | Pause, all sound off or back on | P, M | Pause button, menu |
+| Help | H | Help |
 
 ## Electron Heights: Electron Stacker
 
@@ -146,7 +148,7 @@ Each tower is an atom. Floors are energy levels and rooms are orbitals. The Grem
 - Chromium and copper are never asked for, and neither are ionization energy sets that meet an exception (Be and B, N and O, Mg and Al, P and S). A test checks this.
 - The first miss on an atom names the mistake, a second one gives the answer. Everything else stays in place.
 - From stage 2 on the Gremlin drops sparks. A hit brings one electron back, or swaps two atoms in stage 4.
-- The Table button shows a periodic table and stops the clock.
+- Help shows a periodic table and stops the clock.
 
 | Stage | Example | Lesson |
 | --- | --- | --- |
@@ -163,7 +165,7 @@ Each tower is an atom. Floors are energy levels and rooms are orbitals. The Grem
 | Drop through a box (stage 1) | Down or S | Walk off the end |
 | Send an electron, or pick up and set down an atom | Space, W or Up | Yellow button |
 | Check (stage 4) | Enter | Check |
-| Periodic table | T or C | Table |
+| Periodic table | H, T or C | Help |
 
 ## Ion Harbor: Formula Blaster
 
@@ -173,7 +175,7 @@ The Gremlin has locked every crate in the harbor. Each crate shows the name of a
 - The game never shows the charge total while the student loads. The crane stays level, and tips during a countdown.
 - A wrong ion, or more of a right one than the lowest ratio takes, starts the countdown. The gold outline marks the ion the hook will catch.
 - In stages 1 and 2 the crane's sign writes the formula as ions are loaded. In stages 3 and 4, once the charges cancel, the student picks the written formula from four labels, and a wrong label also costs a heart.
-- The ion chart stops the clock and costs nothing. For main-group ions it gives valence electrons and the rule, not the charge.
+- Help lists the polyatomic ions with their charges. For main-group ions it gives valence electrons and the rule, not the charge.
 - The Gremlin drops sparks from stage 2 on. Each hit knocks one ion out.
 
 | Stage | Targets | Lesson |
@@ -187,7 +189,7 @@ The Gremlin has locked every crate in the harbor. Each crate shows the name of a
 | --- | --- | --- |
 | Move | Arrow keys, or A and D | Arrow buttons |
 | Shoot the hook | Space, W or Up | Yellow button |
-| Ion chart | C | Ions |
+| Ion lists | H or C | Help |
 
 ## Reaction Ridge: Balance Bridge
 
@@ -306,7 +308,7 @@ The Gremlin has been pouring the tide pools into each other. The first two stage
 
 - Molarity: the four sea caves are factors. The false ones come from common mistakes, such as dividing by milliliters or using the volume as the molarity. The last cart starts in grams and takes two factors.
 - Dilution: M<sub>1</sub>V<sub>1</sub> = M<sub>2</sub>V<sub>2</sub> written as one factor. The false ones divide by the added water, add to a volume that is already the total, or turn the factor over.
-- Solubility curves: a tray is one solute, and each card is grams dissolved at a temperature. The Curve button (C) opens the graph and stops the clock. From tray 4 on the graph shows all six curves. After a second miss it also shows the tray's cards. No card is within 10 g of its curve unless it is on it.
+- Solubility curves: a tray is one solute, and each card is grams dissolved at a temperature. The Graph button (C) opens the graph and stops the clock. From tray 4 on the graph shows all six curves. After a second miss it also shows the tray's cards. No card is within 10 g of its curve unless it is on it.
 - pH: five trays, five questions. Acidic, neutral or basic; acid or base, or strong or weak; more or less acidic than a given pH; the pH of a strong acid; the pH of strong bases and acids together. Every pH to work out is a whole number.
 - Solubility values from lesson 7.2 are used as they are. The points between them are from the usual handbook table, rounded to grams.
 
@@ -356,7 +358,7 @@ Reaction Ridge is the example to follow. A world is five files and three short e
 4. The pictures, such as `src/ridgeArt.ts`: an arena and a menu picture.
 5. The screen, such as `src/ridge.ts`: a class that extends `WorldGame`, which already does the opening scene, stage card, single rounds, pause, pop-ups, out of hearts and stage clear.
 6. Add the world to `REGISTRY` in `src/registry.ts` and to `guests` in `src/main.ts`. The menu, saves, `?world=` and the offline test pick it up from there. Its display gets the CSS classes `guest` and the world's id.
-7. Give every stage a goal of at most 62 characters in `src/goals.ts`, in both languages.
+7. Give every stage a goal of at most 62 characters in `src/goals.ts`, and its help in `src/guide.ts`, both in two languages.
 8. Add a scripted player to `tests/bot.ts`, unit tests, and a browser test like `tests/e2e/ridge.spec.ts`. In the check build the page has `rangers.<world id>` and every function in `tests/bot.ts`.
 
 Save what a student collects with `progress.find(worldId, itemId)`. The ids must be listed under `finds` in the registry, or they are dropped when the save is read.
