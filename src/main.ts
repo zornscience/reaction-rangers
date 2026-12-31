@@ -732,7 +732,7 @@ function openHelp(): void {
   helpFrom = asked ? (card.contains(document.activeElement) ? (document.activeElement as HTMLElement) : asked) : null;
   mode = 'card';
   const marks = visiting()?.marks ?? [elementFor(run!.target.z)!.symbol];
-  guide.innerHTML = `<div><p class="over">${s().help}</p><h2 id="guide-title">${shell.stageName(id)}</h2></div>${guideHtml(id, marks, lang)}
+  guide.innerHTML = `<div><p class="over">${s().help}</p><h2 id="guide-title">${shell.stageName(id)}</h2></div>${guideHtml(id, marks, lang, visiting()?.recall)}
     <div class="row">${button('help-back', s().helpBack, 'main')}</div>`;
   const cells = [...guide.querySelectorAll<HTMLElement>('[data-el]')];
   for (const cell of cells) {

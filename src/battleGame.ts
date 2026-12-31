@@ -5,7 +5,7 @@
 
 import { drawBattle } from './battleArt.ts';
 import { Battle, BattleSim, bossPlan, finalPlan, isRestored, classPlan, stagesOf, warmupPlan, worldOf, type BattleEvent, type BattleKind } from './battle.ts';
-import { symbolsIn } from './guide.ts';
+import { recallOf, symbolsIn, type Recall } from './guide.ts';
 import { DT } from './loop.ts';
 import type { Track } from './music.ts';
 import { LOUIE_FOLLOW_GAP, Louie } from './louie.ts';
@@ -62,6 +62,10 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     if (stage === 'poly' || stage === 'metals') return [];
     const shown = symbolsIn(show);
     return shown.length ? shown : symbolsIn(options.join(' '));
+  }
+
+  override get recall(): Recall | null {
+    return this.quick ? recallOf(this.quick.id) : null;
   }
 
   override leave(): void {

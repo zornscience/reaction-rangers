@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_STAGES } from '../src/battle.ts';
 import { ATOMS } from '../src/electrons.ts';
-import { GUIDES, MASSES, TABLE, guideHtml, symbolsIn, tableHtml } from '../src/guide.ts';
+import { GUIDES, MASSES, TABLE, guideHtml, recallOf, symbolsIn, tableHtml } from '../src/guide.ts';
 import { compoundName, type HarborStage } from '../src/ionic.ts';
 import { ATOMIC_MASS } from '../src/moles.ts';
 import { question } from '../src/quick.ts';
@@ -71,5 +71,34 @@ describe('the help', () => {
     for (const id of ALL_STAGES) expect(guideHtml(id, [], 'en').includes('ptab mass'), id).toBe(id === 'molarMass');
     // The number of valence electrons is what this stage asks for.
     expect(guideHtml('valence', ['P'], 'en')).not.toContain('ptab valence');
+  });
+
+  it('hides what a question asks for from memory, and only that', () => {
+    const parts = {
+      strength: { en: 'Strong acids', es: 'Ácidos fuertes', kept: 'class="ph"' },
+      fill: { en: 'class="fill"', es: 'class="fill"', kept: 'ptab' },
+      angle: { en: '109.5°', es: '109.5°', kept: '<h3>' },
+    };
+    const seen = new Set<string>();
+    const rng = seeded(11);
+    for (const id of ALL_STAGES) {
+      for (let i = 0; i < 300; i++) {
+        const q = question(id, 'en', rng, new Set());
+        const recall = recallOf(q.id);
+        const asked = /^(Acid or base|Strong or weak|Which sublevel fills after|How many electrons fit|What is the bond angle)/.test(plain(q.ask));
+        expect(recall !== null, q.id).toBe(asked);
+        if (!recall) continue;
+        seen.add(recall);
+        for (const lang of LANGS) {
+          const all = guideHtml(id, [], lang);
+          const less = guideHtml(id, [], lang, recall);
+          expect(all).toContain(parts[recall][lang]);
+          expect(less).not.toContain(parts[recall][lang]);
+          expect(less).toContain(parts[recall].kept);
+          expect(less).toContain(lang === 'es' ? 'de memoria' : 'from memory');
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(['angle', 'fill', 'strength']);
   });
 });

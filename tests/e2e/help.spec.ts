@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 interface Guest { sim: { ticks: number }; run: { index: number; hearts: number; misses: number }; begin(): void }
-interface Hook { mines: Guest; harbor: Guest; battle: { sim: { ticks: number }; quick: { stage: string }; battle: { hearts: number } }; call: unknown; mode: string }
+interface Hook { mines: Guest; harbor: Guest; solutions: { sorter: Guest }; battle: { sim: { ticks: number }; quick: { stage: string }; battle: { hearts: number } }; call: unknown; mode: string }
 declare const rangers: Hook;
 
 const WORLDS = ['atom', 'heights', 'harbor', 'ridge', 'forest', 'spark', 'mines', 'solutions', 'volcano'] as const;
@@ -91,6 +91,26 @@ test('a battle has the help of the stage its question comes from', async ({ page
   await expect(page.locator('#help')).toBeHidden();
   expect(await page.evaluate(() => rangers.battle.battle.hearts)).toBe(3);
   expect(await page.evaluate(() => rangers.battle.sim.ticks) - ticks).toBeLessThan(60);
+});
+
+test('the list of strong acids is hidden only while a tray asks for it', async ({ page }) => {
+  await open(page, 'solutions', 3);
+  const asks = new Map<string, boolean>();
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate((n) => {
+      rangers.solutions.sorter.run.index = n;
+      rangers.solutions.sorter.begin();
+    }, i);
+    const ask = (await page.locator('#target h2').textContent())!;
+    await page.keyboard.press('h');
+    await expect(page.locator('#guide .ph')).toBeVisible();
+    asks.set(ask, (await page.locator('#guide').textContent())!.includes('Strong acids'));
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#help')).toBeHidden();
+  }
+  expect(asks.get('Acid or base?') ?? asks.get('Strong or weak?')).toBe(false);
+  expect(asks.get('What is the pH?')).toBe(true);
+  for (const [ask, shown] of asks) expect(shown, ask).toBe(!/^(Acid or base|Strong or weak)/.test(ask));
 });
 
 test('the menu and the pause card have no help, so H does nothing there', async ({ page }) => {
