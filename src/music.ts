@@ -2,7 +2,7 @@
 // on. Tracks are fetched when first needed, so a visit without music loads none.
 // They were generated with Google Gemini and cut into loops; see LICENSE-CONTENT.md.
 
-import { ownSound } from './audio.ts';
+import { ownSound, unpack } from './audio.ts';
 import type { WorldId } from './registry.ts';
 import atom from './assets/music/atom.mp3';
 import boss from './assets/music/boss.mp3';
@@ -43,8 +43,7 @@ const FADE = 0.4;
 
 /** The bytes of a track. The one-file copy of the game holds them as data URLs, which some pages may not fetch. */
 async function bytes(url: string): Promise<ArrayBuffer> {
-  const data = /^data:[^,]*;base64,/.exec(url);
-  if (data) return Uint8Array.from(atob(url.slice(data[0].length)), (c) => c.charCodeAt(0)).buffer;
+  if (url.startsWith('data:')) return unpack(url);
   const got = await fetch(url);
   if (!got.ok) throw new Error(`${got.status} ${url}`);
   return got.arrayBuffer();
