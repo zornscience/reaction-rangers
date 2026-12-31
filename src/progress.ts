@@ -7,6 +7,7 @@ import { STAGES, formId, type Lang, type Target } from './chem.ts';
 import { STORAGE_PREFIX } from './config.ts';
 import { REGISTRY, WORLDS, type AnyStageId, type WorldId } from './registry.ts';
 import { today, type BossId } from './battle.ts';
+import { CLOSET, DEFAULT_PARTNER, PARTNER_CHOICES, isEarned, type Item, type PartnerLook, type Slot, type Wear } from './closet.ts';
 import { SCENES, type SceneId } from './story.ts';
 
 const KEY = `${STORAGE_PREFIX}save.v1`;
@@ -51,11 +52,28 @@ export interface Save {
   gold: string[];
   /** The day the last warm-up bonus was earned, counted from 1970. */
   bonusDay: number;
+  // The rest stays on this device: no save code holds it.
+  /** Right answers and builds in each stage. */
+  rights: Partial<Record<AnyStageId, number>>;
+  /** The worlds picked for Quick Play. None means a mix of everything played. */
+  topics: WorldId[];
+  /** The longest run of right answers in Quick Play, and how many times it was played. */
+  quickBest: number;
+  quicks: number;
+  /** The Daily Reaction last played: one letter for each finished round. */
+  daily: { day: number; marks: string };
+  /** Daily Reactions finished. */
+  dailies: number;
+  /** What Louie wears, and the closet items already announced. */
+  wear: Wear;
+  closet: string[];
+  partner: PartnerLook;
 }
 
 export const emptySave = (): Save => ({
   xp: 0, forms: [], found: {}, best: {}, stars: {}, bosses: {}, played: {}, misses: {}, scenes: [], bestStreak: 0, coat: 'white', goggles: 'cyan', lang: null, sound: false, music: false, slow: false,
   world: 'atom', seen: [], gold: [], bonusDay: 0,
+  rights: {}, topics: [], quickBest: 0, quicks: 0, daily: { day: 0, marks: '' }, dailies: 0, wear: {}, closet: [], partner: { ...DEFAULT_PARTNER },
 });
 
 export interface StorageLike {
@@ -127,6 +145,17 @@ export function parseSave(raw: string | null, day = today()): Save {
   save.gold = knownIds(v.gold, WORLDS.flatMap((w) => (w === 'atom' ? save.forms : save.found[w] ?? []).map((id) => `${w}/${id}`)));
   save.bonusDay = Math.min(day, count(v.bonusDay));
   save.scenes = knownIds(v.scenes, SCENES) as SceneId[];
+  save.rights = numbers(v.rights, stages, 9999);
+  save.topics = knownIds(v.topics, WORLDS) as WorldId[];
+  [save.quickBest, save.quicks, save.dailies] = [count(v.quickBest), count(v.quicks), count(v.dailies)];
+  const daily = asObject(v.daily);
+  if (count(daily.day) && count(daily.day) <= day && typeof daily.marks === 'string' && /^[gyr]{0,5}$/.test(daily.marks)) save.daily = { day: count(daily.day), marks: daily.marks };
+  save.closet = knownIds(v.closet, CLOSET.map((i) => i.id));
+  const wear = asObject(v.wear);
+  for (const i of CLOSET) if (wear[i.slot] === i.id && isEarned(save, i)) save.wear[i.slot] = i.id;
+  const partner = asObject(v.partner);
+  save.partner.on = partner.on !== false;
+  for (const k of ['skin', 'hair', 'shade', 'top'] as const) if (typeof partner[k] === 'number' && count(partner[k]) < PARTNER_CHOICES[k]) save.partner[k] = count(partner[k]);
   // Someone who has already played does not need to be told how it began.
   if (save.xp > 0) {
     if (!save.scenes.includes('opening')) save.scenes.push('opening');
@@ -216,6 +245,7 @@ export class Progress {
   finish(id: AnyStageId, run: Best, timed: boolean, stars: Stars): boolean {
     this.data.stars[id] = Math.max(stars, this.data.stars[id] ?? 0) as Stars;
     this.data.played[id] = today();
+    this.data.rights[id] = (this.data.rights[id] ?? 0) + run.splits.length;
     if (stars === 3) this.forgive(id, Math.ceil((this.data.misses[id] ?? 0) / 2));
     const old = this.data.best[id];
     const better = timed && (!old || run.ticks < old.ticks);
@@ -238,9 +268,10 @@ export class Progress {
     this.save();
   }
 
-  /** Note that a stage was practiced in a warm-up. */
+  /** Note a right answer or a finished build outside a stage run. */
   practiced(id: AnyStageId): void {
     this.data.played[id] = today();
+    this.data.rights[id] = (this.data.rights[id] ?? 0) + 1;
     this.save();
   }
 
@@ -255,6 +286,22 @@ export class Progress {
   /** Note that a scene was shown. */
   watch(...ids: SceneId[]): void {
     for (const id of ids) if (!this.data.scenes.includes(id)) this.data.scenes.push(id);
+    this.save();
+  }
+
+  /** Closet items earned since the last look. Each is announced once. */
+  newItems(): Item[] {
+    const fresh = CLOSET.filter((i) => !this.data.closet.includes(i.id) && isEarned(this.data, i));
+    if (!fresh.length) return fresh;
+    this.data.closet.push(...fresh.map((i) => i.id));
+    this.save();
+    return fresh;
+  }
+
+  /** Dress Louie. The same item again takes it off. */
+  dress(slot: Slot, id: string): void {
+    if (this.data.wear[slot] === id) delete this.data.wear[slot];
+    else this.data.wear[slot] = id;
     this.save();
   }
 

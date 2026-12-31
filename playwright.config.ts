@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
 
-// Most tests start past the two scenes of the first visit. story.spec.ts starts with nothing.
+// Most tests start past the two scenes of the first visit. quest.spec.ts and casual.spec.ts also start with nothing.
 const met = [{ name: 'reaction-rangers.save.v1', value: JSON.stringify({ scenes: ['opening'], seen: ['atom'] }) }];
 
 const local = '/opt/pw-browsers/chromium'; // a preinstalled browser, where there is one

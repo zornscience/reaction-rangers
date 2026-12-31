@@ -42,7 +42,7 @@ export class SparkGame extends SorterGame<RedoxStage, RedoxCard, (typeof SPARK)[
   readonly drawMenu = (ctx: Ctx, w: number, h: number, look: Pick<Look, 'coat' | 'goggles'>): void => drawSparkScene(ctx, w, h, look);
 
   protected pick(stage: RedoxStage): RedoxTray[] {
-    return pickTrays(stage, Math.random);
+    return pickTrays(stage, this.rng);
   }
 
   protected cardHtml = cardHtml;

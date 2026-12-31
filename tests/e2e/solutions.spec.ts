@@ -35,8 +35,6 @@ type Press = (sel: string) => Promise<void>;
 async function openStage(page: Page, i: number, press: Press): Promise<void> {
   await press(`#stage-${i}`);
   await ready(page);
-  await press('#go'); // the opening scene
-  await ready(page);
   await press('#go');
 }
 
@@ -57,6 +55,7 @@ test.describe('Solution Bay on a laptop, keyboard, English', () => {
     await page.reload();
     await expect(page.locator('h1')).toHaveText('Miner and Sorter');
     await expect(page.locator('#stage-0')).toContainText('Best: ');
+    await page.click('#open-cards');
     await expect(page.locator('.table')).toContainText(`of ${BAY_SOLUTES.length} solutes`);
     await expect(page.locator('.lessons a').last()).toHaveAttribute('href', /ph-calculations\/$/);
     expect(await page.locator('.lessons a').last().evaluate((a) => (a as HTMLAnchorElement).href)).toBe('https://zornscience.org/science/chemistry/unit-8-kinetics/ph-calculations/');
@@ -156,10 +155,6 @@ for (const [w, h] of [[320, 568], [360, 740], [740, 360], [1366, 650]] as const)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
       await page.click(`#stage-${i}`);
       await ready(page);
-      if (i === 0 && lang === 'en') { // the opening scene, once
-        await page.click('#go');
-        await ready(page);
-      }
       await page.click('#go');
       await page.evaluate(() => document.fonts.ready);
       // Every cart, and enough trays to see every kind, put straight into play.

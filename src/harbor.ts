@@ -63,7 +63,7 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
   }
 
   protected open(stage: HarborStage, size: { w: number; h: number }, speed: number): void {
-    this.run = new Attempt(stage, pickCompounds(stage, Math.random));
+    this.run = new Attempt(stage, pickCompounds(stage, this.rng));
     this.buildHud();
     this.sim = new HarborSim(stage, this.run.target, size.w, size.h, Math.random, speed);
   }
@@ -242,7 +242,7 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
       `${shell.withLouie(h.opened, 'bark', run!.streak > 1)}
        <div class="ecard big crate${kept.gold ? ' gold' : ''}">${this.ribbon(kept, h.newCard)}<span class="formula">${formulaOf(c)}</span><b>${capital(compoundName(c, shell.lang()))}</b><span>${ionHtml(c.cation)} ${ionHtml(c.anion)}</span><span class="nowrap">${balance(c)}</span></div>
        ${shell.gainHtml(run!, this.ticks, result.xp)}
-       <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
+       <div class="row">${shell.button('next', this.onward(h.next), 'main')}</div>`,
       { next: go }, { tone: 'good', auto: go },
     ));
   }

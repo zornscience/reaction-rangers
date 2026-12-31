@@ -14,6 +14,7 @@ import type { Track } from './music.ts';
 import type { Gear, Progress } from './progress.ts';
 import type { AnyStageId, WorldId } from './registry.ts';
 import type { Attempt } from './run.ts';
+import type { Solo } from './rounds.ts';
 import { PLAYER, type SimInput } from './sim.ts';
 import type { SceneId } from './story.ts';
 import { fill } from './strings.ts';
@@ -26,13 +27,15 @@ export interface Standing {
   streak: number;
   index: number;
   stage: { id: AnyStageId } | null;
+  /** One round of Quick Play, with no best time to race. */
+  solo?: boolean;
 }
 
 /** What the page lends to a world. */
 export interface Shell {
   lang(): Lang;
   /** The words shared by every world. */
-  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak' | 'move' | 'risk' | 'gotFar' | 'combo' | 'gold' | 'timeUp' | 'lostHeart' | 'goOn' | 'callTitle' | 'callStake' | 'callRight' | 'callWrong', string>;
+  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak' | 'move' | 'risk' | 'gotFar' | 'combo' | 'gold' | 'timeUp' | 'lostHeart' | 'goOn' | 'round' | 'stopHere' | 'callTitle' | 'callStake' | 'callRight' | 'callWrong', string>;
   progress: Progress;
   sfx: Sfx;
   canvas: HTMLCanvasElement;
@@ -72,6 +75,14 @@ export interface Shell {
   /** The note about a new level, or nothing. */
   levelUp(g: { from: number; to: number; unlocked: Gear[] }): string;
   starsHtml(n: number): string;
+  /** On every card that ends something: what was just earned for Louie, and the next small goal. */
+  nudge(): string;
+  /** One dry line, from the Gremlin or Mr. Zorn. */
+  quip(mood: 'win' | 'miss'): string;
+  /** A short round on the kinds of questions that were missed. */
+  fix(stages: readonly AnyStageId[]): void;
+  /** Something true about a card that just turned gold, shown on the card that comes next. */
+  reveal(world: WorldId, id: string): void;
   stageName(stage: AnyStageId): string;
   worldName(world: WorldId): string;
   /** Show a scene of the main story, remember it, and go on. */
@@ -137,6 +148,8 @@ export interface World extends Playable {
   /** The picture at the top of the menu. */
   drawMenu(ctx: Ctx, w: number, h: number, look: Pick<Look, 'coat' | 'goggles'>): void;
   enter(stage: number): void;
+  /** One build from a stage, for a run of mixed rounds. */
+  round(stage: number, solo: Solo): void;
   scene(then: () => void, focus: string): void;
 }
 
@@ -304,6 +317,13 @@ export function askCall(shell: Shell, run: Attempt<{ id: AnyStageId }, unknown>,
   );
 }
 
+/** Cut an attempt down to one target, one of the first three, for a round of a mixed run. */
+export function single<T>(run: Attempt<unknown, T>, solo: Solo): void {
+  run.targets = [run.targets[Math.floor(solo.rng() * Math.min(3, run.targets.length))]!];
+  run.solo = true;
+  run.streak = solo.streak;
+}
+
 export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends WorldSim<E>, E, W extends WorldWords> extends ArenaGame<M, E> implements World {
   abstract readonly id: WorldId;
   abstract readonly lessons: World['lessons'];
@@ -317,6 +337,10 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
   private quiet = 0;
   private surge: Surge | null = null;
   private stages: readonly S[];
+  /** Set while this is one round of a mixed run. */
+  protected solo: Solo | null = null;
+  /** Picks the targets. A round brings its own, so everybody gets the same one. */
+  protected rng: () => number = Math.random;
 
   constructor(shell: Shell, layer: HTMLElement, stages: readonly S[]) {
     super(shell, layer);
@@ -345,6 +369,7 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
   }
 
   protected mission(word: string): string {
+    if (this.solo) return missionHtml(this.shell.s().round, this.solo.at, this.solo.of, this.goal);
     return missionHtml(word, this.run!.index, this.run!.targets.length, this.goal);
   }
 
@@ -437,8 +462,13 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     const { progress } = this.shell;
     const gold = this.run!.misses === 0;
     const fresh = ids.filter((id) => progress.find(this.id, id)).length;
-    if (gold) for (const id of ids) progress.gild(this.id, id);
+    if (gold) for (const id of ids) if (progress.gild(this.id, id)) this.shell.reveal(this.id, id);
     return { fresh, gold };
+  }
+
+  /** What the button of a finished card says. */
+  protected onward(next: string): string {
+    return this.solo ? this.shell.s().goOn : this.run!.last ? this.shell.s().results : next;
   }
 
   /** The ribbon on a finished card. */
@@ -453,10 +483,13 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
 
   // Before play -------------------------------------------------------------
 
-  /** The way in from the menu: the opening first, once, then the stage's own card. */
+  /** The way in from the menu. The world's own scene waits until the first build is done. */
   enter(i: number): void {
-    if (this.shell.progress.data.seen.includes(this.id)) this.brief(i);
-    else this.scene(() => this.brief(i), `#stage-${i}`);
+    this.brief(i);
+  }
+
+  round(i: number, solo: Solo): void {
+    this.start(i, solo);
   }
 
   scene(then: () => void, focus: string): void {
@@ -491,8 +524,10 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     );
   }
 
-  protected start(i: number): void {
+  protected start(i: number, solo: Solo | null = null): void {
     const { shell } = this;
+    this.solo = solo;
+    this.rng = solo?.rng ?? Math.random;
     this.stageIndex = i;
     this.ticks = 0;
     this.combo = 0;
@@ -500,13 +535,15 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     this.bursts = [];
     shell.hideCard();
     shell.hud.className = `guest ${this.id}`;
-    this.open(this.stages[i]!, shell.openPlay(), shell.progress.data.slow ? 0.6 : 1);
+    this.open(this.stages[i]!, shell.openPlay(solo ? 'map' : undefined), shell.progress.data.slow ? 0.6 : 1);
+    if (solo) single(this.run!, solo);
     this.louie = new Louie(this.sim!.x - LOUIE_FOLLOW_GAP);
     this.begin();
   }
 
   /** The next target, with nothing left over from the last one. */
   protected begin(): void {
+    if (this.run!.index === 1 && !this.shell.progress.data.seen.includes(this.id)) return this.scene(() => this.begin(), `#stage-${this.stageIndex}`);
     this.hint = '';
     this.quiet = 0;
     this.surge = null;
@@ -526,6 +563,7 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
   // After play ----------------------------------------------------------------
 
   protected clear(): void {
+    if (this.solo) return this.solo.done({ ok: true, clean: this.run!.misses === 0 });
     const i = this.stageIndex;
     this.shell.stageClear(this.run!, this.ticks, this.h.stageInfo[this.run!.stage.id]!.name,
       this.stages[i + 1] ? () => this.brief(i + 1) : null, () => this.start(i), `#stage-${i}`);
@@ -535,6 +573,16 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     const { shell, h } = this;
     shell.stageFailed(this.run!);
     const i = this.stageIndex;
+    const { solo } = this;
+    if (solo) {
+      const go = (): void => solo.done({ ok: false, clean: false });
+      return shell.showCard(
+        `${shell.withLouie(shell.s().stageOver, 'hint', false)}${shell.heartsHtml(0)}${table}
+         <div class="why">${why.map(shell.line).join('')}</div><p>${fill(h.stageOverNote, { x: answer })}</p>
+         <div class="row">${shell.button('next', shell.s().goOn, 'main')}</div>`,
+        { next: go }, { tone: 'bad', escape: go },
+      );
+    }
     shell.showCard(
       `${shell.withLouie(shell.s().stageOver, 'hint', false)}${shell.heartsHtml(0)}
        <p class="lead">${fill(shell.s().gotFar, { n: this.run!.index, m: this.run!.targets.length })}</p>${table}
@@ -546,7 +594,7 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
   }
 
   pause(): void {
-    const { shell, run, h } = this;
+    const { shell, run, h, solo } = this;
     if (shell.mode() !== 'play' || !run) return;
     shell.setMode('card');
     const i = this.stageIndex;
@@ -556,8 +604,8 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
        <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
        ${riskHtml(this.goal, shell.s().risk)}<p>${info.tip}</p>
        <p class="how how-keys">${info.keys ?? h.keys}</p><p class="how how-touch">${info.touch ?? h.touch}</p>
-       <div class="row">${shell.button('resume', shell.s().resume, 'main')}${shell.button('restart', shell.s().restart)}${shell.soundButton()}${shell.button('quit', shell.s().home)}</div>`,
-      { resume: () => shell.resume(), restart: () => this.start(i), ...shell.soundAction, quit: () => shell.showHome(`#stage-${i}`) },
+       <div class="row">${shell.button('resume', shell.s().resume, 'main')}${solo ? '' : shell.button('restart', shell.s().restart)}${shell.soundButton()}${shell.button('quit', solo ? shell.s().stopHere : shell.s().home)}</div>`,
+      { resume: () => shell.resume(), ...(solo ? {} : { restart: () => this.start(i) }), ...shell.soundAction, quit: () => (solo ? solo.stop() : shell.showHome(`#stage-${i}`)) },
       { escape: () => shell.resume() },
     );
   }

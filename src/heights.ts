@@ -74,7 +74,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
 
   protected open(stage: HeightsStage, size: { w: number; h: number }, speed: number): void {
     const { shell, h } = this;
-    this.run = new Attempt(stage, pickTargets(stage, Math.random));
+    this.run = new Attempt(stage, pickTargets(stage, this.rng));
     this.run.checked = stage.id === 'trends';
     shell.canvas.setAttribute('aria-label', h.arena);
     $('[data-pad=jump]').setAttribute('aria-label', h.send[stage.id]);
@@ -394,7 +394,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
        <div class="ecard tower${kept.gold ? ' gold' : ''}">${this.ribbon(kept, h.newCard)}${answerHtml(stage, t)}<b>${this.targetLine()}</b></div>
        <p>${learned(stage, t, shell.lang())}</p>
        ${shell.gainHtml(run!, this.ticks, xp)}
-       <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
+       <div class="row">${shell.button('next', this.onward(h.next), 'main')}</div>`,
       { next: go }, { tone: 'good', auto: go },
     ));
   }

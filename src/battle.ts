@@ -11,7 +11,8 @@ import { FLOOR, PLAYER, clamp, type SimInput } from './sim.ts';
 
 type Rng = () => number;
 export type BossId = WorldId | 'final';
-export type BattleKind = BossId | 'warmup';
+/** `class` is two halves of a class repairing one machine together. */
+export type BattleKind = BossId | 'warmup' | 'class';
 
 export const BOSS_REPAIRS = 10;
 export const WARMUP_QUESTIONS = 5;
@@ -35,7 +36,7 @@ export const restoredWorlds = (save: Save): WorldId[] => WORLDS.filter((w) => is
 // Which questions ---------------------------------------------------------------------
 
 /** Pick a stage, more often one with more mistakes. */
-function weighted(stages: readonly AnyStageId[], misses: Save['misses'], rng: Rng): AnyStageId {
+export function weighted(stages: readonly AnyStageId[], misses: Save['misses'], rng: Rng): AnyStageId {
   const weight = (s: AnyStageId): number => 0.5 + (misses[s] ?? 0);
   let at = rng() * stages.reduce((sum, s) => sum + weight(s), 0);
   return stages.find((s) => (at -= weight(s)) < 0) ?? stages[stages.length - 1]!;
@@ -71,6 +72,12 @@ export function warmupPlan(save: Save, rng: Rng, day = today()): AnyStageId[] {
   return shuffle(plan, rng);
 }
 
+/** Ten stages from these worlds for a class battle, spread as evenly as they go. */
+export function classPlan(worlds: readonly WorldId[], rng: Rng): AnyStageId[] {
+  const pool = shuffle((worlds.length ? worlds : WORLDS).flatMap(stagesOf), rng);
+  return Array.from({ length: BOSS_REPAIRS }, (_, i) => pool[i % pool.length]!);
+}
+
 // The score -------------------------------------------------------------------------------
 
 export class Battle {
@@ -81,26 +88,34 @@ export class Battle {
   needed: number;
   index = 0;
   repaired = 0;
-  /** Null in a warm-up, which has no hearts to lose. */
+  /** Null in a warm-up and a class battle, which have no hearts to lose. */
   hearts: number | null;
   streak = 0;
   bestStreak = 0;
   missed = 0;
+  /** Questions missed the first time they came up. */
+  missedFirst = 0;
   xp = 0;
+  /** One round of Quick Play: whoever strings the rounds together brings a miss back. */
+  private solo: boolean;
+  /** Places in the queue that are there because of a miss. */
+  private back = new Set<number>();
 
-  constructor(kind: BattleKind, plan: AnyStageId[]) {
+  constructor(kind: BattleKind, plan: AnyStageId[], solo = false) {
     this.kind = kind;
     this.queue = plan;
     this.needed = plan.length;
-    this.hearts = kind === 'warmup' ? null : HEARTS;
+    this.hearts = kind === 'warmup' || kind === 'class' ? null : HEARTS;
+    this.solo = solo;
   }
 
   get stage(): AnyStageId {
     return this.queue[this.index]!;
   }
 
+  /** A warm-up is over after its questions, and the ones that came back. */
   get won(): boolean {
-    return this.kind === 'warmup' ? this.index >= this.needed : this.repaired >= this.needed;
+    return this.kind === 'warmup' ? this.index >= this.queue.length : this.repaired >= this.needed;
   }
 
   get lost(): boolean {
@@ -110,6 +125,11 @@ export class Battle {
   /** 3 for no misses, 2 for one, 1 for a win with more. */
   get stars(): 1 | 2 | 3 {
     return this.missed === 0 ? 3 : this.missed === 1 ? 2 : 1;
+  }
+
+  /** A miss now would bring the same kind of question back. In a warm-up each one comes back once. */
+  get returns(): boolean {
+    return !this.solo && (this.kind !== 'warmup' || !this.back.has(this.index));
   }
 
   /** A right answer. Three in a row give a heart back. */
@@ -122,21 +142,25 @@ export class Battle {
     const warm = this.kind === 'warmup';
     let xp = 10 + (warm ? 0 : Math.min(this.streak, 5));
     this.index += 1;
-    if (this.won) xp += warm ? 20 : this.kind === 'final' ? 150 : 50;
+    if (this.won && !this.solo) xp += warm ? 20 : this.kind === 'final' ? 150 : 50;
     this.xp += xp;
     return { xp, healed };
   }
 
-  /** A wrong answer. In a battle, the same kind of question comes back two turns later. */
+  /** A wrong answer. The same kind of question comes back two turns later. */
   miss(): number {
+    const { returns, back } = this;
     this.streak = 0;
     this.missed += 1;
-    if (this.hearts !== null) {
-      this.hearts -= 1;
-      this.queue.splice(Math.min(this.index + 2, this.queue.length), 0, this.stage);
+    if (!back.has(this.index)) this.missedFirst += 1;
+    if (this.hearts !== null) this.hearts -= 1;
+    if (returns) {
+      const at = Math.min(this.index + 2, this.queue.length);
+      this.queue.splice(at, 0, this.stage);
+      this.back = new Set([...[...back].map((i) => (i >= at ? i + 1 : i)), at]);
     }
     this.index += 1;
-    const xp = this.hearts === null && this.won ? 20 : 0;
+    const xp = this.kind === 'warmup' && this.won && !this.solo ? 20 : 0;
     this.xp += xp;
     return xp;
   }

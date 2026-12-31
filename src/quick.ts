@@ -8,7 +8,7 @@ import {
 import { STAGES, chargeOnSymbol, chargeText, elementFor, pickTargets, type Lang, type StageId, type Target as AtomTarget } from './chem.ts';
 import { valueChoices, type Conversion } from './convert.ts';
 import {
-  HEIGHTS_STAGES, atom, boxesHtml, configHtml, fillUp, orderHtml, outer, spread, stageTargets, subHtml, valence, type HeightsStageId, type Sub, type Target as HeightsTarget,
+  HEIGHTS_STAGES, atom, atomOf, boxesHtml, configHtml, fillUp, orderHtml, outer, spread, stageTargets, subHtml, valence, type HeightsStageId, type Sub, type Target as HeightsTarget,
 } from './electrons.ts';
 import { ENERGY_STAGES, type EnergyStageId } from './energy.ts';
 import { RIDGE_STAGES, TYPES, classify, equationHtml, formulaHtml, stageEquations, termHtml, type Equation, type RidgeStageId } from './equations.ts';
@@ -117,12 +117,64 @@ function atomQuestion(stage: StageId): Maker {
   };
 }
 
+/** Isotopes found in nature, plus the best-known radioactive ones, by atomic number. */
+const NATURAL: Record<number, readonly number[]> = {
+  1: [1, 2, 3], 2: [3, 4], 3: [6, 7], 5: [10, 11], 6: [12, 13, 14], 7: [14, 15], 8: [16, 17, 18], 10: [20, 21, 22], 12: [24, 25, 26], 14: [28, 29, 30], 16: [32, 33, 34], 17: [35, 37], 18: [36, 38, 40], 19: [39, 40, 41], 20: [40, 42, 43, 44],
+};
+
+const isotopes: Maker = (rng, lang, es) => {
+  const kind = rng();
+  if (kind < 0.3) return atomQuestion('isotopes')(rng, lang, es);
+  const z = Number(one(Object.keys(NATURAL), rng));
+  const a = one(NATURAL[z]!, rng);
+  const n = a - z;
+  const name = formName({ z, a, charge: 0 }, lang);
+  const parts = (p: number, k: number): string => (es ? `${p} ${p === 1 ? 'protón' : 'protones'}, ${k} ${k === 1 ? 'neutrón' : 'neutrones'}` : `${p} ${p === 1 ? 'proton' : 'protons'}, ${k} ${k === 1 ? 'neutron' : 'neutrons'}`);
+  if (kind < 0.65) {
+    return made(`mass-${z}-${a}`, es ? '¿Cuál es su número de masa?' : 'What is its mass number?', parts(z, n), String(a), near(a, [z, n, Math.abs(n - z), a + z], 1),
+      [es ? `Número de masa = protones + neutrones = ${z} + ${n} = ${a}.` : `Mass number = protons + neutrons = ${z} + ${n} = ${a}.`], rng);
+  }
+  const b = one(NATURAL[z]!.filter((k) => k !== a), rng);
+  return made(`isotope-${z}-${a}-${b}`, es ? '¿Cuál es otro isótopo del mismo elemento?' : 'Which is another isotope of the same element?', `${name} <small>${parts(z, n)}</small>`,
+    parts(z, b - z), [parts(z + 1, n), ...(n > 1 ? [parts(z + 1, n - 1)] : []), parts(z + 2, n + 1), parts(z + 1, n + 2)],
+    [es ? `Los isótopos tienen los mismos protones, aquí ${z}, y distinto número de neutrones.` : `Isotopes have the same number of protons, here ${z}, and different numbers of neutrons.`], rng);
+};
+
 // Electron Heights ----------------------------------------------------------------------
 
 const heightsTargets = (id: HeightsStageId): HeightsTarget[] => stageTargets(HEIGHTS_STAGES.find((s) => s.id === id)!);
 
+const ROOMS = { s: 1, p: 3, d: 5 } as const;
+
 const orbitals: Maker = (rng, _lang, es) => {
-  if (rng() < 0.4) {
+  const kind = rng();
+  if (kind < 0.15) {
+    const letter = one(['s', 'p', 'd'] as const, rng);
+    const [rooms, all] = [ROOMS[letter], ROOMS[letter] * 2];
+    const rule = es ? `Un subnivel ${letter} tiene ${rooms} ${rooms === 1 ? 'orbital' : 'orbitales'}, con 2 electrones como máximo en cada uno: ${rooms} × 2 = ${all}.` : `${letter === 's' ? 'An' : 'A'} ${letter} sublevel has ${rooms} ${rooms === 1 ? 'orbital' : 'orbitals'}, with at most 2 electrons in each: ${rooms} × 2 = ${all}.`;
+    return rng() < 0.5
+      ? made(`room-${letter}`, es ? '¿Cuántos electrones caben?' : 'How many electrons fit?', es ? `un subnivel ${letter} completo` : `one whole ${letter} sublevel`, String(all), ['2', '6', '10', '8'], [rule], rng)
+      : made(`orbitals-${letter}`, es ? '¿Cuántos orbitales tiene?' : 'How many orbitals does it have?', es ? `un subnivel ${letter}` : `one ${letter} sublevel`, String(rooms), ['1', '3', '5', '2'], [rule], rng);
+  }
+  if (kind < 0.35) {
+    const z = one([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 31, 32, 33, 34, 35], rng);
+    const last = z < 5 ? '2s' : z < 11 ? '2p' : z < 13 ? '3s' : z < 19 ? '3p' : '4p';
+    const n = fillUp(z)[last]!;
+    const rooms = last[1] === 's' ? 1 : 3;
+    const single = n <= rooms ? n : rooms * 2 - n;
+    return made(`unpaired-${z}`, es ? '¿Cuántos electrones están sin pareja?' : 'How many electrons are unpaired?', `${atomOf(z).symbol} <small>${configHtml(z)}</small>`,
+      String(single), near(single, [n, 3, 1, 0], 0),
+      [es ? `Solo importa el último subnivel, ${last}. Los demás están llenos, con todos en pareja.` : `Only the last sublevel, ${last}, matters. The others are full, with every electron paired.`,
+        es ? `En ${last} hay ${n} en ${rooms} ${rooms === 1 ? 'orbital' : 'orbitales'}, uno en cada orbital antes de formar parejas: ${single} sin pareja.` : `${last} holds ${n} in ${rooms} ${rooms === 1 ? 'orbital' : 'orbitals'}, one in each before any pair: ${single} unpaired.`], rng);
+  }
+  if (kind < 0.55) {
+    const z = one(Array.from({ length: 34 }, (_, i) => i + 3).filter((k) => k !== 24 && k !== 29), rng);
+    const last: Sub = z < 5 ? '2s' : z < 11 ? '2p' : z < 13 ? '3s' : z < 19 ? '3p' : z < 21 ? '4s' : z < 31 ? '3d' : '4p';
+    return made(`last-${z}`, es ? '¿A qué subnivel llega su último electrón?' : 'Which sublevel gets its last electron?', `${atomOf(z).symbol} <small>${es ? 'Número atómico' : 'Atomic number'} ${z}</small>`,
+      last, shuffle((['2s', '2p', '3s', '3p', '4s', '3d', '4p'] as Sub[]).filter((x) => x !== last), rng).slice(0, 3),
+      [es ? `Llena de menor a mayor energía hasta contar ${z}: ${configHtml(z)}.` : `Fill from the lowest energy up to a count of ${z}: ${configHtml(z)}.`, ...(last === '3d' || last === '4s' ? [es ? '4s se llena antes que 3d.' : '4s fills before 3d.'] : [])], rng);
+  }
+  if (kind < 0.72) {
     const order: Sub[] = ['1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p'];
     const at = 1 + Math.floor(rng() * 6); // 2s to 3d is full, and the next one is asked
     const next = order[at + 1]!;
@@ -410,7 +462,7 @@ function volcano(id: EnergyStageId): Maker {
 
 type OtherStage = StageId | HeightsStageId | HarborStageId | RidgeStageId | ForestStageId | RedoxStageId | MineStageId | BayStageId | EnergyStageId;
 const MAKERS: Record<OtherStage & AnyStageId, Maker> = {
-  neutral: atomQuestion('neutral'), isotopes: atomQuestion('isotopes'), ions: atomQuestion('ions'), symbols: atomQuestion('symbols'),
+  neutral: atomQuestion('neutral'), isotopes, ions: atomQuestion('ions'), symbols: atomQuestion('symbols'),
   orbitals, shorthand, valence: dots, trends,
   equal, ratio: (rng, lang, es) => formulaQuestion(one(compoundsOf('ratio'), rng), rng, lang, es), poly: (rng, lang, es) => formulaQuestion(one(compoundsOf('poly').filter((c) => isPoly(c.anion) || isPoly(c.cation)), rng), rng, lang, es), metals,
   joinSplit: ridge('joinSplit'), replace: ridge('replace'), burn: ridge('burn'), units: ridge('units'),

@@ -31,14 +31,17 @@ const ready = (page: Page) => page.waitForTimeout(420); // a new card ignores pr
 async function openStage(page: Page, i: number, tap: (sel: string) => Promise<void>): Promise<void> {
   await tap(`#stage-${i}`);
   await ready(page);
-  await tap('#go'); // the opening scene
-  await ready(page);
   await tap('#go');
 }
 
 async function clearStage(page: Page, hands: Hands, checked: boolean, place: (spin: string) => Promise<void>): Promise<void> {
   const end = Date.now() + STAGE_SECONDS * 1000;
   while (Date.now() < end) {
+    if (await page.locator('#card .talk').count()) { // the world's scene, after the first target
+      await hands.move(0, false);
+      await ready(page);
+      await place('#go');
+    }
     const see = await look(page);
     if (!checked && await page.locator('#next').isVisible()) {
       // It got here by itself. The last card is followed by the results, by itself too.
@@ -79,6 +82,7 @@ test.describe('Electron Heights on a laptop, keyboard, English', () => {
       await page.reload();
       await expect(page.locator('h1')).toHaveText('Electron Stacker');
       await expect(page.locator(`#stage-${i}`)).toContainText('Best: ');
+      await page.click('#open-cards');
       if (i < 3) await expect(page.locator('.table')).toContainText(`5 of ${TENANTS.length} elements`);
       expect(errors).toEqual([]);
     });

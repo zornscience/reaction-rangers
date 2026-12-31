@@ -64,7 +64,7 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
   readonly drawMenu = drawRidgeScene;
 
   protected open(stage: RidgeStage, size: { w: number; h: number }, speed: number): void {
-    this.run = new Attempt(stage, pickEquations(stage, Math.random));
+    this.run = new Attempt(stage, pickEquations(stage, this.rng));
     this.shell.canvas.setAttribute('aria-label', this.h.arena);
     $('[data-pad=jump]').setAttribute('aria-label', this.h.lay);
     for (const side of ['left', 'right'] as const) $(`[data-pad=${side}]`).setAttribute('aria-label', this.h[side]);
@@ -250,7 +250,7 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
        <div class="why"><p class="${right ? 'ahead' : 'behind'}">${fill(right ? h.typeRight : h.typeWrong, { n: BONUS, t: h.types[type], w: h.types[picked] })}</p><p>${explainType(eq, picked, shell.lang())}</p></div>
        <p>${fill(early ? h.early : h.late, { n: BONUS })}</p>
        ${shell.gainHtml(run!, this.ticks, xp + bonus)}
-       <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
+       <div class="row">${shell.button('next', this.onward(h.next), 'main')}</div>`,
       { next: go }, { tone: 'good', auto: go },
     );
   }

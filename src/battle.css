@@ -116,3 +116,86 @@ summary { cursor: pointer; padding: 10px 0; font: 400 1.2rem/1.2 var(--pix); col
   .answer { min-height: 44px; font-size: 1.15rem; padding-block: 3px; }
   .battle ~ #arena #plan { max-width: 54%; font-size: 1.1rem; top: 6px; padding-block: 4px 6px; }
 }
+
+/* Ways to play that need no choice of a stage: Quick Play, the Daily Reaction and the class battle */
+.modes { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 14px 18px; padding-top: 24px; }
+.modes .btn { display: grid; align-content: center; gap: 3px; width: 100%; min-height: 84px; white-space: normal; text-align: left; line-height: 1.05; font-size: 1.75rem; padding: 10px 18px 12px; }
+.modes .btn span { font-size: 1.15rem; color: var(--soft); }
+.modes .btn.main span { color: #4a3208; }
+.mode { display: grid; gap: 12px; }
+.modes .btn.small { display: block; min-height: 44px; font-size: 1.15rem; padding: 8px 14px 10px; }
+.modes .small b { font-weight: 400; color: var(--gold); }
+.links { display: flex; flex-wrap: wrap; gap: 14px 16px; padding-top: 20px; }
+.places { padding-top: 30px; }
+.places p { max-width: 70ch; margin-top: 4px; }
+.places + .worlds { padding-top: 16px; }
+
+/* Screens of the menu */
+.page { display: grid; gap: 22px; justify-items: start; padding-block: 20px 44px; }
+.page > * { width: 100%; }
+.page > .btn { width: auto; }
+.page p { max-width: 70ch; }
+.page h3 { margin: 0 0 6px; font: 400 1.5rem/1.05 var(--pix); color: var(--gold); }
+.weakest { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 12px 16px; background: var(--well); border: 3px solid var(--ink); }
+.skill-map { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.skill-map li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 3px solid var(--ink); font: 400 1.2rem/1.1 var(--pix); }
+.skill-map .btn { min-height: 44px; font-size: 1.15rem; padding: 4px 11px 6px; }
+.state { justify-self: end; padding: 2px 8px 4px; font: 400 1.05rem/1.05 var(--pix); color: var(--soft); border: 2px dashed #6d74bd; }
+.state.shaky { color: #241503; background: #ffc98a; border: 2px solid var(--ink); }
+.state.solid { color: #06281a; background: var(--good); border: 2px solid var(--ink); }
+.tabs { display: flex; flex-wrap: wrap; gap: 12px; }
+.tabs .btn, .picks .btn { min-height: 44px; font-size: 1.2rem; padding: 6px 13px 8px; }
+.tabs [aria-pressed=true], .picks [aria-pressed=true] { color: #241503; --face: var(--gold); --hi: var(--gold-hi); --lo: var(--gold-lo); }
+.picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 3px; }
+.picks .btn { white-space: normal; line-height: 1; padding-inline: 8px; }
+.page .manifest { max-height: none; }
+.true-facts ul { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 26px; margin-top: 10px; }
+.true-facts li { padding-left: 12px; border-left: 4px solid var(--gold); }
+.model { image-rendering: pixelated; justify-self: center; }
+.closet > .model { display: block; margin: 10px 0 14px; padding: 8px 14px; background: linear-gradient(#273f62, #182b49); border: 3px solid var(--ink); box-sizing: content-box; }
+.closet .swatches { grid-template-columns: repeat(4, 1fr); }
+.swatch span { display: grid; gap: 2px; }
+.swatch small { font-size: .95rem; }
+.partner .fitting { grid-template-columns: 140px minmax(0, 420px); margin-top: 10px; }
+.partner .model { padding: 6px 16px 0; background: linear-gradient(#273f62, #182b49); border: 3px solid var(--ink); box-sizing: content-box; }
+.parts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.parts .btn { white-space: normal; font-size: 1.2rem; line-height: 1; }
+#partner-on { grid-column: 1 / -1; }
+
+/* What end cards say after the score */
+.nudge { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: var(--well); border: 3px solid var(--ink); font: 400 1.25rem/1.15 var(--pix); }
+.nudge img { flex: none; image-rendering: pixelated; }
+.nudge > div { display: grid; gap: 5px; }
+.nudge b { font-weight: 400; color: var(--gold); }
+.nudge .fresh { justify-self: start; }
+.quip { font-size: 1.02rem; color: #fff; }
+.quip b { font: 400 1.15rem/1 var(--pix); color: var(--gold); }
+.quip.who-gremlin b { color: #d7a6ff; }
+.fact { padding: 8px 12px; background: var(--well); border-left: 5px solid var(--gold); font-size: 1rem; line-height: 1.4; }
+.fact b { font: 400 1.15rem/1 var(--pix); color: var(--gold); }
+.squares { font-size: 2.6rem; line-height: 1.1; letter-spacing: .12em; }
+.code.share { font-size: 1.25rem; letter-spacing: 0; text-transform: none; }
+.enter textarea.as-typed { text-transform: none; }
+
+/* The first atom, step by step */
+#arena #plan.coach { top: 3%; bottom: auto; display: grid; gap: 6px; justify-items: center; }
+
+@media (max-width: 1000px) {
+  .skill-map { grid-template-columns: 1fr 1fr; }
+  .closet .swatches { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  /* Three buttons or more share two columns, so the card above them keeps its room. */
+  #card .row:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #card .row:has(> :nth-child(3)) .btn { white-space: normal; padding-inline: 8px; font-size: 1.25rem; line-height: 1; }
+  .modes { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 18px; }
+  .modes .btn { min-height: 66px; font-size: 1.6rem; }
+  .links .btn { flex: 1 1 auto; font-size: 1.2rem; padding-inline: 12px; }
+  .hero .scene { height: 150px; }
+  .hero-text { padding-block: 12px 18px; }
+  .skill-map, .true-facts ul { grid-template-columns: minmax(0, 1fr); }
+  .picks { grid-template-columns: 1fr 1fr; }
+  .partner .fitting { grid-template-columns: 134px minmax(0, 1fr); }
+  .parts { grid-template-columns: minmax(0, 1fr); }
+  .squares { font-size: 2.1rem; }
+}

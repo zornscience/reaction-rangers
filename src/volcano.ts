@@ -45,7 +45,7 @@ export class VolcanoGame extends SorterGame<EnergyStage, EnergyCard, (typeof VOL
   readonly drawMenu = (ctx: Ctx, w: number, h: number, look: Pick<Look, 'coat' | 'goggles'>): void => drawVolcanoScene(ctx, w, h, look);
 
   protected pick(stage: EnergyStage): EnergyTray[] {
-    return pickEnergy(stage, Math.random);
+    return pickEnergy(stage, this.rng);
   }
 
   /** A stage asks more than one kind of question, so the gates decide the words. */

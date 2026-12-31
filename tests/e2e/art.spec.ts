@@ -34,6 +34,7 @@ test('legacy eyewear selections cannot change the new portrait', async ({ page }
   await page.goto('?lang=en');
   await page.evaluate(() => localStorage.setItem('reaction-rangers.save.v1', JSON.stringify({ xp: 5000, coat: 'white', goggles: 'red' })));
   await page.reload();
+  await page.click('#open-locker');
   await expect(page.locator('#coat-white')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[id^="goggles-"]')).toHaveCount(0);
   const portrait = () => page.locator('#portrait').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
@@ -43,6 +44,7 @@ test('legacy eyewear selections cannot change the new portrait', async ({ page }
     localStorage.setItem('reaction-rangers.save.v1', JSON.stringify({ ...data, goggles: 'cyan' }));
   });
   await page.reload();
+  await page.click('#open-locker');
   await expect(page.locator('#coat-white')).toHaveAttribute('aria-pressed', 'true');
   expect(await portrait()).toBe(before);
   await page.locator('#coat-gold').click();

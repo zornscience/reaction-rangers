@@ -14,6 +14,7 @@ import { drawMiner, type MinerLook } from './minerArt.ts';
 import type { MinerSim } from './minerSim.ts';
 import { molarMass } from './moles.ts';
 import type { AnyStageId } from './registry.ts';
+import type { Solo } from './rounds.ts';
 import type { SimInput } from './sim.ts';
 import {
   BAY_SOLUTES, BAY_STAGES, BAY_THINGS, CURVES, EVERYDAY, SOLUTES, SORT_BAY_STAGES, pickBayTrays, pickSolutions,
@@ -57,9 +58,9 @@ export class BayMiner extends MinerGame<MineBayStage, SolutionTask, BayMineWords
     else super.brief(i);
   }
 
-  protected override start(i: number): void {
+  protected override start(i: number, solo: Solo | null = null): void {
     this.partner.leave();
-    super.start(i);
+    super.start(i, solo);
   }
 
   collection = (): ReturnType<World['collection']> => shelf(this.shell);
@@ -130,9 +131,9 @@ export class BaySorter extends SorterGame<SortBayStage, BayCard, BaySortWords> {
     else this.partner.brief(i);
   }
 
-  protected override start(i: number): void {
+  protected override start(i: number, solo: Solo | null = null): void {
     this.partner.leave();
-    super.start(i);
+    super.start(i, solo);
   }
 
   collection = (): ReturnType<World['collection']> => shelf(this.shell);
@@ -144,7 +145,7 @@ export class BaySorter extends SorterGame<SortBayStage, BayCard, BaySortWords> {
   }
 
   protected pick(stage: SortBayStage): BayTray[] {
-    return pickBayTrays(stage, Math.random);
+    return pickBayTrays(stage, this.rng);
   }
 
   protected override targetLine(): string {
@@ -261,6 +262,10 @@ export class BayGame implements World {
 
   enter(stage: number): void {
     this.miner.enter(stage);
+  }
+
+  round(stage: number, solo: Solo): void {
+    (sorted(stage) ? this.sorter : this.miner).round(stage, solo);
   }
 
   scene(then: () => void, focus: string): void {
