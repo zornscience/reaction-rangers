@@ -44,6 +44,7 @@ The menu opens with four ways in. None of them needs a login, a server or the ne
 - **Daily Reaction:** five rounds from five worlds, the same for everybody on one date. A wrong question gets one second try. The result is a line of squares to copy, with no answers in it. The first result of a day stands, a half-finished day is kept until midnight, and a missed day costs nothing.
 - **Class battle:** two halves of a room take turns at one screen and repair one machine together. There are no hearts, and it saves nothing on the teacher's device.
 - **Challenge a friend:** after a full Quick Play, a link (`?c=`) holds the rounds and the score, and nothing about who played. Without a link, the same code can be typed under Topics.
+- **Practice link for a class:** at the bottom of the menu, or at `?teach`, a teacher picks any of the 36 skills and copies a link (`?set=`). It opens eight rounds on those skills, also for somebody who never played them. Eight skills or fewer all come up in every full run, and "One more" goes on through a longer list. Each student gets different questions. The link holds the skills and two check characters, nothing about the teacher or the student, and no result goes back to the teacher. The same code can be typed under Topics. The code is in `src/assigned.ts`, the words in `src/teacherStrings.ts`.
 - **Fix my misses** is a short run on what was just missed. It is offered after Quick Play, warm-ups and lost boss fights.
 - **Skill map:** each of the 36 stages is New, Shaky or Solid, with a Practice button. Solid means four right answers or two stars, at most one recent mistake, and practice in the last three weeks. The map is for the student and not a grade.
 
@@ -76,7 +77,7 @@ The menu, the cards, the locker and the skill map are separate screens (`src/pag
 | Pick an answer | 1 to 4 | Tap it |
 | Walk, and fire at a console | Arrow keys, then Space | Arrow buttons, then the yellow button |
 
-The questions come from `src/quick.ts`, one kind or more for each of the 36 stages, built from the same data and explanations as the stage. The rules are in `src/battle.ts`, the machines in `src/battleArt.ts`, the scenes in `src/story.ts` and the codes in `src/saveCode.ts`. The order of stages, machines and cards is part of the code format: a test fails if it changes, and then the format needs a new version number.
+The questions come from `src/quick.ts`, one kind or more for each of the 36 stages, built from the same data and explanations as the stage. The rules are in `src/battle.ts`, the machines in `src/battleArt.ts`, the scenes in `src/story.ts` and the codes in `src/saveCode.ts`. The order of stages, machines and cards is part of the code format, and the order of stages is part of every practice link: a test fails if it changes, and then the format needs a new version number.
 
 ## Music
 

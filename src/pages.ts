@@ -10,7 +10,9 @@ import { factFor } from './facts.ts';
 import { partnerImage } from './partner.ts';
 import type { Progress, Save } from './progress.ts';
 import { WORLDS, type AnyStageId, type WorldId } from './registry.ts';
+import { BUILDS } from './rounds.ts';
 import { capital, fill } from './strings.ts';
+import { SKILL_NOTES, TEACHER } from './teacherStrings.ts';
 
 export interface Names {
   lang: Lang;
@@ -59,6 +61,19 @@ export function skillPage(save: Save, names: Names): string {
       const state = skillOf(save, s);
       return `<li><span>${names.stage(s)}</span><span class="state ${state}">${w.state[state]}</span>${btn(`skill-${s}`, w.practice, '', `aria-label="${fill(w.practiceOf, { x: names.stage(s) })}"`)}</li>`;
     }).join('')}</ul></section>`).join('')}</div>`;
+}
+
+// The teacher's page -------------------------------------------------------------------------
+
+/** All 36 skills as switches, with the link below them. The page fills in the link as skills are picked. */
+export function teachPage(picked: readonly AnyStageId[], names: Names): string {
+  const w = TEACHER[names.lang];
+  const skill = (s: AnyStageId): string =>
+    `<li><button type="button" class="btn" id="teach-${s}" aria-pressed="${picked.includes(s)}"><b>${names.stage(s)}</b><span>${SKILL_NOTES[s][names.lang]}${BUILDS.has(s) ? '' : ` <i>(${w.askOnly})</i>`}</span></button></li>`;
+  return `<h2 id="page-h">${w.title}</h2><p>${w.intro}</p><p>${w.privacy}</p><p class="how">${w.askNote}</p>
+    <div class="skill-map teach">${WORLDS.map((world) => `<section><div class="teach-head"><h3>${names.world(world)}</h3>${btn(`all-${world}`, w.all, '', `aria-label="${fill(w.allOf, { x: names.world(world) })}"`)}</div><ul>${stagesOf(world).map(skill).join('')}</ul></section>`).join('')}</div>
+    <section class="teach-link" aria-label="${w.linkLabel}"><p id="teach-count" aria-live="polite"></p><p class="code share" id="share" hidden></p>
+      <div class="row">${btn('copy', '', 'main')}${btn('try-link', w.tryIt)}${btn('clear', w.clear)}</div></section>`;
 }
 
 // The closet and the partner -------------------------------------------------------------------

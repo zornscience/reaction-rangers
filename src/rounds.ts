@@ -43,7 +43,7 @@ export type Mark = 'g' | 'y' | 'r';
 
 export const QUICK_ROUNDS = 8;
 export const DAILY_ROUNDS = 5;
-const QUICK: readonly Round['kind'][] = ['build', 'ask', 'ask', 'build', 'ask', 'ask', 'build', 'ask'];
+export const QUICK: readonly Round['kind'][] = ['build', 'ask', 'ask', 'build', 'ask', 'ask', 'build', 'ask'];
 const DAILY: readonly Round['kind'][] = ['ask', 'build', 'ask', 'build', 'ask'];
 
 /** Mix two whole numbers into a new seed. */

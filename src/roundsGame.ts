@@ -2,6 +2,7 @@
 // challenge, Fix my misses and practice for one skill. Each round is a small
 // build in its own world or one question. A miss costs nothing and comes back.
 
+import { assignedPlan } from './assigned.ts';
 import { today } from './battle.ts';
 import type { BattleGame } from './battleGame.ts';
 import { CASUAL } from './casualStrings.ts';
@@ -16,6 +17,7 @@ import {
 } from './rounds.ts';
 import { seeded } from './sim.ts';
 import { fill } from './strings.ts';
+import { SKILL_NOTES, TEACHER } from './teacherStrings.ts';
 import { $, controlsHtml, type CardButtons, type Shell } from './world.ts';
 
 export type Mode = 'quick' | 'daily' | 'challenge' | 'fix' | 'skill';
@@ -26,6 +28,7 @@ export interface Host {
   clearArena(): void;
   skillMap(focus: string): void;
   goalOf(stage: AnyStageId): { name: string; goal: string; rules: string[] };
+  switchLang(): void;
 }
 
 /** The day as students write it, such as Dec 31 or 31 dic. */
@@ -33,7 +36,19 @@ export const dayName = (day: number, lang: 'en' | 'es'): string =>
   new Date(day * 86_400_000).toLocaleDateString(lang === 'es' ? 'es-MX' : 'en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** The address of the game, without anything after it. Empty where the page has no address to share. */
-const address = (): string => (/^https?:$/.test(location.protocol) ? location.origin + location.pathname : '');
+export const address = (): string => (/^https?:$/.test(location.protocol) ? location.origin + location.pathname : '');
+
+/** Without clipboard access the text is selected, ready to copy by hand. */
+export function copyText(text: string, source: string, button: string, copied: string, say: (text: string) => void): void {
+  const pick = (): void => void getSelection()?.selectAllChildren($(source));
+  const done = (): void => {
+    const node = document.querySelector(button);
+    if (node) node.textContent = copied;
+    say(copied);
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, pick);
+  else pick();
+}
 
 export class RoundsGame {
   mode: Mode = 'quick';
@@ -52,6 +67,9 @@ export class RoundsGame {
   private xp = 0;
   private rival: Challenge | null = null;
   private skill: AnyStageId | null = null;
+  /** The skills of a teacher's link while its runs are played, and how often each one came up. */
+  private assigned: readonly AnyStageId[] | null = null;
+  private dealt = new Map<AnyStageId, number>();
   private shell: Shell;
   private battle: BattleGame;
   private host: Host;
@@ -72,6 +90,20 @@ export class RoundsGame {
     const { data } = this.shell.progress;
     const seed = challengeSeed(Math.random);
     this.begin('quick', quickPlan(data, data.topics, seed), seed);
+  }
+
+  /** The skills of a teacher's link, whether or not they were played before. */
+  assign(stages: readonly AnyStageId[]): void {
+    this.assigned = stages;
+    this.dealt.clear();
+    this.more();
+  }
+
+  /** One more run of the same kind: of the teacher's skills if a link brought the student here. */
+  private more(): void {
+    if (!this.assigned) return this.quick();
+    const seed = challengeSeed(Math.random);
+    this.begin('quick', assignedPlan(this.assigned, this.shell.progress.data.misses, seed, this.dealt), seed);
   }
 
   fix(stages: readonly AnyStageId[]): void {
@@ -171,6 +203,7 @@ export class RoundsGame {
     }
     if (this.mode === 'daily') this.markDaily(round, ok, clean);
     else if (!round.again) {
+      this.dealt.set(stage, (this.dealt.get(stage) ?? 0) + 1);
       if (clean) {
         this.right += 1;
         this.streak += 1;
@@ -206,6 +239,7 @@ export class RoundsGame {
   }
 
   private home(): void {
+    this.assigned = null;
     if (this.mode === 'skill') this.host.skillMap(`#skill-${this.skill}`);
     else this.shell.showHome(this.mode === 'daily' ? '#daily' : '#quick');
   }
@@ -236,11 +270,11 @@ export class RoundsGame {
     };
     // A practice round for misses offers the misses again first. Everything else offers one more.
     if (mode === 'fix' && misses.length) add('misses', w.fix, () => this.fix(misses));
-    add('again', w.oneMore, () => (mode === 'skill' ? this.practice(this.skill!) : this.quick()));
+    add('again', w.oneMore, () => (mode === 'skill' ? this.practice(this.skill!) : this.more()));
     if (mode !== 'fix' && misses.length) add('misses', w.fix, () => this.fix(misses));
     if (mode === 'quick' && !stopped) add('dare', w.challenge, () => this.dare());
 
-    let title = w.quickDone;
+    let title = this.assigned ? TEACHER[shell.lang()].from : w.quickDone;
     let score = `<p class="bigtime">${fill(w.inARow, { n: this.longest })}</p><p class="lead">${fill(w.firstTime, { n: this.right, m: scored })}</p>`;
     if (mode === 'quick' && this.longest > 0) score += `<p class="${longer ? 'ahead' : ''}">${longer ? w.newBest : fill(w.best, { n: data.quickBest })}</p>`;
     if (mode === 'fix') [title, score] = [w.fixDone, `<p class="bigtime">${this.right}/${scored}</p><p class="lead">${fill(w.fixScore, { n: this.right, m: scored })}</p>`];
@@ -296,7 +330,7 @@ export class RoundsGame {
     shell.showCard(
       `<h2 id="card-title">${w.challengeTitle}</h2><p>${fill(w.challengeNote, { m: rounds.length })}</p><p class="code share" id="share">${link}</p>
        <div class="row">${shell.button('copy', w.copyLink, 'main')}${shell.button('again', w.oneMore)}${shell.button('quit', shell.s().home)}</div>`,
-      { copy: () => this.copy(link, '#share', '#copy'), again: () => this.quick(), quit }, { escape: quit },
+      { copy: () => this.copy(link, '#share', '#copy'), again: () => this.more(), quit }, { escape: quit },
     );
   }
 
@@ -311,15 +345,25 @@ export class RoundsGame {
     );
   }
 
-  /** Without clipboard access the text is selected, ready to copy by hand. */
-  private copy(text: string, source: string, button: string): void {
-    const pick = (): void => void getSelection()?.selectAllChildren($(source));
-    const done = (): void => {
-      const node = document.querySelector(button);
-      if (node) node.textContent = this.w.copied;
-      this.shell.say(this.w.copied);
+  /** The skills of a teacher's link, before the first round. */
+  inviteAssigned(stages: readonly AnyStageId[]): void {
+    const { shell } = this;
+    const lang = shell.lang();
+    const w = TEACHER[lang];
+    const quit = (): void => shell.showHome('#assigned');
+    const other = (): void => {
+      this.host.switchLang();
+      this.inviteAssigned(stages);
     };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, pick);
-    else pick();
+    shell.showCard(
+      `${shell.withLouie(w.from, 'bark', true)}<p class="lead">${w.about}</p>
+       <ul class="rules skills-in">${stages.map((s) => `<li>${shell.stageName(s)} <small>${SKILL_NOTES[s][lang]}</small></li>`).join('')}</ul><p>${w.stays}</p>
+       <div class="row">${shell.button('go', shell.s().start, 'main')}${shell.button('other-lang', w.otherLang)}${shell.button('quit', shell.s().home)}</div>`,
+      { go: () => this.assign(stages), 'other-lang': other, quit }, { escape: quit },
+    );
+  }
+
+  private copy(text: string, source: string, button: string): void {
+    copyText(text, source, button, this.w.copied, (said) => this.shell.say(said));
   }
 }
