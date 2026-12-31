@@ -32,8 +32,8 @@ const ELEMENT: Record<string, Fact> = {
   Sc: ['Mendeleev predicted scandium years before anybody found it. He had left a gap for it in his table.', 'Mendeléyev predijo el escandio años antes de que alguien lo encontrara. Le había dejado un hueco en su tabla.'],
   Ti: ['Living bone bonds to titanium, so it is used for dental implants and artificial hips.', 'El hueso vivo se une al titanio, por eso se usa en implantes dentales y prótesis de cadera.'],
   V: ['Vanadium is named after a Norse goddess of beauty, because its compounds come in so many colors.', 'El vanadio lleva el nombre de una diosa nórdica de la belleza, porque sus compuestos tienen muchos colores.'],
-  Mn: ['Lumps rich in manganese lie on the deep ocean floor. They grow only a few millimeters in a million years.', 'En el fondo del océano hay bolas ricas en manganeso. Crecen solo unos milímetros en un millón de años.'],
-  Fe: ['The iron in your blood was made inside stars that died long before the Sun existed.', 'El hierro de tu sangre se formó en estrellas que murieron mucho antes de que existiera el Sol.'],
+  Mn: ['Lumps rich in manganese lie on the deep ocean floor. Most grow only a few millimeters in a million years.', 'En el fondo del océano hay bolas ricas en manganeso. La mayoría crece solo unos milímetros en un millón de años.'],
+  Fe: ['The iron in your blood was made by stars that exploded long before the Sun existed.', 'El hierro de tu sangre se formó en estrellas que explotaron mucho antes de que existiera el Sol.'],
   Co: ['Cobalt is named after goblins. German miners blamed kobolds for ore that gave off poisonous fumes.', 'El cobalto lleva el nombre de unos duendes. Los mineros alemanes culpaban a los kobolds de un mineral que soltaba humo venenoso.'],
   Ni: ['Nickel is named after a mischievous spirit. Miners blamed it for ore that looked like copper but held none.', 'El níquel lleva el nombre de un espíritu travieso. Los mineros lo culpaban de un mineral que parecía cobre y no lo era.'],
   Cu: ['An octopus has blue blood, because it carries oxygen with copper instead of iron.', 'El pulpo tiene sangre azul, porque transporta el oxígeno con cobre en lugar de hierro.'],
@@ -50,12 +50,12 @@ const ELEMENT: Record<string, Fact> = {
   In: ['The clear layer that senses your finger on most touch screens contains indium.', 'La capa transparente que detecta tu dedo en casi todas las pantallas táctiles contiene indio.'],
   Sn: ['A bar of tin crackles when you bend it. It is called the tin cry.', 'Una barra de estaño cruje al doblarla. Se le llama el grito del estaño.'],
   Sb: ['Antimony was mixed into the metal letters of old printing presses to make them hard and sharp.', 'El antimonio se mezclaba en las letras de metal de las imprentas antiguas para que quedaran duras y nítidas.'],
-  Te: ['People who take in even a tiny amount of tellurium smell of garlic for days.', 'Quien absorbe aunque sea un poco de telurio huele a ajo durante días.'],
+  Te: ['People who take in even a tiny amount of tellurium can smell of garlic for days.', 'Quien absorbe aunque sea un poco de telurio puede oler a ajo durante días.'],
   I: ['Warm some iodine crystals and you get a purple gas.', 'Si calientas cristales de yodo, obtienes un gas morado.'],
   Xe: ['Some spacecraft run on xenon. Their engines push out charged xenon atoms.', 'Algunas naves espaciales funcionan con xenón. Sus motores expulsan átomos de xenón con carga.'],
   Cs: ['The second is defined by cesium atoms: 9,192,631,770 cycles of the radiation they absorb.', 'El segundo se define con átomos de cesio: 9 192 631 770 ciclos de la radiación que absorben.'],
   Ba: ['The green in many fireworks comes from barium.', 'El verde de muchos fuegos artificiales viene del bario.'],
-  Hg: ['Mercury is so dense that a coin floats on it.', 'El mercurio es tan denso que una moneda flota en él.'],
+  Hg: ['Mercury is so dense that a chunk of iron floats on it.', 'El mercurio es tan denso que un trozo de hierro flota en él.'],
   Pb: ['There is no lead in a pencil lead, and there never was. It is graphite and clay.', 'La mina de un lápiz no tiene plomo y nunca lo tuvo. Es grafito con arcilla.'],
 };
 
@@ -66,7 +66,7 @@ const ISOTOPE: Record<string, Fact> = {
 };
 
 const COMPOUND: Record<string, Fact> = {
-  NaCl: ['Table salt is a metal that explodes in water joined to a poisonous gas. Together they go on your fries.', 'La sal de mesa es un metal que explota en agua unido a un gas venenoso. Juntos van en tus papas.'],
+  NaCl: ['Table salt is a metal that can explode in water joined to a poisonous gas. Together they go on your fries.', 'La sal de mesa es un metal que puede explotar en agua unido a un gas venenoso. Juntos van en tus papas.'],
   KCl: ['Potassium chloride tastes salty too, so it is the main part of many salt substitutes.', 'El cloruro de potasio también sabe salado, por eso es la base de muchos sustitutos de sal.'],
   NaF: ['Sodium fluoride is in many toothpastes. Fluoride helps teeth resist acid.', 'El fluoruro de sodio está en muchas pastas de dientes. El fluoruro ayuda a que los dientes resistan el ácido.'],
   SnF2: ['Tin(II) fluoride is in some toothpastes, under its old name, stannous fluoride.', 'El fluoruro de estaño(II) está en algunas pastas de dientes con su nombre antiguo, fluoruro estanoso.'],
@@ -75,7 +75,7 @@ const COMPOUND: Record<string, Fact> = {
   CaO: ['Hot calcium oxide shines so brightly that theaters lit their stages with it. That was the limelight.', 'El óxido de calcio muy caliente brilla tanto que los teatros iluminaban sus escenarios con él.'],
   CaF2: ['Some crystals of calcium fluoride glow under ultraviolet light. Fluorescence is named after this mineral, fluorite.', 'Algunos cristales de fluoruro de calcio brillan con luz ultravioleta. La fluorescencia se llama así por este mineral, la fluorita.'],
   BaSO4: ['Patients drink barium sulfate before some X-rays. It is safe because it barely dissolves.', 'Hay pacientes que beben sulfato de bario antes de una radiografía. Es seguro porque casi no se disuelve.'],
-  CaCO3: ['Chalk, marble, eggshells and pearls are all mostly calcium carbonate.', 'La caliza, el mármol, el cascarón de huevo y las perlas son sobre todo carbonato de calcio.'],
+  CaCO3: ['Limestone, marble, eggshells and pearls are all mostly calcium carbonate.', 'La caliza, el mármol, el cascarón de huevo y las perlas son sobre todo carbonato de calcio.'],
   CaSO4: ['The walls of many houses are full of calcium sulfate. With water in its crystals it is called gypsum.', 'Las paredes de muchas casas llevan sulfato de calcio. Con agua en sus cristales se llama yeso.'],
   MgSO4: ['Epsom salt is magnesium sulfate with water in its crystals. Epsom is a town in England.', 'La sal de Epsom es sulfato de magnesio con agua en sus cristales. Epsom es un pueblo de Inglaterra.'],
   NaOH: ['Traditional pretzels get their brown crust from a dip in sodium hydroxide, the base in drain cleaner.', 'Los pretzels tradicionales deben su corteza café a un baño de hidróxido de sodio, la base de los destapacaños.'],
@@ -96,7 +96,7 @@ const COMPOUND: Record<string, Fact> = {
   AgNO3: ['Silver nitrate stains skin black, and only new skin gets rid of it.', 'El nitrato de plata mancha la piel de negro, y la mancha solo se va cuando la piel se renueva.'],
   Ag2S: ['The black tarnish on old silver spoons is silver sulfide.', 'Lo negro de las cucharas viejas de plata es sulfuro de plata.'],
   ZnO: ['The white stripe on a lifeguard’s nose is zinc oxide. It blocks ultraviolet light.', 'La franja blanca en la nariz de los salvavidas es óxido de zinc. Bloquea la luz ultravioleta.'],
-  ZnS: ['Zinc sulfide with a trace of copper glows in the dark.', 'El sulfuro de zinc con un poquito de cobre brilla en la oscuridad.'],
+  ZnS: ['Zinc sulfide with a trace of copper keeps glowing after the lights go out.', 'El sulfuro de zinc con un poquito de cobre sigue brillando después de apagar la luz.'],
   Fe2O3: ['Mars looks red because its dust is full of iron oxides, the family that rust belongs to.', 'Marte se ve rojo porque su polvo está lleno de óxidos de hierro, la familia de la herrumbre.'],
   FeS: ['The green ring around the yolk of an overcooked egg is iron(II) sulfide.', 'El anillo verde alrededor de la yema de un huevo demasiado cocido es sulfuro de hierro(II).'],
   FeCl3: ['Iron(III) chloride eats copper, so it is used to etch circuit boards.', 'El cloruro de hierro(III) se come el cobre, por eso se usa para grabar circuitos.'],
@@ -122,9 +122,9 @@ const COMPOUND: Record<string, Fact> = {
   CH2O: ['Formaldehyde drifts through space. Astronomers have found it in clouds between the stars.', 'El formaldehído flota en el espacio. Los astrónomos lo han encontrado en nubes entre las estrellas.'],
   C6H12O6: ['Your brain uses about 120 grams of glucose a day.', 'Tu cerebro usa unos 120 gramos de glucosa al día.'],
   CH3COOH: ['Pure acetic acid, the acid in vinegar, freezes at about 17 °C. Chemists call it glacial.', 'El ácido acético puro, el del vinagre, se congela a unos 17 °C. En química se le llama glacial.'],
-  H2CO3: ['Part of the bite of a soda is not the bubbles. It is carbonic acid.', 'Parte del cosquilleo de un refresco no son las burbujas. Es el ácido carbónico.'],
+  H2CO3: ['Most of the bite of a soda is not the bubbles. It is carbonic acid.', 'La mayor parte del cosquilleo de un refresco no son las burbujas. Es el ácido carbónico.'],
   H3PO4: ['Phosphoric acid gives cola its sharp taste.', 'El ácido fosfórico le da a la cola su sabor ácido.'],
-  H2SO4: ['The clouds of Venus are made mostly of sulfuric acid.', 'Las nubes de Venus están hechas sobre todo de ácido sulfúrico.'],
+  H2SO4: ['The clouds of Venus are full of sulfuric acid.', 'Las nubes de Venus están llenas de ácido sulfúrico.'],
   HNO3: ['Nitric acid turns skin yellow, because it reacts with the proteins in it.', 'El ácido nítrico pone la piel amarilla, porque reacciona con sus proteínas.'],
 };
 
