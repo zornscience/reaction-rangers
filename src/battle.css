@@ -162,6 +162,31 @@ summary { cursor: pointer; padding: 10px 0; font: 400 1.2rem/1.2 var(--pix); col
 .parts .btn { white-space: normal; font-size: 1.2rem; line-height: 1; }
 #partner-on { grid-column: 1 / -1; }
 
+/* The teacher's page: skills as switches, and the link that stays in reach below them */
+.teach li { display: block; padding: 0; border: 0; margin-top: 12px; }
+.teach li .btn { display: grid; gap: 2px; width: 100%; min-height: 58px; padding: 8px 14px 10px; text-align: left; white-space: normal; line-height: 1.05; }
+.teach li b { font-weight: 400; font-size: 1.35rem; }
+.teach li span { font: 400 .95rem/1.25 var(--font); color: var(--soft); }
+.teach li i { font-style: normal; }
+.teach-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-right: 3px; }
+.teach-head h3 { margin: 0; }
+.teach-head .btn { flex: none; }
+.teach [aria-pressed=true] { color: #241503; --face: var(--gold); --hi: var(--gold-hi); --lo: var(--gold-lo); }
+.teach [aria-pressed=true] span { color: #4a3208; }
+.teach-link { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 10px; padding: 14px 16px 16px; background: var(--panel); border: 3px solid var(--ink); border-top: 4px solid var(--gold); }
+.teach-link .code { padding: 7px 12px; }
+@media (min-width: 641px) {
+  .teach-link { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; padding-block: 10px 12px; }
+  .teach-link p { grid-column: 1; max-width: none; }
+  .teach-link .row { grid-area: 1 / 2 / span 2; }
+}
+/* On a short screen it would cover the skills, so it waits below them. */
+@media (max-height: 600px) { .teach-link { position: static; } }
+.teach-link .btn:disabled { opacity: .5; }
+.skills-in small { font: 400 .95rem/1.2 var(--font); color: var(--soft); }
+#open-teach { white-space: normal; text-align: left; line-height: 1.05; }
+#assigned { grid-column: 1 / -1; }
+
 /* What end cards say after the score */
 .nudge { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: var(--well); border: 3px solid var(--ink); font: 400 1.25rem/1.15 var(--pix); }
 .nudge img { flex: none; image-rendering: pixelated; }
@@ -198,4 +223,9 @@ summary { cursor: pointer; padding: 10px 0; font: 400 1.2rem/1.2 var(--pix); col
   .partner .fitting { grid-template-columns: 134px minmax(0, 1fr); }
   .parts { grid-template-columns: minmax(0, 1fr); }
   .squares { font-size: 2.1rem; }
+  .teach-link { gap: 8px; padding: 9px 11px 12px; }
+  .teach-link p { font-size: .92rem; line-height: 1.3; }
+  .teach-link .code { font-size: 1.05rem; }
+  .teach-link .row { gap: 12px; }
+  .teach-link .btn { flex: 1 1 auto; padding-inline: 10px; font-size: 1.2rem; }
 }

@@ -4,7 +4,8 @@ import { BURST_SECONDS, PARTICLE_COLORS, drawArena, drawMenuScene, drawPortrait,
 import { atomCall } from './calls.ts';
 import { BARK_WAIT, CARD_WAIT, GOLD_PITCH, Sfx } from './audio.ts';
 import { FIRST_TICK, tickGap } from './judge.ts';
-import { ALL_STAGES, isRestored, today, needsTuneUp, restoredWorlds, worldOf } from './battle.ts';
+import { assignedCode, readAssigned } from './assigned.ts';
+import { ALL_STAGES, isRestored, today, needsTuneUp, restoredWorlds, stagesOf, worldOf } from './battle.ts';
 import { MACHINE, drawMachine, drawStory } from './battleArt.ts';
 import { BattleGame, DAILY_BONUS } from './battleGame.ts';
 import { BayGame } from './bay.ts';
@@ -27,19 +28,20 @@ import { DT, FixedStepClock } from './loop.ts';
 import { LOUIE_FOLLOW_GAP, LOUIE_SIZE, Louie, wearLouie } from './louie.ts';
 import { Music, TRACKS, type Track } from './music.ts';
 import { ALL_FORMS, COATS_BY_LEVEL, Progress, levelFor, xpFor, type Gear } from './progress.ts';
-import { PARTNER_PARTS, closetHtml, factHtml, factList, nudgeHtml, partnerHtml, picksHtml, quipHtml, skillPage, type Names } from './pages.ts';
+import { PARTNER_PARTS, closetHtml, factHtml, factList, nudgeHtml, partnerHtml, picksHtml, quipHtml, skillPage, teachPage, type Names } from './pages.ts';
 import { QUEST } from './questStrings.ts';
 import { REGISTRY, WORLDS, type AnyStageId, type WorldId } from './registry.ts';
 import { MinesGame } from './mines.ts';
 import { RidgeGame } from './ridge.ts';
 import { squares, DAILY_ROUNDS, QUICK_ROUNDS, readChallenge, type Solo } from './rounds.ts';
-import { RoundsGame } from './roundsGame.ts';
+import { RoundsGame, address, copyText } from './roundsGame.ts';
 import { HEARTS, Run, type Attempt } from './run.ts';
 import { makeCode, mergeCode, readCode } from './saveCode.ts';
 import { PLAYER, Sim, type SimEvent } from './sim.ts';
 import { SparkGame } from './spark.ts';
 import { SCENES, STORY, bossName, milestones, type SceneId } from './story.ts';
 import { STRINGS, capital, fill, formName, recipe, some, tooMany } from './strings.ts';
+import { TEACHER } from './teacherStrings.ts';
 import { VolcanoGame } from './volcano.ts';
 import { askCall, controlsHtml, missionHtml, openCall, riskHtml, single, talkHtml, type Playable, type Shell, type Standing, type World } from './world.ts';
 
@@ -60,6 +62,10 @@ const ctx = canvas.getContext('2d')!;
 const PARTICLES = ['p', 'n', 'e'] as const;
 const ATOM_LESSONS = { unit: 'unit-1-atomic-structure', pages: ['atomic-structure', 'ions', 'average-atomic-mass'] };
 const query = new URLSearchParams(location.search);
+/** The skills of a teacher's link (?set=t...), kept on the menu while this page is open. */
+let assigned: AnyStageId[] | null = readAssigned(query.get('set') ?? '');
+/** The skills picked on the teacher's page. */
+let teachPicks: AnyStageId[] = [];
 const calmQuery = matchMedia('(prefers-reduced-motion: reduce)');
 
 function storage(): Storage | null {
@@ -103,7 +109,7 @@ let coaching = false;
 /** A fact about the card that just turned gold, for the card that comes next. */
 let fact = '';
 /** The screen of the menu that is open. */
-let page: 'menu' | 'skills' | 'cards' | 'locker' = 'menu';
+let page: 'menu' | 'skills' | 'cards' | 'locker' | 'teach' = 'menu';
 /** The topics of the next class battle. */
 let classTopics: WorldId[] = [];
 let cheer = false;
@@ -189,8 +195,10 @@ function modesPanel(): string {
   const marks = d.daily.day === today() ? d.daily.marks : '';
   const wide = (id: string, name: string, note: string, kind = ''): string => `<button type="button" class="btn ${kind}" id="${id}">${name}<span>${note}</span></button>`;
   const drawn = d.topics.length ? d.topics.map((t) => wordsOf(t).world).join(', ') : w.mix;
+  const t = TEACHER[lang];
   return `<section class="modes" aria-label="${w.modes}">
-    <div class="mode">${wide('quick', w.quick, d.quickBest ? fill(w.quickBest, { n: d.quickBest }) : fill(w.quickNote, { n: QUICK_ROUNDS }), 'main')}<button type="button" class="btn small" id="topics"><b>${w.topics}:</b> ${drawn}</button></div>
+    ${assigned ? wide('assigned', t.from, fill(t.menuNote[assigned.length === 1 ? 0 : 1]!, { n: assigned.length }), 'main') : ''}
+    <div class="mode">${wide('quick', w.quick, d.quickBest ? fill(w.quickBest, { n: d.quickBest }) : fill(w.quickNote, { n: QUICK_ROUNDS }), assigned ? '' : 'main')}<button type="button" class="btn small" id="topics"><b>${w.topics}:</b> ${drawn}</button></div>
     ${wide('daily', w.daily, marks.length === DAILY_ROUNDS ? fill(w.dailyDone, { x: squares(marks) }) : marks ? fill(w.dailyResume, { n: marks.length }) : w.dailyNote)}
     ${wide('class', w.classBattle, w.classNote)}
   </section>
@@ -232,6 +240,7 @@ function showHome(focus?: string): void {
     <section class="settings">
       <div class="row">${button('sound', d.sound ? s().soundOn : s().soundOff, 'quiet')}${button('music', d.music ? s().musicOn : s().musicOff, 'quiet')}${button('slow', d.slow ? s().slowOn : s().slowOff, 'quiet')}${button('reset', s().reset, 'quiet')}</div>
       <p>${s().slowNote} ${progress.persistent ? s().savedHere : s().notSaved}</p>
+      <div class="row">${button('open-teach', TEACHER[lang].open, 'quiet')}</div>
       <p class="lessons"><b>${s().lessons}:</b> ${lessons.pages.map((l, i) => `<a href="${base}${l}/">${words.lessonNames[i]}</a>`).join(' ')}</p>
     </section>
     <footer>ZornScience | <a href="${LICENSE_URL}">CC BY-NC-SA 4.0</a> | <a href="https://zornscience.org">zornscience.org</a> | ${s().musicCredit} | ${s().soundCredit}</footer>`;
@@ -255,6 +264,8 @@ function showHome(focus?: string): void {
     else guests[w].enter(stage);
   };
   $('#quick').onclick = () => rounds.quick();
+  if (assigned) $('#assigned').onclick = () => rounds.inviteAssigned(assigned!);
+  $('#open-teach').onclick = () => showTeach();
   $('#daily').onclick = () => rounds.daily();
   $('#topics').onclick = () => showTopics();
   $('#class').onclick = () => showClass();
@@ -301,7 +312,7 @@ function showPage(name: typeof page, html: string, focus = '#back-home'): void {
   page = name;
   home.innerHTML = `${topBar()}<div class="page page-${name}">${button('back-home', c().back)}${html}</div>`;
   wireLang();
-  $('#back-home').onclick = () => showHome(name === 'skills' ? '#open-skills' : name === 'cards' ? '#open-cards' : '#open-locker');
+  $('#back-home').onclick = () => showHome(`#open-${name}`);
   scrollTo(0, stay ? at : 0);
   $(focus)?.focus({ preventScroll: focus === '#back-home' || stay });
 }
@@ -311,6 +322,56 @@ function showSkills(focus?: string): void {
   for (const id of ALL_STAGES) $(`#skill-${id}`).onclick = () => rounds.practice(id);
   const fix = document.querySelector<HTMLElement>('#fix-now');
   if (fix) fix.onclick = () => rounds.fix(missedStages(progress.data));
+}
+
+/** Where a teacher picks skills and copies the link. Nothing here is saved or sent. */
+function showTeach(focus?: string): void {
+  showPage('teach', teachPage(teachPicks, names()), focus);
+  const t = TEACHER[lang];
+  const link = (): string => (address() ? `${address()}?set=${assignedCode(teachPicks)}` : assignedCode(teachPicks));
+  const refresh = (): void => {
+    teachPicks = ALL_STAGES.filter((id) => teachPicks.includes(id));
+    const n = teachPicks.length;
+    for (const id of ALL_STAGES) $(`#teach-${id}`).setAttribute('aria-pressed', String(teachPicks.includes(id)));
+    for (const w of WORLDS) $(`#all-${w}`).setAttribute('aria-pressed', String(stagesOf(w).every((id) => teachPicks.includes(id))));
+    $('#teach-count').textContent = n ? `${fill(t.count[n === 1 ? 0 : 1]!, { n })}. ${n > QUICK_ROUNDS ? t.spreads : n > 1 ? t.covers : ''} ${address() ? '' : t.codeNote}`.trim() : t.none;
+    $('#share').hidden = !n;
+    $('#share').textContent = n ? link() : '';
+    $('#copy').textContent = address() ? t.copy : t.copyCode;
+    for (const id of ['copy', 'try-link', 'clear']) $<HTMLButtonElement>(`#${id}`).disabled = !n;
+  };
+  const press = (id: string, act: () => void): void => {
+    $(id).onclick = () => {
+      act();
+      sfx.play('click');
+      refresh();
+    };
+  };
+  for (const id of ALL_STAGES) press(`#teach-${id}`, () => (teachPicks = teachPicks.includes(id) ? teachPicks.filter((x) => x !== id) : [...teachPicks, id]));
+  for (const w of WORLDS) {
+    press(`#all-${w}`, () => {
+      const own = stagesOf(w);
+      const rest = teachPicks.filter((id) => !own.includes(id));
+      teachPicks = own.every((id) => teachPicks.includes(id)) ? rest : [...rest, ...own];
+    });
+  }
+  press('#clear', () => (teachPicks = []));
+  $('#copy').onclick = () => copyText(link(), '#share', '#copy', c().copied, say);
+  $('#try-link').onclick = () => openAssigned(teachPicks);
+  refresh();
+}
+
+/** The first card of a teacher's link. The menu behind it keeps a button for it. */
+function openAssigned(stages: AnyStageId[]): void {
+  assigned = [...stages];
+  showHome();
+  rounds.inviteAssigned(assigned);
+}
+
+function badLink(): void {
+  const t = TEACHER[lang];
+  const back = (): void => showHome();
+  showCard(`<h2 id="card-title">${t.badTitle}</h2><p>${t.badNote}</p><div class="row">${button('back', s().home, 'main')}</div>`, { back }, { escape: back });
 }
 
 function showCollection(focus?: string): void {
@@ -396,8 +457,11 @@ function showTopics(): void {
       },
       back,
       'open-code': () => {
-        const rival = readChallenge($<HTMLTextAreaElement>('#typed').value);
+        const typed = $<HTMLTextAreaElement>('#typed').value;
+        const rival = readChallenge(typed);
+        const set = readAssigned(typed);
         if (rival) rounds.invite(rival);
+        else if (set) openAssigned(set);
         else $('#code-note').textContent = w.badCode;
       },
     },
@@ -622,7 +686,7 @@ function setLang(l: Lang, focus?: string): void {
   progress.data.lang = l;
   progress.save();
   if (mode !== 'home') return;
-  ({ menu: showHome, skills: showSkills, cards: showCollection, locker: showLocker })[page](focus);
+  ({ menu: showHome, skills: showSkills, cards: showCollection, locker: showLocker, teach: showTeach })[page](focus);
 }
 
 function toggleSound(): void {
@@ -1467,6 +1531,7 @@ const battle = new BattleGame(shell, $('#labels'));
 const rounds = new RoundsGame(shell, battle, {
   clearArena,
   skillMap: showSkills,
+  switchLang: () => setLang(lang === 'es' ? 'en' : 'es'),
   goalOf: (id) => (wordsOf(worldOf(id)).stageInfo as Record<string, { name: string; goal: string; rules: string[] }>)[id]!,
   build: (id, one) => {
     const w = worldOf(id);
@@ -1483,6 +1548,9 @@ void loadArt().then(() => {
   // A friend's link holds their rounds: ?c=q...
   const rival = readChallenge(query.get('c') ?? '');
   if (rival) rounds.invite(rival);
+  else if (assigned) openAssigned(assigned); // a teacher's link: ?set=t...
+  else if (query.has('set')) badLink();
+  else if (query.has('teach')) showTeach();
   requestAnimationFrame(frame);
 });
 

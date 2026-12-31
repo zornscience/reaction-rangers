@@ -3,6 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { classify, type Equation } from '../../src/equations.ts';
+import { assignedCode } from '../../src/assigned.ts';
 import { ALL_STAGES } from '../../src/battle.ts';
 import { bonusFor } from '../../src/forestStrings.ts';
 import { formulaOf, type Compound } from '../../src/ionic.ts';
@@ -326,6 +327,64 @@ test('the skill map practices one skill and fixes misses', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a teacher picks skills, copies a link, and a new student plays those skills', async ({ page }) => {
+  test.setTimeout(200_000);
+  const errors = await open(page, { scenes: ['opening'] });
+  await page.click('#open-teach');
+  await expect(page.locator('#copy')).toBeDisabled();
+  await page.click('#teach-energyHill');
+  await page.click('#all-ridge');
+  await expect(page.locator('#teach-count')).toContainText('5 skills picked. Every full run covers all of them.');
+  for (const s of ['joinSplit', 'replace', 'burn']) await page.click(`#teach-${s}`);
+  await expect(page.locator('#all-ridge')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#teach-count')).toContainText('2 skills picked');
+  await page.click('#lang-es'); // the picks survive a change of language
+  await expect(page.locator('#teach-count')).toContainText('2 habilidades elegidas');
+  await page.click('#lang-en');
+  const link = (await page.locator('#share').textContent())!;
+  expect(link).toMatch(/\/reaction-rangers\/\?set=t[0-9a-z]{9}$/);
+  await page.goto(link);
+  await expect(page.locator('#card-title')).toHaveText('Practice from your teacher');
+  await expect(page.locator('#card .skills-in li')).toHaveCount(2);
+  await press(page, '#other-lang');
+  await expect(page.locator('#card-title')).toHaveText('Práctica de tu docente');
+  await press(page, '#other-lang');
+  await press(page, '#go');
+  for (const wrong of [true, false]) { // two runs, the second from "One more"
+    await expect(page.locator('#hud')).toContainText('Round 1/8');
+    const stages = await page.evaluate(() => rangers.rounds.queue.map((r: { stage: string }) => r.stage));
+    expect(new Set(stages)).toEqual(new Set(['units', 'energyHill']));
+    for (let i = 0; i < (wrong ? 9 : 8); i++) {
+      await answer(page, !(wrong && i === 0));
+      if (wrong && i === 0) await press(page, '#next');
+    }
+    await expect(page.locator('#card-title')).toHaveText('Practice from your teacher');
+    await expect(page.locator('#card')).toContainText(`${wrong ? 7 : 8} of 8 right the first time`);
+    if (wrong) await press(page, '#again');
+  }
+  await press(page, '#quit');
+  await expect(page.locator('#assigned')).toContainText('8 short rounds on 2 skills');
+  await page.click('#quick'); // the student's own Quick Play is not held to the link
+  expect(await page.evaluate(() => rangers.rounds.assigned)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('a practice code works under Topics, and a damaged link says so', async ({ page }) => {
+  const errors = await open(page, veteran);
+  await page.click('#topics');
+  await page.click('#card summary');
+  await page.fill('#typed', assignedCode(['poly']).toUpperCase());
+  await press(page, '#open-code');
+  await expect(page.locator('#card .skills-in')).toContainText('Polyatomic ions');
+  await page.goto('?lang=en&set=t123');
+  await expect(page.locator('#card-title')).toHaveText('This link has a mistake in it');
+  await press(page, '#back');
+  await expect(page.locator('#assigned')).toHaveCount(0);
+  await page.goto('?lang=en&teach');
+  await expect(page.locator('#page-h')).toHaveText('Make a practice link');
+  expect(errors).toEqual([]);
+});
+
 test('Louie wears what was earned, and the lab partner changes', async ({ page }) => {
   const errors = await open(page, { ...veteran, rights: { ions: 12 } });
   await page.click('#open-locker');
@@ -404,6 +463,13 @@ for (const [width, height] of [[320, 568], [360, 740], [740, 360], [1366, 650]] 
           await check(`${lang} ${screen}`);
           await page.click('#back-home');
         }
+        await page.click('#open-teach');
+        for (const w of WORLDS) if ((await page.locator(`#all-${w}`).getAttribute('aria-pressed')) === 'false') await page.click(`#all-${w}`);
+        await check(`${lang} teach`);
+        await page.click('#try-link');
+        await check(`${lang} practice link`);
+        await press(page, '#quit');
+        await check(`${lang} menu with a practice link`);
         for (const [id, back] of [['topics', 'back'], ['class', 'back'], ['daily', 'quit']] as const) {
           await page.click(`#${id}`);
           if (id === 'topics') await page.click('#card summary');
