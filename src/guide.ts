@@ -91,6 +91,19 @@ const sub = (f: string): string => `<span class="formula">${formulaHtml(f)}</spa
 const formulas = (list: readonly string[]): string => list.map((f) => sub(f)).join(', ');
 const ionList = (list: readonly Ion[], lang: Lang): string => `<ul class="ions">${list.map((i) => `<li>${ionHtml(i)}<span>${i.name[lang]}</span></li>`).join('')}</ul>`;
 
+// Questions from memory ------------------------------------------------------------------
+
+/** A part of a chart that is itself the answer to some questions. */
+export type Recall = 'strength' | 'fill' | 'angle';
+/** What a quick question asks for from memory, by how its id starts. Every mode that asks quick questions uses this. */
+const RECALL: readonly (readonly [string, Recall])[] = [['phScale:ph--type ', 'strength'], ['phScale:ph--strength ', 'strength'], ['orbitals:next-', 'fill'], ['shapes:bonus-', 'angle']];
+export const recallOf = (question: string): Recall | null => RECALL.find(([start]) => question.startsWith(start))?.[1] ?? null;
+const HIDDEN: Record<Recall, Words> = {
+  strength: w('The list of strong acids and bases is hidden, because this question asks for it from memory.', 'La lista de ácidos y bases fuertes está oculta, porque esta pregunta la pide de memoria.'),
+  fill: w('The filling order is hidden, because this question asks for it from memory.', 'El orden de llenado está oculto, porque esta pregunta lo pide de memoria.'),
+  angle: w('The angles are hidden, because this question asks for them from memory.', 'Los ángulos están ocultos, porque esta pregunta los pide de memoria.'),
+};
+
 /** Reactants, products, the activation energy and ΔH on one curve, each with its own arrow. */
 function hillChart(lang: Lang): string {
   const es = lang === 'es';
@@ -103,7 +116,7 @@ function hillChart(lang: Lang): string {
 }
 
 const CHARTS = {
-  fill: (lang: Lang): string => `<h3>${w('Filling order, lowest energy first', 'Orden de llenado, primero la menor energía')[lang]}</h3>
+  fill: (lang: Lang, recall: Recall | null = null): string => recall === 'fill' ? note(HIDDEN.fill[lang]) : `<h3>${w('Filling order, lowest energy first', 'Orden de llenado, primero la menor energía')[lang]}</h3>
     <ol class="fill">${ORDER.map((s) => `<li><b>${s}</b><small>${w('holds', 'caben')[lang]} ${holds(s)}</small></li>`).join('')}</ol>`,
   poly: (lang: Lang): string => `<h3>${w('Polyatomic ions', 'Iones poliatómicos')[lang]}</h3>${ionList(POLYATOMIC, lang)}`,
   metals: (lang: Lang): string => `<h3>${w('Transition metals', 'Metales de transición')[lang]}</h3>${note(w('The Roman numeral is the charge: I = 1+, II = 2+, III = 3+, IV = 4+. These two never have one:', 'El número romano es la carga: I = 1+, II = 2+, III = 3+, IV = 4+. Estos dos nunca lo llevan:')[lang])}${ionList(['Ag', 'Zn'].map((id) => IONS.get(id)!), lang)}`,
@@ -113,11 +126,12 @@ const CHARTS = {
       [capital(t.synthesis), 'A + B → AB'], [capital(t.decomposition), 'AB → A + B'], [capital(t.single), 'A + BC → AC + B'], [capital(t.double), 'AB + CD → AD + CB'], [capital(t.combustion), `C<sub>x</sub>H<sub>y</sub> + O<sub>2</sub> → CO<sub>2</sub> + H<sub>2</sub>O`],
     ])}`;
   },
-  shapes: (lang: Lang): string => {
+  shapes: (lang: Lang, recall: Recall | null = null): string => {
+    const angles = recall !== 'angle';
     const h = FOREST[lang];
     const spots: [number, number][] = [[2, 0], [3, 0], [2, 1], [4, 0], [3, 1], [2, 2]];
-    return `<h3>${w('Shapes', 'Formas')[lang]}</h3>${rows([w('Bond groups', 'Grupos de enlace')[lang], w('Lone pairs', 'Pares libres')[lang], w('Shape', 'Forma')[lang], w('Angle', 'Ángulo')[lang]],
-      spots.map(([g, l]) => [String(g), String(l), capital(h.shapes[shapeFor(g, l)!]), h.angles[angleOf({ outer: Array(g).fill('H'), lone: l } as unknown as Molecule)]]))}`;
+    return `<h3>${w('Shapes', 'Formas')[lang]}</h3>${rows([w('Bond groups', 'Grupos de enlace')[lang], w('Lone pairs', 'Pares libres')[lang], w('Shape', 'Forma')[lang], ...(angles ? [w('Angle', 'Ángulo')[lang]] : [])],
+      spots.map(([g, l]) => [String(g), String(l), capital(h.shapes[shapeFor(g, l)!]), ...(angles ? [h.angles[angleOf({ outer: Array(g).fill('H'), lone: l } as unknown as Molecule)]] : [])]))}${angles ? '' : note(HIDDEN.angle[lang])}`;
   },
   prefixes: (lang: Lang): string => `<h3>${w('Prefixes', 'Prefijos')[lang]}</h3><ol class="fill">${['mono', 'di', 'tri', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'nona', 'deca'].map((p, i) => `<li><b>${i + 1}</b><small>${p}</small></li>`).join('')}</ol>`,
   oxidation: (lang: Lang): string => `<h3>${w('Usual oxidation numbers', 'Números de oxidación usuales')[lang]}</h3>${rows([w('Where', 'Dónde')[lang], w('Number', 'Número')[lang]], [
@@ -131,9 +145,9 @@ const CHARTS = {
     ['M<sub>1</sub>, V<sub>1</sub>', w('before adding water', 'antes de agregar agua')[lang]], ['M<sub>2</sub>, V<sub>2</sub>', w('after adding water (V<sub>2</sub> is the total)', 'después de agregar agua (V<sub>2</sub> es el total)')[lang]]])}`,
   curve: (lang: Lang): string => rows([w('Point', 'Punto')[lang], w('Solution', 'Solución')[lang]], [
     [w('Below the curve', 'Debajo de la curva')[lang], w('unsaturated', 'no saturada')[lang]], [w('On the curve', 'Sobre la curva')[lang], w('saturated', 'saturada')[lang]], [w('Above the curve', 'Arriba de la curva')[lang], w('supersaturated', 'sobresaturada')[lang]]]),
-  ph: (lang: Lang): string => `<h3>${w('pH scale', 'Escala de pH')[lang]}</h3><ol class="ph" aria-hidden="true">${Array.from({ length: 15 }, (_, i) => `<li style="--h:${Math.round(i * 19)}">${i}</li>`).join('')}</ol>
+  ph: (lang: Lang, recall: Recall | null = null): string => `<h3>${w('pH scale', 'Escala de pH')[lang]}</h3><ol class="ph" aria-hidden="true">${Array.from({ length: 15 }, (_, i) => `<li style="--h:${Math.round(i * 19)}">${i}</li>`).join('')}</ol>
     <p class="ph-ends"><span>${w('more acidic', 'más ácido')[lang]}</span><span>${w('7 is neutral', '7 es neutro')[lang]}</span><span>${w('more basic', 'más básico')[lang]}</span></p>
-    ${rows([w('Group', 'Grupo')[lang], w('Which ones', 'Cuáles')[lang]], [
+    ${recall === 'strength' ? note(HIDDEN.strength[lang]) : rows([w('Group', 'Grupo')[lang], w('Which ones', 'Cuáles')[lang]], [
       [w('Strong acids', 'Ácidos fuertes')[lang], formulas(STRONG_ACIDS)], [w('Strong bases', 'Bases fuertes')[lang], formulas(STRONG_BASES)],
       [w('Weak', 'Débiles')[lang], w('any other acid or base here', 'cualquier otro ácido o base de aquí')[lang]]])}`,
   hill: hillChart,
@@ -324,11 +338,14 @@ export const GUIDES: Readonly<Record<AnyStageId, Guide>> = {
 
 const H = { example: w('Example', 'Ejemplo'), free: w('The clock is stopped. Help costs nothing.', 'El reloj está detenido. La ayuda no cuesta nada.') };
 
-/** The inside of the help card. `marks` are the elements of what is being asked, lit up in the table. */
-export function guideHtml(stage: AnyStageId, marks: readonly string[], lang: Lang): string {
+/**
+ * The inside of the help card. `marks` are the elements of what is being asked, lit up in the table.
+ * `recall` is the part a question asks for from memory, which is left out while that question is up.
+ */
+export function guideHtml(stage: AnyStageId, marks: readonly string[], lang: Lang, recall: Recall | null = null): string {
   const g = GUIDES[stage];
   return `<ol class="steps">${g.steps[lang].map((s) => `<li>${s}</li>`).join('')}</ol>
-    ${(g.charts ?? []).map((c) => CHARTS[c](lang)).join('')}
+    ${(g.charts ?? []).map((c) => CHARTS[c](lang, recall)).join('')}
     ${g.table ? tableHtml(g.table, marks, lang) : ''}
     <div class="example"><p class="over">${H.example[lang]}</p><p>${g.example[lang]}</p></div>
     <p class="how">${H.free[lang]}</p>`;

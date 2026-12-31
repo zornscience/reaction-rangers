@@ -6,6 +6,7 @@ import { CARD_WAIT, GOLD_PITCH, type Sfx } from './audio.ts';
 import { CALL_XP, type Call } from './calls.ts';
 import type { Lang } from './chem.ts';
 import { GOALS, type Goal } from './goals.ts';
+import type { Recall } from './guide.ts';
 import { icon } from './icons.ts';
 import type { JudgeEvent, Overload } from './judge.ts';
 import { DT } from './loop.ts';
@@ -120,6 +121,8 @@ export interface Playable {
   /** The stage whose help is shown, and the elements to light up in its periodic table. */
   readonly topic: AnyStageId | null;
   readonly marks: readonly string[];
+  /** The part of the help that the question on screen asks for from memory, so it stays hidden. */
+  readonly recall: Recall | null;
   leave(): void;
   step(input: SimInput): void;
   updateHud(): void;
@@ -201,6 +204,10 @@ export abstract class ArenaGame<M extends WorldSim<E>, E> implements Playable {
   /** No element stands out unless a world says so. */
   get marks(): readonly string[] {
     return [];
+  }
+  /** Nothing is hidden unless a world says so. */
+  get recall(): Recall | null {
+    return null;
   }
   protected abstract onEvent(e: E): void;
   abstract updateHud(): void;
