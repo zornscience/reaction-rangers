@@ -43,6 +43,10 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     return this.run!.stage.id;
   }
 
+  override get marks(): readonly string[] {
+    return this.run!.target.atoms;
+  }
+
   collection(): { title: string; note: string; list: string } {
     const { h } = this;
     const got = new Set(this.shell.progress.data.found.heights ?? []);
@@ -60,10 +64,10 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
   readonly drawMenu = drawHeightsScene;
 
   /** The table in eight columns, with the 3d metals in a row of their own. `lit` marks the elements housed so far. */
-  private table(lit?: ReadonlySet<string>): string {
-    const shown = lit ? ATOMS.filter((a) => TENANTS.some((t) => t.id === a.symbol)) : ATOMS;
+  private table(lit: ReadonlySet<string>): string {
+    const shown = ATOMS.filter((a) => TENANTS.some((t) => t.id === a.symbol));
     const cell = (a: (typeof ATOMS)[number], column: number, row: number): string =>
-      `<li class="${!lit || lit.has(a.symbol) ? 'on' : ''}${lit && this.shell.progress.isGold(this.id, a.symbol) ? ' gold' : ''}" style="grid-area:${row}/${column}"><small>${a.z}</small><b>${a.symbol}</b></li>`;
+      `<li class="${lit.has(a.symbol) ? 'on' : ''}${this.shell.progress.isGold(this.id, a.symbol) ? ' gold' : ''}" style="grid-area:${row}/${column}"><small>${a.z}</small><b>${a.symbol}</b></li>`;
     const main = shown.filter((a) => a.group < 3 || a.group > 12);
     const metals = shown.filter((a) => a.group > 2 && a.group < 13);
     const heads = [1, 2, 13, 14, 15, 16, 17, 18].map((g, i) => `<li class="head" style="grid-area:1/${i + 2}">${g}</li>`).join('');
@@ -83,10 +87,8 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     this.sim = new HeightsSim(stage, this.run.target, size.w, size.h, Math.random, speed);
     shell.hud.innerHTML = `
       <div id="target"></div>
-      <div id="counters"><button type="button" class="btn" id="table" aria-label="${h.tableLabel}">${h.table}</button>
-        ${this.run.checked ? `<button type="button" class="btn go" id="check">${shell.s().check}</button>` : ''}</div>
+      <div id="counters">${this.run.checked ? `<button type="button" class="btn go" id="check">${shell.s().check}</button>` : ''}</div>
       ${shell.statusHtml()}`;
-    $('#table').onclick = () => this.openTable();
     if (this.run.checked) $('#check').onclick = () => this.check();
     $('#pause').onclick = () => this.pause();
   }
@@ -99,8 +101,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
       `<button type="button" class="${key ? 'counter' : 'pad'} spin" data-spin="${spin}" aria-label="${h.spin[spin]}"><b>${spin === 'up' ? '↑' : '↓'}</b>${key ? `<kbd aria-hidden="true">${i + 1}</kbd>` : ''}</button>`).join('');
     shell.hud.innerHTML = `
       <div id="target"></div>
-      <div id="counters">${spins(true)}
-        <button type="button" class="btn" id="table" aria-label="${h.tableLabel}">${h.table}</button></div>
+      <div id="counters">${spins(true)}</div>
       ${shell.statusHtml()}`;
     const thumbs = document.createElement('div');
     thumbs.id = 'spins';
@@ -110,7 +111,6 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
     for (const b of shell.hud.querySelectorAll<HTMLElement>('[data-spin]')) b.onclick = () => this.place(b.dataset.spin as Spin);
     // At once, and also while the other thumb holds an arrow, when a browser sends no click.
     for (const b of thumbs.querySelectorAll<HTMLElement>('[data-spin]')) b.onpointerdown = () => this.place(b.dataset.spin as Spin);
-    $('#table').onclick = () => this.openTable();
     $('#pause').onclick = () => this.pause();
   }
 
@@ -185,7 +185,7 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
       if (code === 'Digit2' || code === 'Numpad2') return this.place('down');
       if (code === 'ArrowDown' || code === 'KeyS') return this.sim.drop();
     }
-    if (code === 'KeyT' || code === 'KeyC') this.openTable();
+    if (code === 'KeyT' || code === 'KeyC') this.shell.help();
     else if (code === 'Enter' || code === 'NumpadEnter') this.check();
     else if (code === 'KeyP' || code === 'Escape') this.pause();
   }
@@ -247,17 +247,6 @@ export class HeightsGame extends WorldGame<HeightsStage, Target, HeightsSim | Cl
       this.shell.setMode('card');
       this.right();
     }
-  }
-
-  private openTable(): void {
-    const { shell, h } = this;
-    if (shell.mode() !== 'play') return;
-    shell.setMode('card');
-    const back = (): void => shell.resume();
-    shell.showCard(
-      `<h2 id="card-title">${h.tableTitle}</h2>${this.table()}<p>${h.tableNote}</p><div class="row">${shell.button('back', h.close, 'main')}</div>`,
-      { back }, { escape: back },
-    );
   }
 
   protected onEvent(e: HeightsEvent | ClimbEvent): void {

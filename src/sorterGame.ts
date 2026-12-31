@@ -7,6 +7,7 @@ import { drawSorterArena, boardY, signY, BOARD_W, type Place } from './sorterArt
 import { SorterSim, type SorterEvent } from './sorterSim.ts';
 import type { SorterWords } from './sorterStrings.ts';
 import type { SortCard, SorterStageBase, Tray } from './sorter.ts';
+import { symbolsIn } from './guide.ts';
 import { DT } from './loop.ts';
 import type { AnyStageId } from './registry.ts';
 import { Attempt } from './run.ts';
@@ -69,6 +70,11 @@ export abstract class SorterGame<S extends SorterStageBase & { id: AnyStageId },
     shell.layout();
     shell.resume();
     shell.say(`${this.targetLine()} ${gates.map((g) => this.gateLabel(g)).join(', ')}. ${this.sayCard()}. ${h.plan}`);
+  }
+
+  override get marks(): readonly string[] {
+    const { current } = this.sim!;
+    return current === null ? [] : symbolsIn(this.cardHtml(this.run!.target.cards[current]!));
   }
 
   protected targetLine(): string {

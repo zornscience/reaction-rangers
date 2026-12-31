@@ -9,6 +9,7 @@ import {
   BAY_MINE, BAY_SORT, askHtml, bayUnit, because, cardHtml, cardTag, explainCard, explainSlip, gateLabel, type BayMineWords, type BaySortWords,
 } from './bayStrings.ts';
 import { formulaHtml } from './equations.ts';
+import type { Recall } from './guide.ts';
 import { MinerGame, chainJob, type Job } from './miner.ts';
 import { drawMiner, type MinerLook } from './minerArt.ts';
 import type { MinerSim } from './minerSim.ts';
@@ -139,6 +140,10 @@ export class BaySorter extends SorterGame<SortBayStage, BayCard, BaySortWords> {
   picture = picture;
   readonly drawMenu = drawBayScene;
 
+  override get recall(): Recall | null {
+    return this.tray.ask === 'type' || this.tray.ask === 'strength' ? 'strength' : null;
+  }
+
   private get tray(): BayTray {
     return this.run!.target as BayTray;
   }
@@ -253,6 +258,18 @@ export class BayGame implements World {
 
   get animating(): boolean {
     return this.on.animating;
+  }
+
+  get topic(): AnyStageId | null {
+    return this.on.topic;
+  }
+
+  get marks(): readonly string[] {
+    return this.on.marks;
+  }
+
+  get recall(): Recall | null {
+    return this.on.recall;
   }
 
   collection(): ReturnType<World['collection']> {

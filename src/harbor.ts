@@ -7,8 +7,8 @@ import { drawHarborArena, drawHarborScene, signSpot } from './harborArt.ts';
 import { HarborSim, SIDES, type HarborEvent } from './harborSim.ts';
 import { HARBOR, answer, balance, explainLabel, explainOver, overText, ionName, type HarborStrings } from './harborStrings.ts';
 import {
-  ALL_COMPOUNDS, HARBOR_STAGES, IONS, POLYATOMIC, compoundName, formula, formulaOf, ionHtml, labels, pickCompounds,
-  type Cargo, type Compound, type HarborStage, type Ion, type Label,
+  ALL_COMPOUNDS, HARBOR_STAGES, IONS, compoundName, formula, formulaOf, ionHtml, labels, pickCompounds,
+  type Cargo, type Compound, type HarborStage, type Label,
 } from './ionic.ts';
 import { DT } from './loop.ts';
 import type { AnyStageId } from './registry.ts';
@@ -85,6 +85,12 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     return this.run!.stage.id === 'equal' ? null : ionCall(this.run!.target, this.shell.lang()); // there every ratio is 1 to 1
   }
 
+  /** Only ions of one atom. The charge of a polyatomic ion does not come from its atoms. */
+  override get marks(): readonly string[] {
+    const { cation, anion } = this.run!.target;
+    return [cation, anion].filter((i) => i.parts.length === 1).map((i) => i.parts[0]![0]);
+  }
+
   protected targetLine(): string {
     return `${this.h.crate}: ${compoundName(this.run!.target, this.shell.lang())}`;
   }
@@ -95,10 +101,8 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
     const { shell, h } = this;
     shell.hud.innerHTML = `
       <div id="target"></div>
-      <div id="counters">${SIDES.map((side) => `<div class="counter bay ${side}" role="img" id="bay-${side}"><span class="bay-ion" id="ion-${side}"></span><span class="bay-n" id="n-${side}"></span></div>`).join('')}
-        <button type="button" class="btn" id="chart" aria-label="${h.chartLabel}">${h.chart}</button></div>
+      <div id="counters">${SIDES.map((side) => `<div class="counter bay ${side}" role="img" id="bay-${side}"><span class="bay-ion" id="ion-${side}"></span><span class="bay-n" id="n-${side}"></span></div>`).join('')}</div>
       ${shell.statusHtml()}`;
-    $('#chart').onclick = () => this.chart();
     $('#pause').onclick = () => this.pause();
     shell.canvas.setAttribute('aria-label', h.arena);
     $('[data-pad=jump]').setAttribute('aria-label', h.shoot);
@@ -149,7 +153,7 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
   // Play ----------------------------------------------------------------------
 
   key(code: string): void {
-    if (code === 'KeyC') this.chart();
+    if (code === 'KeyC') this.shell.help();
     else if (code === 'KeyP' || code === 'Escape') this.pause();
   }
 
@@ -246,27 +250,6 @@ export class HarborGame extends WorldGame<HarborStage, Compound, HarborSim, Harb
        <div class="row">${shell.button('next', run!.last ? shell.s().results : h.next, 'main')}</div>`,
       { next: go }, { tone: 'good', auto: go },
     ));
-  }
-
-  /** The ion chart. It stops the clock, and gives rules and names but never the answer to a main-group charge. */
-  private chart(): void {
-    const { shell, run, h } = this;
-    if (shell.mode() !== 'play' || !run) return;
-    shell.setMode('card');
-    const lang = shell.lang();
-    const all = [...IONS.values()];
-    const row = (i: Ion): string => `<li>${ionHtml(i)}<span>${i.name[lang]}</span></li>`;
-    const list = (ions: Ion[]): string => `<ul class="ions">${ions.map(row).join('')}</ul>`;
-    const groups = `<p>${h.chartGroups}</p><table class="groups"><thead><tr>${h.chartHead.map((t) => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${[1, 2, 13, 15, 16, 17].map((g) =>
-      `<tr><th scope="row">${g}</th><td>${all.filter((i) => i.group === g).map((i) => i.parts[0]![0]).join(', ')}</td><td>${g > 10 ? g - 10 : g}</td></tr>`).join('')}</tbody></table>`;
-    const poly = `<p>${h.chartPoly}</p>${list([...POLYATOMIC])}`;
-    const metals = `<p>${h.chartMetals}</p>${list(all.filter((i) => i.numeral))}<p>${h.chartOne}</p>${list(['Ag', 'Zn'].map((id) => IONS.get(id)!))}`;
-    const parts = { equal: [groups], ratio: [groups], poly: [poly, groups], metals: [metals, poly, groups] }[run.stage.id];
-    const back = (): void => shell.resume();
-    shell.showCard(
-      `<h2 id="card-title">${h.chartTitle}</h2>${parts.join('')}<div class="row">${shell.button('back', h.back, 'main')}</div>`,
-      { back }, { escape: back },
-    );
   }
 
   // Drawing -------------------------------------------------------------------

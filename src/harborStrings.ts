@@ -26,14 +26,6 @@ const en = {
   lessonNames: ['Predicting Charge', 'Binary Compounds', 'Ternary Compounds', 'Transition Metals'],
   crate: 'Crate',
   shoot: 'Shoot the hook',
-  chart: 'Ions',
-  chartLabel: 'Open the ion chart. The clock stops.',
-  chartTitle: 'Ion chart',
-  chartGroups: 'Metals lose all their valence electrons. Nonmetals gain enough to reach 8.',
-  chartHead: ['Group', 'Elements', 'Valence electrons'],
-  chartPoly: 'A polyatomic ion is one unit with one charge. Never change the small numbers inside it.',
-  chartMetals: 'These metals form more than one charge, so the name has a Roman numeral: I = 1, II = 2, III = 3, IV = 4.',
-  chartOne: 'These always have the same charge, so they have no numeral.',
   back: 'Back to the dock',
   emptyBay: { cation: 'Cation', anion: 'Anion' },
   bayEmpty: { cation: 'Cation bay, empty', anion: 'Anion bay, empty' },
@@ -53,7 +45,7 @@ const en = {
   loaded: 'You loaded',
   nothing: 'nothing',
   stageOverNote: 'The Gremlin wins this round. The answer was {x}. You keep the XP and compounds you earned.',
-  keys: 'Arrow keys or A and D to move, Space to shoot the hook. C opens the ion chart. P pauses.',
+  keys: 'Arrow keys or A and D to move, Space to shoot the hook. H opens the ion charts and help. P pauses.',
   touch: 'Use the arrows to move and the yellow button to shoot the hook. The ion with the gold outline is the one the hook will catch.',
   stageInfo: {
     equal: {
@@ -72,7 +64,7 @@ const en = {
       name: 'Polyatomic ions',
       goal: 'Some ions are groups of atoms that stay together. Load the ions, then pick the formula for the label.',
       rules: ['Hook a polyatomic ion as one unit', 'More than one of it: use parentheses', 'Read the ending: nitrate is not nitrite'],
-      tip: 'Open the ion chart at any time. It stops the clock and costs nothing.',
+      tip: 'Open Help at any time to look up an ion. It stops the clock and costs nothing.',
     },
     metals: {
       name: 'Transition metals',
@@ -103,14 +95,6 @@ const es: HarborStrings = {
   lessonNames: ['Predicción de la carga', 'Compuestos binarios', 'Compuestos ternarios', 'Metales de transición'],
   crate: 'Caja',
   shoot: 'Lanzar el gancho',
-  chart: 'Iones',
-  chartLabel: 'Abrir la tabla de iones. El reloj se detiene.',
-  chartTitle: 'Tabla de iones',
-  chartGroups: 'Los metales pierden todos sus electrones de valencia. Los no metales ganan los que les faltan para llegar a 8.',
-  chartHead: ['Grupo', 'Elementos', 'Electrones de valencia'],
-  chartPoly: 'Un ion poliatómico es una sola unidad con una sola carga. Nunca cambies los números pequeños que lleva dentro.',
-  chartMetals: 'Estos metales forman más de una carga, así que su nombre lleva un número romano: I = 1, II = 2, III = 3, IV = 4.',
-  chartOne: 'Estos siempre tienen la misma carga, así que no llevan número romano.',
   back: 'Volver al puerto',
   emptyBay: { cation: 'Catión', anion: 'Anión' },
   bayEmpty: { cation: 'Compartimento de cationes, vacío', anion: 'Compartimento de aniones, vacío' },
@@ -130,7 +114,7 @@ const es: HarborStrings = {
   loaded: 'Cargaste',
   nothing: 'nada',
   stageOverNote: 'El Gremlin gana esta ronda. La respuesta era {x}. Conservas los XP y los compuestos que ganaste.',
-  keys: 'Flechas o A y D para moverte, Espacio para lanzar el gancho. C abre la tabla de iones. P pone pausa.',
+  keys: 'Flechas o A y D para moverte, Espacio para lanzar el gancho. H abre las tablas de iones y la ayuda. P pone pausa.',
   touch: 'Usa las flechas para moverte y el botón amarillo para lanzar el gancho. El gancho atrapa el ion con borde dorado.',
   stageInfo: {
     equal: {
@@ -149,7 +133,7 @@ const es: HarborStrings = {
       name: 'Iones poliatómicos',
       goal: 'Algunos iones son grupos de átomos que se mantienen unidos. Carga los iones y luego elige la fórmula de la etiqueta.',
       rules: ['Engancha el ion poliatómico como una sola unidad', 'Si hay más de uno, usa paréntesis', 'Fíjate en la terminación: nitrato no es nitrito'],
-      tip: 'Abre la tabla de iones cuando quieras. Detiene el reloj y no cuesta nada.',
+      tip: 'Abre Ayuda cuando quieras para buscar un ion. Detiene el reloj y no cuesta nada.',
     },
     metals: {
       name: 'Metales de transición',
@@ -186,7 +170,7 @@ function chargeRule(i: Ion, lang: Lang, again: boolean): string {
   if (i.group === undefined) {
     return again
       ? (es ? `El ${ionName(i, lang)} es ${ionHtml(i)}.` : `The ${ionName(i, lang)} is ${ionHtml(i)}.`)
-      : (es ? `Busca el ${ionName(i, lang)} en la tabla de iones.` : `Look up the ${ionName(i, lang)} in the ion chart.`);
+      : (es ? `Busca el ${ionName(i, lang)} en Ayuda.` : `Look up the ${ionName(i, lang)} in Help.`);
   }
   const valence = i.group > 10 ? i.group - 10 : i.group;
   const symbol = i.parts[0]![0];
