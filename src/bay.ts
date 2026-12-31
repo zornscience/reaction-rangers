@@ -255,6 +255,14 @@ export class BayGame implements World {
     return this.on.animating;
   }
 
+  get topic(): AnyStageId | null {
+    return this.on.topic;
+  }
+
+  get marks(): readonly string[] {
+    return this.on.marks;
+  }
+
   collection(): ReturnType<World['collection']> {
     return this.miner.collection();
   }

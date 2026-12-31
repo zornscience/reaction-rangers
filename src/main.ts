@@ -14,6 +14,7 @@ import {
 import { GAME_TITLE, LICENSE_URL, TEST_PAGE_MODE } from './config.ts';
 import { ForestGame } from './forest.ts';
 import { GOALS } from './goals.ts';
+import { elementLine, guideHtml, tableKind } from './guide.ts';
 import { HarborGame } from './harbor.ts';
 import { HeightsGame } from './heights.ts';
 import { InputState, type Action } from './input.ts';
@@ -45,6 +46,8 @@ const plan = $('#plan');
 const overlay = $('#overlay');
 const card = $('#card');
 const live = $('#live');
+const help = $('#help');
+const guide = $('#guide');
 const ctx = canvas.getContext('2d')!;
 
 const PARTICLES = ['p', 'n', 'e'] as const;
@@ -518,6 +521,11 @@ function showCard(html: string, buttons: Record<string, () => void>, options: { 
   overlay.hidden = false;
   home.inert = play.inert = true;
   closeCard = options.escape ?? null;
+  // A question, or the reason for a mistake, can be looked up without leaving it.
+  if (topic() && options.tone !== 'good' && card.querySelector('.labels, .why') && !card.querySelector('#again')) {
+    if (!card.querySelector('.row')) card.insertAdjacentHTML('beforeend', '<div class="row"></div>');
+    card.querySelector('.row')!.insertAdjacentHTML('beforeend', helpButton());
+  }
   // A key or thumb still down from play must not press the new card's button.
   const opened = performance.now();
   for (const [id, act] of Object.entries(buttons)) {
@@ -538,6 +546,57 @@ function hideCard(): void {
   card.innerHTML = '';
   closeCard = null;
 }
+
+// Help ----------------------------------------------------------------------
+
+/** The stage being played, or the stage a battle's question comes from. */
+const topic = (): AnyStageId | null => {
+  const guest = visiting();
+  return guest ? guest.topic : (run?.stage.id ?? null);
+};
+const helpButton = (): string => `<button type="button" class="btn help" data-help aria-label="${s().helpLabel}">${s().help}</button>`;
+/** What had the focus on the card under the help, to give it back. Null when help was opened from play. */
+let helpFrom: HTMLElement | null = null;
+
+/** Open the help over play or over an open question. It stops the clock and costs nothing. */
+function openHelp(): void {
+  const id = topic();
+  const asked = !overlay.hidden && card.querySelector<HTMLElement>('[data-help]');
+  if (!id || !help.hidden || !(mode === 'play' || asked)) return;
+  sfx.play('click');
+  input.clearAll();
+  helpFrom = asked ? (card.contains(document.activeElement) ? (document.activeElement as HTMLElement) : asked) : null;
+  mode = 'card';
+  const marks = visiting()?.marks ?? [elementFor(run!.target.z)!.symbol];
+  guide.innerHTML = `<div><p class="over">${s().help}</p><h2 id="guide-title">${shell.stageName(id)}</h2></div>${guideHtml(id, marks, lang)}
+    <div class="row">${button('help-back', s().helpBack, 'main')}</div>`;
+  for (const cell of guide.querySelectorAll<HTMLElement>('[data-el]')) {
+    cell.onclick = () => {
+      for (const other of guide.querySelectorAll('.pt.picked')) other.classList.remove('picked');
+      cell.classList.add('picked');
+      $('#element').innerHTML = `<p>${elementLine(cell.dataset.el!, tableKind(id), lang)}</p>`;
+    };
+  }
+  help.hidden = false;
+  play.inert = overlay.inert = true;
+  guide.scrollTop = 0;
+  const back = $('#help-back');
+  back.onclick = closeHelp;
+  back.focus({ preventScroll: true });
+}
+
+function closeHelp(): void {
+  help.hidden = true;
+  guide.innerHTML = '';
+  overlay.inert = false;
+  if (!helpFrom) return resume();
+  helpFrom.focus({ preventScroll: true });
+  helpFrom = null;
+}
+
+addEventListener('click', (e) => {
+  if ((e.target as Element).closest?.('[data-help]')) openHelp();
+});
 
 function showCards(z: number): void {
   const e = elementFor(z)!;
@@ -580,6 +639,7 @@ function brief(i: number): void {
      <p class="lead">${info.goal}</p>
      <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
      ${riskHtml(goal, s().risk)}${controlsHtml(goal, s().move)}
+     <p class="how">${s().helpFree}</p>
      <div class="row">${button('go', s().start, 'main')}${button('back', s().home)}</div>`,
     { go: () => startStage(i), back: () => showHome(`#stage-${i}`) },
     { escape: () => showHome(`#stage-${i}`) },
@@ -639,7 +699,7 @@ function resume(): void {
 function buildHud(): void {
   hud.innerHTML = `
     <div id="target"></div>
-    <div id="counters">${PARTICLES.map((k, i) => `<button type="button" class="counter" id="toss-${k}" style="--c:${PARTICLE_COLORS[k].base}">${glyph(k)}<b id="count-${k}">0</b>${run!.stage.startNeutral ? `<span class="minus" aria-hidden="true">−1</span><kbd aria-hidden="true">${i + 1}</kbd>` : ''}</button>`).join('')}</div>
+    <div id="counters">${PARTICLES.map((k, i) => `<button type="button" class="counter" id="toss-${k}" style="--c:${PARTICLE_COLORS[k].base}">${glyph(k)}<b id="count-${k}">0</b><small aria-hidden="true">${s().particles[k]}</small>${run!.stage.startNeutral ? `<span class="minus" aria-hidden="true">−1</span><kbd aria-hidden="true">${i + 1}</kbd>` : ''}</button>`).join('')}</div>
     ${statusHtml()}`;
   for (const k of PARTICLES) $(`#toss-${k}`).onclick = () => toss(k);
   $('#pause').onclick = pause;
@@ -648,7 +708,7 @@ function buildHud(): void {
 }
 
 const statusHtml = (): string => `<div id="status"><span id="hearts" role="img"></span><span id="streak"></span><span id="clock"></span><span id="rival"></span>
-      <button type="button" class="btn icon" id="pause" aria-label="${s().pause}">${icon('pause')}</button></div>`;
+      ${helpButton()}<button type="button" class="btn icon" id="pause" aria-label="${s().pause}">${icon('pause')}</button></div>`;
 
 function showTarget(): void {
   const t = run!.target;
@@ -1022,6 +1082,11 @@ function step(): void {
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!help.hidden) {
+    if ((e.key === 'Escape' || e.code === 'KeyH') && !e.repeat) closeHelp();
+    else trapTab(e, guide);
+    return;
+  }
   if (e.key === 'Escape' && !overlay.hidden) {
     closeCard?.();
     return;
@@ -1029,7 +1094,8 @@ addEventListener('keydown', (e) => {
   if (!overlay.hidden) {
     // Letters, not digits: the answers are often numbers themselves.
     if (!e.repeat) card.querySelectorAll<HTMLButtonElement>('.calls .btn')[['KeyA', 'KeyB', 'KeyC', 'KeyD'].indexOf(e.code)]?.click();
-    trapTab(e);
+    if (e.code === 'KeyH' && !e.repeat) openHelp();
+    trapTab(e, card);
     return;
   }
   if (e.code === 'KeyM' && !e.repeat) {
@@ -1045,6 +1111,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.repeat) return;
+  if (e.code === 'KeyH') return openHelp();
   const guest = visiting();
   if (guest) {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') e.preventDefault(); // or the new card's button would be pressed by this same key
@@ -1057,13 +1124,13 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => input.keyUp(e.code));
 
-/** Keep Tab inside the open card. */
-function trapTab(e: KeyboardEvent): void {
+/** Keep Tab inside the open card or the help. */
+function trapTab(e: KeyboardEvent, box: HTMLElement): void {
   if (e.key !== 'Tab') return;
-  const items = [...card.querySelectorAll<HTMLElement>('button, a, summary, textarea')];
+  const items = [...box.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]):not(:disabled), a, summary, textarea')];
   const [first, last] = [items[0], items[items.length - 1]];
   const at = document.activeElement;
-  if (e.shiftKey ? at === first || at === card : at === last) {
+  if (e.shiftKey ? at === first || at === box : at === last) {
     e.preventDefault();
     (e.shiftKey ? last : first)?.focus();
   }
@@ -1137,6 +1204,7 @@ const shell: Shell = {
   calm: () => calmQuery.matches,
   mode: () => mode,
   setMode: (m) => (mode = m),
+  help: openHelp,
   resume, openPlay, layout, showHome, showCard, hideCard, button, withLouie, line, say, soundButton, soundAction, statusHtml, updateStatus, countdown: showCountdown, jolt, gainHtml, heartsHtml, stageClear, stageFailed,
   levelUp, starsHtml, showScene,
   stageName: (id) => (wordsOf(worldOf(id)).stageInfo as Record<string, { name: string }>)[id]!.name,

@@ -7,6 +7,7 @@ import { ForestSim, type ForestEvent } from './forestSim.ts';
 import {
   FOREST, answerLine, askHtml, bonusFor, explainForest, factsHtml, slotName, slotSign, slotValue, summary, worked, type Bonus, type ForestStrings,
 } from './forestStrings.ts';
+import { symbolsIn } from './guide.ts';
 import { DT } from './loop.ts';
 import { ALL_GROWN, FOREST_STAGES, checkForest, pickTargets, type ForestStage, type ForestTarget } from './molecules.ts';
 import type { AnyStageId } from './registry.ts';
@@ -77,6 +78,10 @@ export class ForestGame extends WorldGame<ForestStage, ForestTarget, ForestSim, 
   protected override call(): Call | null {
     const t = this.run!.target;
     return t.kind === 'lewis' ? electronCall(t.mol, this.shell.lang()) : null;
+  }
+
+  override get marks(): readonly string[] {
+    return symbolsIn(this.run!.target.id);
   }
 
   protected targetLine(): string {

@@ -32,7 +32,7 @@ export interface Standing {
 export interface Shell {
   lang(): Lang;
   /** The words shared by every world. */
-  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak' | 'move' | 'risk' | 'gotFar' | 'combo' | 'gold' | 'timeUp' | 'lostHeart' | 'goOn' | 'callTitle' | 'callStake' | 'callRight' | 'callWrong', string>;
+  s(): Record<'stage' | 'start' | 'home' | 'check' | 'notYet' | 'louieHint' | 'results' | 'stageOver' | 'again' | 'paused' | 'resume' | 'restart' | 'streak' | 'close' | 'xpGained' | 'bestStreak' | 'move' | 'risk' | 'gotFar' | 'combo' | 'gold' | 'timeUp' | 'lostHeart' | 'goOn' | 'callTitle' | 'callStake' | 'callRight' | 'callWrong' | 'helpFree', string>;
   progress: Progress;
   sfx: Sfx;
   canvas: HTMLCanvasElement;
@@ -43,6 +43,8 @@ export interface Shell {
   /** Leave play for a card, or for the moment before one. */
   setMode(mode: 'card'): void;
   resume(): void;
+  /** Open the help for the stage being played. */
+  help(): void;
   /** Show the arena and start its music: the chosen world's, unless a battle names another. */
   openPlay(track?: Track): { w: number; h: number };
   layout(): void;
@@ -115,6 +117,9 @@ export interface Playable {
   readonly sim: unknown;
   /** Something still moves while a card is up or on its way. */
   readonly animating: boolean;
+  /** The stage whose help is shown, and the elements to light up in its periodic table. */
+  readonly topic: AnyStageId | null;
+  readonly marks: readonly string[];
   leave(): void;
   step(input: SimInput): void;
   updateHud(): void;
@@ -192,6 +197,11 @@ export abstract class ArenaGame<M extends WorldSim<E>, E> implements Playable {
   }
 
   abstract get animating(): boolean;
+  abstract get topic(): AnyStageId | null;
+  /** No element stands out unless a world says so. */
+  get marks(): readonly string[] {
+    return [];
+  }
   protected abstract onEvent(e: E): void;
   abstract updateHud(): void;
   abstract key(code: string): void;
@@ -321,6 +331,10 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
   constructor(shell: Shell, layer: HTMLElement, stages: readonly S[]) {
     super(shell, layer);
     this.stages = stages;
+  }
+
+  get topic(): AnyStageId | null {
+    return this.run?.stage.id ?? null;
   }
 
   /** This world's words in the language in use. */
@@ -486,6 +500,7 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
        <p class="lead">${info.goal}</p>
        <ul class="rules">${info.rules.map((r) => `<li>${r}</li>`).join('')}</ul>
        ${riskHtml(goal, shell.s().risk)}${controlsHtml(goal, shell.s().move)}
+       <p class="how">${shell.s().helpFree}</p>
        <div class="row">${shell.button('go', shell.s().start, 'main')}${shell.button('back', shell.s().home)}</div>`,
       { go: () => this.start(i), back }, { escape: back },
     );
