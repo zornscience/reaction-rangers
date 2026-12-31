@@ -2,7 +2,7 @@
 // opening scene, the stage card, pause, pop-ups, and the start and end of a stage.
 
 import { BURST_SECONDS, type Burst, type Ctx, type Look, type Pop } from './art.ts';
-import type { Sfx } from './audio.ts';
+import { CARD_WAIT, GOLD_PITCH, type Sfx } from './audio.ts';
 import { CALL_XP, type Call } from './calls.ts';
 import type { Lang } from './chem.ts';
 import { GOALS, type Goal } from './goals.ts';
@@ -409,7 +409,7 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     }
     shell.setMode('card');
     run!.hearts -= 1; // the mistake itself was counted when the overload began
-    shell.sfx.play('wrong');
+    shell.sfx.play('heart');
     shell.jolt();
     this.updateHud();
     if (run!.over) return this.stageOver(why, table, answer);
@@ -432,12 +432,13 @@ export abstract class WorldGame<S extends { id: AnyStageId }, T, M extends World
     );
   }
 
-  /** Put what was built in the collection. A build with no mistake turns its cards gold. */
-  protected keep(ids: readonly string[]): { fresh: number; gold: boolean } {
-    const { progress } = this.shell;
+  /** Put what was built in the collection. A build with no mistake turns its cards gold. The chime waits for the sound of the right answer. */
+  protected keep(ids: readonly string[], wait = CARD_WAIT): { fresh: number; gold: boolean } {
+    const { progress, sfx } = this.shell;
     const gold = this.run!.misses === 0;
     const fresh = ids.filter((id) => progress.find(this.id, id)).length;
-    if (gold) for (const id of ids) progress.gild(this.id, id);
+    const gilded = gold && ids.filter((id) => progress.gild(this.id, id)).length > 0;
+    if (fresh || gilded) sfx.play('card', wait, gilded ? GOLD_PITCH : 1);
     return { fresh, gold };
   }
 

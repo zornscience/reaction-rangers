@@ -238,7 +238,7 @@ export class RidgeGame extends WorldGame<RidgeStage, Equation, RidgeSim, RidgeEv
     const right = picked === type;
     const bonus = (right ? BONUS : 0) + (early ? BONUS : 0);
     run!.xp += bonus;
-    const kept = this.keep([eq.id]);
+    const kept = this.keep([eq.id], 0);
     const go = (): void => {
       if (run!.last) return this.clear();
       run!.next();

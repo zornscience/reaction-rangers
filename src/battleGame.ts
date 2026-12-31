@@ -208,7 +208,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
     progress.slip(stage, 1);
     this.slips.push(stage);
     this.hit = 'bad';
-    sfx.play('wrong');
+    sfx.play(warm ? 'wrong' : 'heart');
     sfx.play('bark', 0.45);
     this.updateHud();
     this.after(() => {
@@ -255,6 +255,7 @@ export class BattleGame extends ArenaGame<BattleSim, BattleEvent> {
         { quit, again: () => this.start('warmup') }, { tone: 'good' },
       );
     }
+    shell.sfx.play(b.lost ? 'lost' : 'won');
     if (b.lost) {
       return shell.showCard(
         `${shell.withLouie(q.lost, 'hint', false)}<p class="lead">${this.title(kind)}</p>

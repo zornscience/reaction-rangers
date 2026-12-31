@@ -65,6 +65,19 @@ Thirteen tracks: the menu, each world, the machines, the final battle and the en
 
 The tracks were generated with Google Gemini from written prompts, then cut into loops. They are not under the content license; see [LICENSE-CONTENT.md](LICENSE-CONTENT.md).
 
+## Sound effects
+
+Most effects are synthesized in `src/audio.ts`. Six are short recordings from Kenney's CC0 packs, in `src/assets/sfx`: stage cleared, machine beaten, machine got away, the overload countdown's tick, new card (two half steps higher for gold) and heart lost. They add about 40 kB to the script, so they need no download of their own and work offline. Effects start off, with their own switch.
+
+| File | Original |
+| --- | --- |
+| `clear.mp3` | Music Jingles, jingles_NES03 |
+| `won.mp3` | Music Jingles, jingles_HIT11 |
+| `lost.mp3` | Music Jingles, jingles_NES11 |
+| `tick.mp3` | Interface Sounds, drop_003 |
+| `card.mp3` | Interface Sounds, confirmation_002 |
+| `heart.mp3` | Interface Sounds, minimize_006 |
+
 ## Test page
 
 An unlisted copy for trying the game on real devices. Once published, it is at https://zornscience.github.io/reaction-rangers/. Anyone with the address can open it, and its menu says it is a test version.
@@ -353,7 +366,7 @@ Save what a student collects with `progress.find(worldId, itemId)`. The ids must
 - `src/progress.ts`: XP, unlocks, cards, best times.
 - `src/strings.ts`: every word, in both languages. Spanish follows the ZornScience Style Kit.
 - `src/art.ts`, `src/louie.ts`, `src/backdrop.ts`, `src/icons.ts`: characters and particles, Louie, the layered lab, and the small icons.
-- `src/audio.ts`: synthesized sound effects.
+- `src/audio.ts`, `src/assets/sfx`: the sound effects.
 - `src/music.ts`, `src/assets/music`: the music and its loop points.
 - `src/sw.js`, `vite.config.ts`: the offline copy and the app manifest.
 - `src/main.ts`: menu, cards, input.

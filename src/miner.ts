@@ -2,6 +2,7 @@
 // about its value, and play. A world turns each of its tasks into a Job and
 // brings its own words and pictures. `chainJob` makes the Job for a conversion.
 
+import { BARK_WAIT } from './audio.ts';
 import type { Ctx, Look } from './art.ts';
 import type { Lang } from './chem.ts';
 import { canFinish, checkChain, struck, unitsLeft, valueChoices, type Conversion, type Factor } from './convert.ts';
@@ -240,7 +241,7 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
       if (free) run!.slip();
       else run!.miss();
       this.combo = 0;
-      shell.sfx.play('wrong');
+      shell.sfx.play(free ? 'wrong' : 'heart');
       shell.sfx.play('bark', 0.45);
       shell.jolt();
       const why = job.explain(picks, !free, e.tunnel);
@@ -288,7 +289,7 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
       buttons[`value-${i}`] = () => {
         if (o.ok) return this.weighed();
         run!.miss();
-        shell.sfx.play('wrong');
+        shell.sfx.play('heart');
         this.updateHud();
         if (run!.over) return this.stageOver([o.why], '', job.answer);
         // The first miss names the mistake. The second also works it out.
@@ -313,7 +314,7 @@ export abstract class MinerGame<S extends MinerStage & { id: AnyStageId }, T, W 
     this.rolled = shell.calm() ? 1 : 0;
     this.pops = [];
     shell.sfx.play('right');
-    if (run!.streak > 1) shell.sfx.play('bark', 0.6);
+    if (run!.streak > 1) shell.sfx.play('bark', BARK_WAIT);
     this.updateHud();
     this.good(sim!.w / 2, sim!.floorY - 60, '#ffe14d', true);
     const kept = this.keep([job.find]);
