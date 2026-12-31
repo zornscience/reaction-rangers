@@ -42,7 +42,7 @@ const en = {
       name: 'Solubility curves',
       goal: 'Each card is grams dissolved in 100 g of water. Read the curve at that temperature, then send the card to its gate.',
       rules: ['Below the curve: unsaturated', 'On the curve: saturated', 'Above the curve: supersaturated'],
-      tip: 'Press Curve, or C, to open the graph. It stops the clock and costs nothing. A card within a few grams of the curve is on it.',
+      tip: 'Press Graph, or C, to open the graph. It stops the clock and costs nothing. A card within a few grams of the curve is on it.',
     },
     phScale: {
       name: 'Acids, bases and pH',
@@ -87,7 +87,7 @@ const es: Shared = {
       name: 'Curvas de solubilidad',
       goal: 'Cada tarjeta dice los gramos disueltos en 100 g de agua. Lee la curva a esa temperatura y envía la tarjeta a su puerta.',
       rules: ['Debajo de la curva: no saturada', 'Sobre la curva: saturada', 'Arriba de la curva: sobresaturada'],
-      tip: 'Presiona Curva, o C, para abrir la gráfica. Detiene el reloj y no cuesta nada. Si una tarjeta queda a unos pocos gramos de la curva, está sobre ella.',
+      tip: 'Presiona Gráfica, o C, para abrir la gráfica. Detiene el reloj y no cuesta nada. Si una tarjeta queda a unos pocos gramos de la curva, está sobre ella.',
     },
     phScale: {
       name: 'Ácidos, bases y pH',
@@ -123,7 +123,7 @@ const mineEs: typeof mineEn = {
 
 const sortEn = {
   arena: 'Mr. Zorn on the lighthouse pier, in front of labeled gates joined by pipes to a board that shows one card, with Louie the dog alongside',
-  curve: 'Curve',
+  curve: 'Graph',
   curveLabel: 'Open the solubility graph',
   curveTitle: 'Solubility in 100 g of water',
   curveNote: 'Go up from the temperature to the curve, then left to read the grams. Each square is 10 °C by 10 g.',
@@ -139,7 +139,7 @@ const sortEn = {
 };
 const sortEs: typeof sortEn = {
   arena: 'Mr. Zorn en el muelle del faro, frente a puertas con etiquetas unidas por tubos a un tablero que muestra una tarjeta, con Louie a su lado',
-  curve: 'Curva',
+  curve: 'Gráfica',
   curveLabel: 'Abrir la gráfica de solubilidad',
   curveTitle: 'Solubilidad en 100 g de agua',
   curveNote: 'Sube desde la temperatura hasta la curva y luego ve a la izquierda para leer los gramos. Cada cuadrito mide 10 °C por 10 g.',

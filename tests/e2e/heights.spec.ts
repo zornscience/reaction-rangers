@@ -157,9 +157,9 @@ test.describe('Electron Heights on a laptop, keyboard, English', () => {
     await page.goto('?lang=en&world=heights');
     await openStage(page, 2, (sel) => page.click(sel));
     await page.keyboard.press('KeyT');
-    await expect(page.locator('#card-title')).toHaveText('Periodic table');
+    await expect(page.locator('#guide')).toContainText('Mini periodic table');
     await page.keyboard.press('Escape');
-    await expect(page.locator('#overlay')).toBeHidden();
+    await expect(page.locator('#help')).toBeHidden();
     await page.evaluate(() => {
       const { sim, run } = rangers.heights;
       run!.target.atoms = ['C'];

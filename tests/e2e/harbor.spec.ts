@@ -85,15 +85,17 @@ test.describe('Ion Harbor on a laptop, keyboard, English', () => {
     await expect(page.locator('#card-title')).toHaveText('Out of hearts', { timeout: 9000 });
   });
 
-  test('the ion chart and pause stop play, and Escape returns to it', async ({ page }) => {
+  test('the help and pause stop play, and Escape returns to it', async ({ page }) => {
     await page.goto('?lang=en&world=harbor');
     await openStage(page, 3, (sel) => page.click(sel));
-    for (const [key, title] of [['KeyC', 'Ion chart'], ['KeyP', 'Paused']] as const) {
-      await page.keyboard.press(key);
-      await expect(page.locator('#card-title')).toHaveText(title);
-      await page.keyboard.press('Escape');
-      await expect(page.locator('#overlay')).toBeHidden();
-    }
+    await page.keyboard.press('KeyC');
+    await expect(page.locator('#guide')).toContainText('nitrite');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#help')).toBeHidden();
+    await page.keyboard.press('KeyP');
+    await expect(page.locator('#card-title')).toHaveText('Paused');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#overlay')).toBeHidden();
     // The opening is shown once, and again on request.
     await page.goto('?lang=en&world=harbor');
     await page.click('#stage-0');
