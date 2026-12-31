@@ -48,7 +48,7 @@ const T = {
   title: w('Mini periodic table', 'Mini tabla periódica'),
   groups: w('Group', 'Grupo'),
   valence: w('Valence electrons (He: 2)', 'Electrones de valencia (He: 2)'),
-  tap: w('Tap an element for its name.', 'Toca un elemento para ver su nombre.'),
+  tap: w('Pick an element to see its name.', 'Elige un elemento para ver su nombre.'),
   number: w('atomic number', 'número atómico'),
   group: w('group', 'grupo'),
   period: w('period', 'periodo'),
@@ -69,10 +69,12 @@ export function tableHtml(kind: TableKind, marks: readonly string[], lang: Lang)
   const valence = kind === 'valence' ? main.map((g) => head(g, 2, g > 12 ? g - 10 : g)).join('') : '';
   const top = kind === 'valence' ? 2 : 1;
   const family = (a: Atom): string => (a.group > 2 && a.group < 13 ? 'metal' : `g${a.group < 3 ? a.group - 1 : a.group - 11}`);
+  // Tab stops at one element, and the arrow keys go to the others.
+  const start = marks.find((m) => BY_SYMBOL.has(m)) ?? 'H';
   const cells = TABLE.map((a) => {
     const middle = a.group > 2 && a.group < 13;
     const c = middle ? a.group - 2 : main.indexOf(a.group) + 1;
-    return `<button type="button" tabindex="-1" class="pt ${family(a)}${marks.includes(a.symbol) ? ' on' : ''}" data-el="${a.symbol}" aria-label="${a.name[lang]}, ${a.z}" style="--g:${a.group + 1};--c:${c};--r:${a.period + top};--m:${a.period - 3}"><small>${a.z}</small><b>${a.symbol}</b>${kind === 'mass' ? `<i>${mass(a.symbol)}</i>` : ''}</button>`;
+    return `<button type="button" tabindex="${a.symbol === start ? 0 : -1}" class="pt ${family(a)}${marks.includes(a.symbol) ? ' on' : ''}" data-el="${a.symbol}" aria-label="${a.name[lang]}, ${a.z}" style="--g:${a.group + 1};--c:${c};--r:${a.period + top};--m:${a.period - 3}"><small>${a.z}</small><b>${a.symbol}</b>${kind === 'mass' ? `<i>${mass(a.symbol)}</i>` : ''}</button>`;
   }).join('');
   const lines = marks.filter((m) => BY_SYMBOL.has(m)).map((m) => `<p>${elementLine(m, kind, lang)}</p>`).join('');
   return `<h3>${T.title[lang]}</h3>

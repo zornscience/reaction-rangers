@@ -685,3 +685,4 @@ button.counter:not(:disabled):hover { --face: #232561; }
   #status .help { width: 46px; padding: 0; font-size: 0; }
   #status .help::before { content: "?"; font-size: 1.7rem; }
 }
+.pt:focus-visible { outline-offset: -1px; z-index: 1; }

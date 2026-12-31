@@ -571,11 +571,21 @@ function openHelp(): void {
   const marks = visiting()?.marks ?? [elementFor(run!.target.z)!.symbol];
   guide.innerHTML = `<div><p class="over">${s().help}</p><h2 id="guide-title">${shell.stageName(id)}</h2></div>${guideHtml(id, marks, lang)}
     <div class="row">${button('help-back', s().helpBack, 'main')}</div>`;
-  for (const cell of guide.querySelectorAll<HTMLElement>('[data-el]')) {
+  const cells = [...guide.querySelectorAll<HTMLElement>('[data-el]')];
+  for (const cell of cells) {
     cell.onclick = () => {
-      for (const other of guide.querySelectorAll('.pt.picked')) other.classList.remove('picked');
-      cell.classList.add('picked');
+      for (const other of cells) {
+        other.classList.toggle('picked', other === cell);
+        other.tabIndex = other === cell ? 0 : -1;
+      }
       $('#element').innerHTML = `<p>${elementLine(cell.dataset.el!, tableKind(id), lang)}</p>`;
+    };
+    cell.onkeydown = (e) => {
+      const next = neighbor(cells, cell, e.key);
+      if (!next) return;
+      e.preventDefault();
+      next.click();
+      next.focus();
     };
   }
   help.hidden = false;
@@ -584,6 +594,26 @@ function openHelp(): void {
   const back = $('#help-back');
   back.onclick = closeHelp;
   back.focus({ preventScroll: true });
+}
+
+/** The nearest element in the direction of an arrow key, by where the cells are on this screen. */
+function neighbor(cells: readonly HTMLElement[], from: HTMLElement, key: string): HTMLElement | undefined {
+  const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[key];
+  if (!way) return undefined;
+  const middle = (n: HTMLElement): [number, number] => {
+    const r = n.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  const [x, y] = middle(from);
+  const [dx, dy] = way;
+  // Steps to the side count twenty times, so an arrow stays in its row or column where it can.
+  const far = (n: HTMLElement): number => {
+    const [a, b] = middle(n);
+    const along = (a - x) * dx + (b - y) * dy;
+    return along > 4 ? along + 20 * Math.abs((a - x) * dy + (b - y) * dx) : Infinity;
+  };
+  const best = [...cells].sort((a, b) => far(a) - far(b))[0]!;
+  return far(best) < Infinity ? best : undefined;
 }
 
 function closeHelp(): void {

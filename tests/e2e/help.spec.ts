@@ -32,6 +32,18 @@ test('help stops the clock, lights up the atom, and Escape goes back to play', a
   expect(await page.evaluate(() => rangers.harbor.sim.ticks)).toBe(ticks);
   await page.click('[data-el=Ba]');
   await expect(page.locator('#element')).toHaveText('Ba barium: atomic number 56, group 2, period 6');
+  // The same without a mouse: Tab goes to the table, and the arrows move from element to element.
+  await page.click('[data-el=Na]');
+  await page.locator('#help-back').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-el=Na]')).toBeFocused();
+  for (const [key, el] of [['ArrowRight', 'Mg'], ['ArrowRight', 'Al'], ['ArrowUp', 'B'], ['ArrowDown', 'Al'], ['ArrowDown', 'Ga'], ['ArrowLeft', 'Zn']] as const) {
+    await page.keyboard.press(key);
+    await expect(page.locator(`[data-el=${el}]`)).toBeFocused();
+  }
+  await expect(page.locator('#element')).toContainText('Zn zinc');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#help-back')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#help')).toBeHidden();
   expect(await page.evaluate(() => [rangers.mode, rangers.harbor.run.hearts, rangers.harbor.run.misses])).toEqual(['play', 3, 0]);
@@ -53,7 +65,8 @@ test('help opens over a question, which waits unanswered', async ({ page }) => {
   await expect(page.locator('#guide')).toContainText('Valence electrons');
   await page.keyboard.press('a'); // the answer keys do not reach the question underneath
   await page.keyboard.press('Tab');
-  await expect(page.locator('#help-back')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#help-back')).toBeFocused(); // Tab stays inside the help
   await page.keyboard.press('Escape');
   await expect(page.locator('#help')).toBeHidden();
   await expect(page.locator('.calls')).toBeVisible();
